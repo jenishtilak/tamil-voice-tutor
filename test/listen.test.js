@@ -108,6 +108,24 @@ test('the tutor\'s own words are echo and a nomatch keeps the turn open', functi
   }, listen.PATIENCE_MS + 5), 'wait');
 });
 
+test('a new turn drops the previous answer from the recogniser', function () {
+  var fresh = listen.blankTranscript();
+  assert.equal(fresh.draftAnswer, '');
+  assert.equal(fresh.accumulated, '');
+  assert.deepEqual(fresh.alternatives, []);
+  assert.deepEqual(fresh.finals, []);
+  assert.equal(fresh.interimOnly, '');
+  assert.deepEqual(fresh.bank, []);
+  var carried = listen.foldResults([
+    { isFinal: true, alternatives: ['chennai'] }
+  ], fresh.accumulated);
+  assert.equal(carried.text, 'chennai');
+  var dirty = listen.foldResults([
+    { isFinal: true, alternatives: ['chennai'] }
+  ], 'moon');
+  assert.equal(dirty.text, 'moon chennai');
+});
+
 test('patience is at least 10 seconds before the re-prompt', function () {
   assert.ok(listen.PATIENCE_MS >= 10000);
 });

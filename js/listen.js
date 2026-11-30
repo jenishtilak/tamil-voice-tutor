@@ -60,6 +60,17 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
+  function blankTranscript() {
+    return {
+      draftAnswer: '',
+      accumulated: '',
+      alternatives: [],
+      finals: [],
+      interimOnly: '',
+      bank: []
+    };
+  }
+
   function wordsOf(text) {
     return String(text || '').trim().split(/\s+/).filter(Boolean);
   }
@@ -151,6 +162,7 @@
     RESTART_MS: RESTART_MS,
     IOS_RESTART_MS: IOS_RESTART_MS,
     RESULT_WINDOW_MS: RESULT_WINDOW_MS,
+    blankTranscript: blankTranscript,
     wordsOf: wordsOf,
     isEcho: isEcho,
     mergeWords: mergeWords,

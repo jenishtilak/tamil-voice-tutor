@@ -629,7 +629,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130s';
+    tag.src = 'js/whisper.js?v=20261130t';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1251,6 +1251,24 @@ function readResults(event) {
   return list;
 }
 
+function clearHeard() {
+  var fresh = TVTListen.blankTranscript();
+  state.turnEpoch = (state.turnEpoch || 0) + 1;
+  state.draftAnswer = fresh.draftAnswer;
+  state.accumulated = fresh.accumulated;
+  state.alternatives = fresh.alternatives.slice();
+  state.finals = fresh.finals.slice();
+  state.interimOnly = fresh.interimOnly;
+  state.bank = fresh.bank.slice();
+  state.heard = false;
+  state.gotResult = false;
+  var input = document.getElementById('type-input');
+  if (input) {
+    input.value = '';
+    delete input.dataset.userEdit;
+  }
+}
+
 function paintAnswerBox(text) {
   state.draftAnswer = text || '';
   var input = document.getElementById('type-input');
@@ -1328,6 +1346,7 @@ function startRecognizer(opts) {
     return true;
   }
   if (state.holding && state.rec && !opts.restart) return true;
+  var epoch = state.turnEpoch || 0;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
   var mode = TVTListen.recognitionMode({ ios: isIOS() });
@@ -1415,6 +1434,13 @@ function startRecognizer(opts) {
     state.listenError = code || 'network';
   };
   rec.onend = function () {
+    if ((state.turnEpoch || 0) !== epoch) {
+      if (state.rec === rec) {
+        state.rec = null;
+        state.recRunning = false;
+      }
+      return;
+    }
     var mine = state.rec === rec;
     if (state.finishing || state.doneWait) {
       if (mine) {
@@ -1983,6 +2009,7 @@ async function submitAnswer(text, alts) {
   if (!question || !session) return;
   state.busy = true;
   stopListening();
+  clearHeard();
   TVTSpeech.cancel();
   try {
     var best = TVTGrade.gradeAnswer(question, text);
@@ -2047,6 +2074,7 @@ function handleTutorAnswer(best) {
   var session = state.tutor;
   var question = activeQuestion();
   if (!session || !question) return;
+  clearHeard();
   var transcript = best && best.raw ? best.raw : '';
   if (TVTCoach.isBlankAnswer(transcript)) return;
   var plan = TVTCoach.planReply({
@@ -2154,6 +2182,7 @@ function askCurrentQuestion() {
   var question = activeQuestion();
   var session = state.tutor;
   if (!question || !session) return;
+  clearHeard();
   session.chat = [{ role: 'tutor', text: t(question.prompt) }];
   render();
   sayThenListen({ ta: question.prompt.ta, en: question.prompt.en }, { rate: 0.92 });
@@ -2201,6 +2230,7 @@ function advanceQuiz() {
   state.quiz.phase = 'ask';
   state.quiz.last = null;
   state.quiz.note = '';
+  clearHeard();
   render();
   if (state.view === 'quiz' && state.quiz && !state.quiz.over) {
     sayThenListen({ ta: activeQuestion().prompt.ta, en: activeQuestion().prompt.en }, { rate: 1.02 });
@@ -2505,6 +2535,7 @@ function startQuiz() {
   state.quiz.over = false;
   state.view = 'quiz';
   state.sheet = null;
+  clearHeard();
   render();
   state.quiz.timer = setInterval(function () {
     if (!state.quiz || state.quiz.over) return;
@@ -2859,23 +2890,11 @@ function gateHtml() {
   var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
-  var mb = (bytes.loaded / 1e6).toFixed(1);
-  var total = bytes.total ? (bytes.total / 1e6).toFixed(0) : '80';
-  var tip = GATE_TIPS[state.tipIndex || 0];
-  var line = state.gateRetry
-    ? 'Slow network… retrying / வலையமைப்பு மெதுவாக உள்ளது… மீண்டும் முயல்கிறது'
-    : ready
-      ? 'Ready. / தயார்.'
-      : pct > 70
-        ? 'Calibrating microphone… / ஒலிவாங்கியைச் சரிசெய்கிறது…'
-        : 'Initialising voice engine… / குரல் இயந்திரம் தயாராகிறது…';
-  var offset = Math.round(565 * (1 - pct / 100));
+  var offset = Math.round(490 * (1 - pct / 100));
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
-    '<p class="gate-brand" id="gate-title">குரல் ஆசிரியர்</p>' +
-    '<p class="gate-en">Tamil Voice Tutor</p>' +
-    '<p class="hud-read" id="hud-read">' + esc(hudLine()) + '</p>' +
+    '<h1 class="gate-en" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="sweep" aria-hidden="true"></div>' +
-    '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Voice engine loading">' +
+    '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
     '<div class="reactor-core" aria-hidden="true"></div>' +
     '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="#f6d7a8" stroke-width="10" stroke-dasharray="8 10"/>' +
     '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
@@ -2893,16 +2912,10 @@ function gateHtml() {
     '<path class="bot-smile smile-sleep" d="M48 64 Q60 70 72 64"/>' +
     '<path class="bot-smile smile-awake" d="M46 60 Q60 76 74 60"/>' +
     '</svg></div>' +
-    '<p class="gate-pct" id="gate-pct">' + (ready ? 'Ready / தயார்' : pct + '%') + '</p>' +
-    '<div class="gate-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
-    '<p class="gate-line" id="gate-line">' + esc(line) + '</p>' +
-    '<p class="gate-bytes" id="gate-bytes">' + (ready ? '' : 'Loading Whisper model ' + mb + ' MB / ' + total + ' MB') + '</p>' +
-    '<p class="gate-hello"' + (ready ? '' : ' hidden') + '>வணக்கம்! Ready to learn?</p>' +
-    '<p class="gate-tip" id="gate-tip"><span lang="ta">' + esc(tip[0]) + '</span><br><span lang="en">' + esc(tip[1]) + '</span></p>' +
-    '<p class="gate-note">ஒரு முறை பதிவிறக்கம். பிறகு ஆஃப்லைனில் வேலை செய்யும்.<br>One-time download, works offline after this.</p>' +
-    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' disabled') + '>Start lesson / பாடம் தொடங்கு</button>' +
-    '<button type="button" class="btn-ghost wide" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now / இப்போது தட்டச்சு செய்</button>' +
-    footer() + '</section>';
+    '<p class="gate-pct" id="gate-pct">' + pct + '%</p>' +
+    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' disabled') + '>Start lesson</button>' +
+    '<button type="button" class="btn-ghost wide" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now</button>' +
+    '</section>';
 }
 
 function paintGate() {
@@ -2920,35 +2933,11 @@ function paintGate() {
   var arc = document.getElementById('gate-arc');
   if (arc) arc.setAttribute('stroke-dashoffset', String(Math.round(490 * (1 - pct / 100))));
   var pctEl = document.getElementById('gate-pct');
-  if (pctEl) pctEl.textContent = ready ? 'Ready / தயார்' : pct + '%';
-  var line = document.getElementById('gate-line');
-  if (line) {
-    line.textContent = state.gateRetry
-      ? 'Slow network… retrying / வலையமைப்பு மெதுவாக உள்ளது… மீண்டும் முயல்கிறது'
-      : ready
-        ? 'Ready. / தயார்.'
-        : pct > 70
-          ? 'Calibrating microphone… / ஒலிவாங்கியைச் சரிசெய்கிறது…'
-          : 'Initialising voice engine… / குரல் இயந்திரம் தயாராகிறது…';
-  }
-  var bytesEl = document.getElementById('gate-bytes');
-  if (bytesEl) {
-    var total = bytes.total ? (bytes.total / 1e6).toFixed(0) : '80';
-    bytesEl.textContent = ready ? '' : 'Loading Whisper model ' + (bytes.loaded / 1e6).toFixed(1) + ' MB / ' + total + ' MB';
-  }
-  var hello = gate.querySelector('.gate-hello');
-  if (hello) hello.hidden = !ready;
+  if (pctEl) pctEl.textContent = pct + '%';
   var start = document.getElementById('gate-start');
   if (start) start.disabled = !ready;
   var typing = document.getElementById('gate-type');
   if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
-  var hud = document.getElementById('hud-read');
-  if (hud) hud.textContent = hudLine();
-  var tip = document.getElementById('gate-tip');
-  if (tip) {
-    var item = GATE_TIPS[state.tipIndex || 0];
-    tip.innerHTML = '<span lang="ta">' + esc(item[0]) + '</span><br><span lang="en">' + esc(item[1]) + '</span>';
-  }
 }
 
 function gateStart() {
