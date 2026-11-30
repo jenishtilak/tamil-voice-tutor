@@ -24,7 +24,7 @@ test('a done tap keeps interim text when Android never sent a final', function (
 
 test('Android keeps listening and iOS uses one alternative', function () {
   assert.deepEqual(listen.recognitionMode({ ios: false, android: true }), {
-    continuous: false,
+    continuous: true,
     interimResults: true,
     maxAlternatives: 3
   });

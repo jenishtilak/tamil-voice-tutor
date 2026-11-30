@@ -649,7 +649,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130w';
+    tag.src = 'js/whisper.js?v=20261130x';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1473,7 +1473,6 @@ function startRecognizer(opts) {
     if (!state.beeped) {
       state.beeped = true;
       try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* haptic only */ }
-      chime();
     }
     applyMicMode();
   };
@@ -1616,6 +1615,9 @@ function startRecognizer(opts) {
     }
     showTapPrompt();
   };
+  releaseMic();
+  closeChime();
+  if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
   try {
     rec.start();
     state.recRunning = true;

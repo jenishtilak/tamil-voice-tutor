@@ -197,9 +197,8 @@
   function recognitionMode(options) {
     var opts = options || {};
     var ios = !!opts.ios;
-    var android = !!opts.android;
     return {
-      continuous: !ios && !android,
+      continuous: !ios,
       interimResults: true,
       maxAlternatives: ios ? 1 : 3
     };
