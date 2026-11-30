@@ -16,6 +16,10 @@ test('silence resets: later speech waits another full gap', function () {
   assert.equal(listen.decide(session, 5000 + listen.SILENCE_MS), 'finalize');
 });
 
+test('patience is at least 10 seconds before the re-prompt', function () {
+  assert.ok(listen.PATIENCE_MS >= 10000);
+});
+
 test('nothing heard re-prompts once, then offers typing', function () {
   var session = { heard: false, openedAt: 0, reprompted: false, userDone: false };
   assert.equal(listen.decide(session, listen.PATIENCE_MS - 1), 'wait');
@@ -26,13 +30,16 @@ test('nothing heard re-prompts once, then offers typing', function () {
   assert.equal(listen.decide(session, 8000 + listen.PATIENCE_MS), 'type');
 });
 
-test('tapping done finalizes immediately', function () {
+test('tapping done finalizes only when something was said', function () {
   assert.equal(listen.decide({ userDone: true, heard: true, lastSpeechAt: 9000 }, 9010), 'finalize');
+  assert.equal(listen.decide({ userDone: true, heard: false, openedAt: 0 }, 1000), 'type');
 });
 
 test('Chrome ending the session early is restarted until the silence window is done', function () {
   assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: '', heard: true }), true);
   assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'no-speech', heard: false }), true);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 12, error: 'aborted', heard: false }), true);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: '', heard: false }), true);
   assert.equal(listen.shouldRestart({ userDone: true, restarts: 0, error: 'no-speech' }), false);
   assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'not-allowed' }), false);
   assert.equal(listen.shouldRestart({ userDone: false, restarts: listen.MAX_RESTARTS, error: '' }), false);

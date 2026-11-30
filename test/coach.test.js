@@ -76,9 +76,9 @@ test('wrong then right is the second attempt and scores 2, not 3', function () {
   assert.equal(second.speech.en, 'Correct!');
 });
 
-test('I do not know and silence go to a guiding question', function () {
+test('I do not know goes to a guiding question', function () {
   var q = question('c9-ss-l1-q1');
-  ['I don\'t know', 'தெரியலை', ''].forEach(function (text) {
+  ['I don\'t know', 'தெரியலை'].forEach(function (text) {
     var plan = coach.planReply({
       question: q,
       transcript: text,
@@ -88,6 +88,24 @@ test('I do not know and silence go to a guiding question', function () {
     });
     assert.equal(plan.action, 'guide', JSON.stringify(text));
     assert.equal(plan.speech.en.indexOf('Chennai'), -1);
+  });
+});
+
+test('empty or tiny transcripts are never graded or answered with ok', function () {
+  var q = question('c9-ss-l1-q1');
+  ['', ' ', '?', 'a', 'ok', '..'].forEach(function (text) {
+    assert.equal(coach.isBlankAnswer(text), true, JSON.stringify(text));
+    var plan = coach.planReply({
+      question: q,
+      transcript: text,
+      attempt: 0,
+      hintUsed: false,
+      previousMatched: [],
+      explained: true
+    });
+    assert.equal(plan.action, 'ignore', JSON.stringify(text));
+    assert.equal(plan.advance, false);
+    assert.equal(plan.speech, null);
   });
 });
 

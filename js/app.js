@@ -355,8 +355,46 @@ function onGithubPages() {
   return typeof location !== 'undefined' && /(^|\.)github\.io$/i.test(location.hostname);
 }
 
+function applyMicMode() {
+  var mic = document.getElementById('mic-btn');
+  var label = document.getElementById('hold-label');
+  var banner = document.getElementById('turn-banner');
+  var mode = 'idle';
+  if (state.holding) mode = 'listen';
+  else if (state.tutorSpeaking) mode = 'speak';
+  else if (state.showPulse) mode = 'tap';
+  if (mic) {
+    mic.classList.toggle('is-hot', mode === 'listen');
+    mic.classList.toggle('is-speaking', mode === 'speak');
+    mic.classList.toggle('is-pulse', mode === 'tap');
+    mic.disabled = mode === 'speak';
+    mic.setAttribute('aria-pressed', mode === 'listen' ? 'true' : 'false');
+    var aria = mode === 'listen'
+      ? (state.lang === 'en' ? 'Listening, tap when done' : 'கேட்கிறேன், முடிந்ததும் தட்டவும்')
+      : mode === 'speak'
+        ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
+        : mode === 'tap' ? ui('tapSpeak') : ui('hold');
+    mic.setAttribute('aria-label', aria);
+    if (mic.getAttribute('data-face') !== mode) {
+      mic.setAttribute('data-face', mode);
+      mic.innerHTML = mode === 'speak' ? icon('speaker') : icon('mic');
+    }
+  }
+  if (label) {
+    label.textContent = mode === 'listen' ? ui('listening')
+      : mode === 'speak' ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
+      : mode === 'tap' ? ui('tapSpeak') : ui('hold');
+  }
+  if (banner) {
+    banner.hidden = mode !== 'listen';
+    banner.classList.toggle('is-on', mode === 'listen');
+  }
+}
+
 function say(parts, opts) {
   stopListening();
+  state.tutorSpeaking = true;
+  applyMicMode();
   var token = state.speakGen;
   var request = {
     ta: parts && parts.ta,
@@ -365,7 +403,9 @@ function say(parts, opts) {
     rate: opts && opts.rate
   };
   return TVTSpeech.speak(request).then(function (info) {
+    if (token === state.speakGen) state.tutorSpeaking = false;
     if (token !== state.speakGen) return { ignored: true };
+    if (!state.holding) applyMicMode();
     if (info && info.fallback) state.tamilVoiceMissing = true;
     showVoiceBanner();
     return info || { ignored: true };
@@ -463,21 +503,12 @@ function stopListening() {
 }
 
 function setListeningUI(on, text) {
-  var mic = document.getElementById('mic-btn');
-  var label = document.getElementById('hold-label');
   var bubble = document.getElementById('interim');
-  var banner = document.getElementById('turn-banner');
-  if (mic) {
-    mic.classList.toggle('is-hot', on);
-    mic.classList.toggle('is-pulse', on || state.showPulse);
-    mic.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  if (label) label.textContent = on ? ui('listening') : (state.showPulse ? ui('tapSpeak') : ui('hold'));
   if (bubble) {
     bubble.hidden = !text;
     bubble.textContent = text || '';
   }
-  if (banner) banner.hidden = !on;
+  applyMicMode();
 }
 
 function heardText() {
@@ -506,7 +537,7 @@ function armSilence() {
 function armPatience() {
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.patienceTimer = setTimeout(function () {
-    if (!state.holding || state.userDone || state.heard) return;
+    if (state.userDone || state.heard || state.finalizing) return;
     var choice = TVTListen.decide(listenSnapshot(), Date.now());
     if (choice === 'reprompt') repromptGently();
     else if (choice === 'type') showTypeFallback();
@@ -580,8 +611,9 @@ function finalizeAnswer() {
       highlightType();
       return;
     }
-    if (!text) {
-      showTypeFallback();
+    if (TVTCoach.isBlankAnswer(text)) {
+      state.userDone = false;
+      if (state.view === 'tutor' || state.view === 'quiz') startRecognizer({ restart: true });
       return;
     }
     submitAnswer(text, alts);
@@ -602,7 +634,11 @@ function showTypeFallback() {
   }
   setListeningUI(false, '');
   highlightType();
-  showVoiceNote('no-speech');
+  var node = document.getElementById('listen-note');
+  if (node) {
+    node.hidden = false;
+    node.textContent = promptLine('no-speech');
+  }
 }
 
 function highlightType() {
@@ -666,7 +702,7 @@ function startRecognizer(opts) {
     state.interimOnly = interim;
     if (alts.length) state.alternatives = (state.alternatives || []).concat(alts);
     var live = heardText();
-    if (live) {
+    if (live && !TVTCoach.isBlankAnswer(live)) {
       state.heard = true;
       state.lastSpeechAt = Date.now();
       if (state.patienceTimer) {
@@ -720,9 +756,17 @@ function startRecognizer(opts) {
       setListeningUI(false, heardText());
       return;
     }
-    if (state.heard && TVTListen.decide(listenSnapshot(), Date.now()) === 'finalize') {
+    if (state.heard && !TVTCoach.isBlankAnswer(heardText()) && TVTListen.decide(listenSnapshot(), Date.now()) === 'finalize') {
       finalizeAnswer();
       return;
+    }
+    if (!state.heard || TVTCoach.isBlankAnswer(heardText())) {
+      if (TVTListen.shouldRestart(listenSnapshot())) {
+        state.restarts = (state.restarts || 0) + 1;
+        var keep = startRecognizer({ restart: true });
+        if (!keep) showTapPrompt();
+        return;
+      }
     }
     showTapPrompt();
   };
@@ -741,8 +785,12 @@ function startRecognizer(opts) {
 }
 
 function userStop() {
-  state.userDone = true;
   absorbHeard();
+  if (TVTCoach.isBlankAnswer(heardText())) {
+    showTypeFallback();
+    return;
+  }
+  state.userDone = true;
   finalizeAnswer();
 }
 
@@ -934,7 +982,8 @@ function handleTutorAnswer(best) {
   var question = activeQuestion();
   if (!session || !question) return;
   var transcript = best && best.raw ? best.raw : '';
-  if (transcript && session.chat) session.chat.push({ role: 'student', text: transcript });
+  if (TVTCoach.isBlankAnswer(transcript)) return;
+  if (session.chat) session.chat.push({ role: 'student', text: transcript });
   var plan = TVTCoach.planReply({
     question: question,
     transcript: transcript,

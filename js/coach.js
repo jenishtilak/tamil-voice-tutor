@@ -13,6 +13,13 @@
     return grade.normalize(text || '');
   }
 
+  function isBlankAnswer(text) {
+    var n = normalize(text);
+    if (!n) return true;
+    var core = n.replace(/[^\p{L}\p{N}]/gu, '');
+    return core.length < 3;
+  }
+
   function isDontKnow(text) {
     var n = normalize(text);
     if (!n) return false;
@@ -71,15 +78,18 @@
   function planReply(opts) {
     var question = opts.question;
     var transcript = String(opts.transcript || '');
-    var silence = !transcript.trim();
+    if (isBlankAnswer(transcript)) {
+      return {
+        action: 'ignore',
+        stars: 0,
+        speech: null,
+        matchedIds: opts.previousMatched || [],
+        missedIds: (question.keyPoints || []).map(function (point) { return point.id; }),
+        advance: false
+      };
+    }
     var dontKnow = isDontKnow(transcript);
-    var graded = silence ? {
-      stars: 0,
-      kind: 'empty',
-      matchedIds: [],
-      missedIds: (question.keyPoints || []).map(function (point) { return point.id; }),
-      bestScore: 0
-    } : grade.gradeAnswer(question, transcript);
+    var graded = grade.gradeAnswer(question, transcript);
     var previous = opts.previousMatched || [];
     var matched = [];
     var seen = {};
@@ -110,7 +120,7 @@
       };
     }
 
-    if (silence || dontKnow) {
+    if (dontKnow) {
       if (attempt >= 1) return reveal(question, matched, missed);
       return guide(question, matched, missed, true);
     }
@@ -165,6 +175,7 @@
   }
 
   return {
+    isBlankAnswer: isBlankAnswer,
     isDontKnow: isDontKnow,
     guidingQuestion: guidingQuestion,
     planReply: planReply

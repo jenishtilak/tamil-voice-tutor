@@ -8,12 +8,12 @@
   root.TVTListen = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var SILENCE_MS = 2500;
-  var PATIENCE_MS = 8000;
-  var MAX_RESTARTS = 8;
+  var PATIENCE_MS = 10000;
+  var MAX_RESTARTS = 40;
 
   function decide(session, now) {
     if (!session) return 'wait';
-    if (session.userDone) return 'finalize';
+    if (session.userDone) return session.heard ? 'finalize' : 'type';
     if (session.heard) {
       if (now - session.lastSpeechAt >= SILENCE_MS) return 'finalize';
       return 'wait';
@@ -31,6 +31,9 @@
       return false;
     }
     if (error === 'language-not-supported') return false;
+    // An empty end (no-speech, aborted, or Chrome just stopping) must
+    // reopen the mic. It must not be treated as an answer.
+    if (!session.heard && (error === 'no-speech' || error === 'aborted' || error === '')) return true;
     return true;
   }
 
