@@ -12,6 +12,7 @@
   var MAX_RESTARTS = 40;
   var DONE_WAIT_MS = 2500;
   var LISTEN_GAP_MS = 400;
+  var WHISPER_SILENCE_MS = 2000;
 
   function decide(session, now) {
     if (!session) return 'wait';
@@ -65,6 +66,7 @@
     MAX_RESTARTS: MAX_RESTARTS,
     DONE_WAIT_MS: DONE_WAIT_MS,
     LISTEN_GAP_MS: LISTEN_GAP_MS,
+    WHISPER_SILENCE_MS: WHISPER_SILENCE_MS,
     combineTranscript: combineTranscript,
     decide: decide,
     shouldRestart: shouldRestart,

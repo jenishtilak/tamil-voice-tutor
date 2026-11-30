@@ -10,10 +10,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (grade) {
   function chooseEngine(options) {
     var opts = options || {};
-    if (opts.forceWhisper && !opts.whisperFailed) return 'whisper';
+    if ((opts.forceWhisper || opts.preferWhisper) && !opts.whisperFailed) return 'whisper';
     if (opts.webSpeech) return 'webspeech';
     if (!opts.whisperFailed) return 'whisper';
     return 'type';
+  }
+
+  function shouldSwitchToWhisper(reason) {
+    return reason === 'nomatch' || reason === 'empty-speech' || reason === 'network' || reason === 'service-not-allowed';
   }
 
   function shouldCapture(options) {
@@ -83,6 +87,7 @@
 
   return {
     chooseEngine: chooseEngine,
+    shouldSwitchToWhisper: shouldSwitchToWhisper,
     shouldCapture: shouldCapture,
     allowSecondOpinion: allowSecondOpinion,
     pickHeard: pickHeard,

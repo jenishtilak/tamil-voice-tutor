@@ -10,7 +10,8 @@
       lang: 'ta',
       lessons: {},
       quizDaily: {},
-      lastSelection: null
+      lastSelection: null,
+      useWhisper: false
     };
   }
 
@@ -24,6 +25,7 @@
       if (data.lessons && typeof data.lessons === 'object') base.lessons = data.lessons;
       if (data.quizDaily && typeof data.quizDaily === 'object') base.quizDaily = data.quizDaily;
       if (data.lastSelection && typeof data.lastSelection === 'object') base.lastSelection = data.lastSelection;
+      base.useWhisper = !!data.useWhisper;
       return base;
     } catch (err) {
       return blank();

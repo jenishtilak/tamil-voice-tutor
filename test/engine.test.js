@@ -48,6 +48,20 @@ test('?whisper=1 forces Whisper even on Android Chrome', function () {
   }), 'whisper');
 });
 
+test('one Chrome miss switches the device to Whisper', function () {
+  assert.equal(engine.shouldSwitchToWhisper('nomatch'), true);
+  assert.equal(engine.shouldSwitchToWhisper('empty-speech'), true);
+  assert.equal(engine.shouldSwitchToWhisper('network'), true);
+  assert.equal(engine.shouldSwitchToWhisper('service-not-allowed'), true);
+  assert.equal(engine.shouldSwitchToWhisper('no-speech'), false);
+  assert.equal(engine.chooseEngine({
+    android: true,
+    webSpeech: true,
+    preferWhisper: true,
+    whisperFailed: false
+  }), 'whisper');
+});
+
 test('a Web Speech error stays on Chrome and does not load Whisper', function () {
   assert.equal(engine.chooseEngine({
     webSpeech: true,

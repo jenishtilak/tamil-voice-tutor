@@ -43,7 +43,7 @@ Class 9 Social Science has 3 lessons × 5 questions. Class 3 EVS, Class 6 Scienc
 
 Use **Chrome** on a phone or a computer. The question is spoken with `speechSynthesis`, preferring a `ta-IN` voice. If that voice is missing, the English line is spoken and the words stay on screen.
 
-On Android Chrome the ear is Chrome’s own speech recognition, the same path as build `voicefix-20261130e`. The page does not load Whisper or open a microphone stream, and it does not create a Web Audio chime. A short vibration marks the child’s turn. The build id is printed at the bottom of the screen.
+On Android Chrome the ear starts as Chrome’s own speech recognition. If that returns one `nomatch`, an empty result after speech, or a network or service error, the device switches to on-device Whisper and remembers that choice. The microphone opens only after the tutor has finished speaking, and it is closed again before every spoken line. A **Use Whisper** control on the home screen turns the same ear on by hand. The build id is printed at the bottom of the screen.
 
 On-device **Whisper** (`Xenova/whisper-base`, about 80 MB, cached in the browser) is the ear only where Web Speech is missing (iPhone Safari, Firefox) or after Web Speech reports an error. Audio stays on the device. There is no Whisper key and no cost. Add `?whisper=1` to force Whisper on a desktop for a demo. The “Powered by Whisper (on-device)” line appears only while Whisper is the ear. Otherwise the screen says it is listening with Chrome. `?debug=1` shows both transcripts when both exist. An empty Whisper result falls back to the Chrome transcript, or listens again. It does not move on.
 

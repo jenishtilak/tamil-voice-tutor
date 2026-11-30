@@ -320,6 +320,20 @@ button:disabled { cursor: default; }
   border-radius: 10px;
 }
 #build-id { letter-spacing: 0.01em; }
+.whisper-toggle {
+  display: block;
+  width: 100%;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #ecfdf3;
+  color: #14532d;
+  font: inherit;
+  font-weight: 800;
+  text-align: center;
+}
+.whisper-toggle[aria-pressed="true"] { background: #16a34a; color: #fff; }
 .turn-banner.is-on {
   background: #ecfdf3;
   color: #14532d;
