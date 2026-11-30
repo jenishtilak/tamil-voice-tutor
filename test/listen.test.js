@@ -83,7 +83,27 @@ test('recognition matches the setup that heard the phone, and will not start twi
   });
   assert.equal(listen.canStart({ recRunning: true }), false);
   assert.equal(listen.canStart({ recRunning: false }), true);
-  assert.ok(listen.LISTEN_GAP_MS >= 300 && listen.LISTEN_GAP_MS <= 500);
+  assert.equal(listen.LISTEN_GAP_MS, 600);
+});
+
+test('the tutor\'s own words are echo and a nomatch keeps the turn open', function () {
+  assert.equal(listen.isEcho('can you tell me', 'Can you tell me?'), true);
+  assert.equal(listen.isEcho('can you tell me', 'What is the capital? Can you tell me?'), true);
+  assert.equal(listen.isEcho('chennai', 'What is the capital of Tamil Nadu? Can you tell me?'), false);
+  assert.equal(listen.isEcho('can you tell me chennai', 'Can you tell me?'), false);
+  assert.equal(listen.shouldRestart({
+    userDone: false,
+    restarts: 1,
+    error: '',
+    hadNomatch: true,
+    submitted: false
+  }, 1000), true);
+  assert.equal(listen.decide({
+    heard: false,
+    openedAt: 0,
+    userDone: false,
+    speechStarted: true
+  }, listen.PATIENCE_MS + 5), 'wait');
 });
 
 test('patience is at least 10 seconds before the re-prompt', function () {

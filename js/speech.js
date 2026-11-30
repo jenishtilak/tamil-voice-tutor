@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130q';
+  var BUILD = 'voicefix-20261130r';
   var VOICE_WAIT_MS = 1200;
 
   var prompts = {
@@ -19,6 +19,10 @@
     missed: {
       ta: 'எதுவும் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.',
       en: "I didn't hear anything, please try again."
+    },
+    catch: {
+      ta: 'கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.',
+      en: "I didn't catch that - say it again."
     },
     unclear: {
       ta: 'வார்த்தைகள் தெளிவாக இல்லை. கொஞ்சம் மெதுவாக மீண்டும் சொல்லுங்கள்.',

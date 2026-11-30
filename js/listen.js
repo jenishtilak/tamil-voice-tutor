@@ -11,15 +11,34 @@
   var PATIENCE_MS = 10000;
   var MAX_RESTARTS = 35;
   var DONE_WAIT_MS = 2500;
-  var LISTEN_GAP_MS = 400;
+  var LISTEN_GAP_MS = 600;
   var WHISPER_SILENCE_MS = 2000;
   var RESTART_MS = 90;
   var IOS_RESTART_MS = 180;
   var RESULT_WINDOW_MS = 30000;
 
+  function isEcho(heard, spoken) {
+    var heardWords = wordsOf(heard).map(wordKey).filter(Boolean);
+    if (heardWords.length < 2) return false;
+    var tutor = {};
+    wordsOf(spoken).forEach(function (word) {
+      var key = wordKey(word);
+      if (key) tutor[key] = true;
+    });
+    var matched = 0;
+    var extra = false;
+    heardWords.forEach(function (word) {
+      if (tutor[word]) matched += 1;
+      else if (word.length >= 4) extra = true;
+    });
+    if (extra) return false;
+    return matched / heardWords.length >= 0.6;
+  }
+
   function decide(session, now) {
     if (!session) return 'wait';
     if (session.userDone) return session.heard ? 'finalize' : 'type';
+    if (session.speechStarted && !session.heard) return 'wait';
     if (session.heard) {
       if (now - session.lastSpeechAt >= SILENCE_MS) return 'finalize';
       return 'wait';
@@ -129,6 +148,7 @@
     IOS_RESTART_MS: IOS_RESTART_MS,
     RESULT_WINDOW_MS: RESULT_WINDOW_MS,
     wordsOf: wordsOf,
+    isEcho: isEcho,
     mergeWords: mergeWords,
     foldResults: foldResults,
     shouldIgnoreError: shouldIgnoreError,

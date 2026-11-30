@@ -409,7 +409,38 @@ function waitMs(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
 }
 
+function listeningNow() {
+  if (state.userDone || state.finalizing || state.doneCommitted) return false;
+  return !!(state.recRunning || state.capture || (state.holding && state.rec));
+}
+
+function tutorEchoSource() {
+  var question = activeQuestion();
+  var bits = [state.lastTutorLine || ''];
+  if (question && question.prompt) bits.push(question.prompt.ta || '', question.prompt.en || '');
+  return bits.join(' ');
+}
+
+function rejectEcho(text) {
+  if (!text || !TVTListen.isEcho(text, tutorEchoSource())) return false;
+  noteStt('ignored echo');
+  state.heard = false;
+  state.gotResult = false;
+  state.draftAnswer = '';
+  state.finals = [];
+  state.bank = [];
+  state.interimOnly = '';
+  if (state.silenceTimer) clearTimeout(state.silenceTimer);
+  paintAnswerBox('');
+  setListeningUI(true, '');
+  return true;
+}
+
 function releaseForSpeech() {
+  if (listeningNow()) {
+    noteStt('mic release blocked, listening');
+    return Promise.resolve();
+  }
   var states = [];
   if (state.micStream && state.micStream.getTracks) {
     state.micStream.getTracks().forEach(function (track) {
@@ -435,6 +466,11 @@ function releaseForSpeech() {
 }
 
 function say(parts, opts) {
+  if (listeningNow()) {
+    noteStt('tts blocked, listening');
+    return Promise.resolve({ ignored: true });
+  }
+  state.lastTutorLine = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
   stopListening();
   state.tutorSpeaking = true;
   applyMicMode();
@@ -466,43 +502,36 @@ function speechBudget(parts) {
   return Math.max(7000, Math.min(28000, words * 520 + 4000));
 }
 
+function waitUntilQuiet() {
+  return new Promise(function (resolve) {
+    var tries = 0;
+    function tick() {
+      var engine = window.speechSynthesis;
+      if (!(engine && engine.speaking) || tries > 50) {
+        setTimeout(resolve, TVTListen.LISTEN_GAP_MS);
+        return;
+      }
+      tries += 1;
+      setTimeout(tick, 100);
+    }
+    tick();
+  });
+}
+
 function sayThenListen(parts, opts) {
   var token = state.speakGen;
   var keepPatience = !!(opts && opts.keepPatience);
-  var opened = false;
-  var backup;
-  function open() {
-    if (opened) return;
-    var engine = window.speechSynthesis;
-    var stillSpeaking = engine && engine.speaking;
-    if ((stillSpeaking || state.recRunning) && (state.speakWaits || 0) < 12) {
-      state.speakWaits = (state.speakWaits || 0) + 1;
-      backup = setTimeout(open, 200);
-      return;
-    }
-    opened = true;
-    if (token !== state.speakGen) return;
-    if (state.view !== 'tutor' && state.view !== 'quiz') return;
-    backup = setTimeout(function () {
-      if (token !== state.speakGen) return;
-      if ((window.speechSynthesis && window.speechSynthesis.speaking) || state.recRunning) {
-        opened = false;
-        open();
-        return;
-      }
-      openMicOrPulse({ keepPatience: keepPatience });
-    }, TVTListen.LISTEN_GAP_MS);
-  }
-  backup = setTimeout(open, speechBudget(parts));
   return say(parts, opts).then(function (info) {
-    if (info && info.ignored) {
-      clearTimeout(backup);
+    if (info && info.ignored) return info;
+    if (token !== state.speakGen) return info;
+    return waitUntilQuiet().then(function () {
+      if (token !== state.speakGen) return info;
+      if (state.view !== 'tutor' && state.view !== 'quiz') return info;
+      var engine = window.speechSynthesis;
+      if (engine && engine.speaking) return info;
+      openMicOrPulse({ keepPatience: keepPatience });
       return info;
-    }
-    clearTimeout(backup);
-    state.speakWaits = 0;
-    open();
-    return info;
+    });
   });
 }
 
@@ -600,7 +629,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130q';
+    tag.src = 'js/whisper.js?v=20261130r';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -974,7 +1003,14 @@ function armSilence() {
 function armPatience() {
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.patienceTimer = setTimeout(function () {
-    if (state.userDone || state.heard || state.finalizing) return;
+    if (state.userDone || state.heard || state.finalizing || state.heardSpeech) return;
+    if (state.recRunning || state.holding) {
+      var live = state.rec;
+      if (live) {
+        try { live.stop(); } catch (err) { /* onend will re-prompt */ }
+      }
+      return;
+    }
     var choice = TVTListen.decide(listenSnapshot(), Date.now());
     if (choice === 'reprompt') repromptGently();
     else if (choice === 'type') showTypeFallback();
@@ -993,7 +1029,8 @@ function listenSnapshot() {
     restarts: state.restarts || 0,
     error: state.listenError || '',
     finishing: !!state.finishing,
-    lastResultAt: state.lastSpeechAt || 0
+    lastResultAt: state.lastSpeechAt || 0,
+    speechStarted: !!state.heardSpeech
   };
 }
 
@@ -1169,7 +1206,7 @@ function highlightType() {
 }
 
 function repromptGently() {
-  if (state.reprompted || state.userDone) return;
+  if (state.reprompted || state.userDone || state.heardSpeech || state.recRunning) return;
   state.reprompted = true;
   state.repromptAt = Date.now();
   state.speakGen += 1;
@@ -1236,6 +1273,31 @@ function scheduleListen(opts) {
 
 function startRecognizer(opts) {
   opts = opts || {};
+  if (state.recRunning && state.rec && !opts.forceFresh) {
+    noteStt('start waits for previous');
+    var old = state.rec;
+    state.queuedStart = opts;
+    var released = false;
+    function release() {
+      if (released) return;
+      released = true;
+      if (state.rec === old) {
+        state.rec = null;
+        state.recRunning = false;
+      }
+      var next = state.queuedStart || { restart: true };
+      state.queuedStart = null;
+      next.forceFresh = true;
+      startRecognizer(next);
+    }
+    old.onend = function () {
+      noteStt('previous ended');
+      release();
+    };
+    try { old.stop(); } catch (err) { release(); }
+    setTimeout(release, 450);
+    return true;
+  }
   if (!TVTSpeech.recognitionSupported()) {
     showVoiceNote('chrome');
     highlightType();
@@ -1270,6 +1332,7 @@ function startRecognizer(opts) {
     state.accumulated = '';
     state.draftAnswer = '';
     state.gotResult = false;
+    state.heardSpeech = false;
     var fresh = document.getElementById('type-input');
     if (fresh) delete fresh.dataset.userEdit;
   }
@@ -1279,7 +1342,6 @@ function startRecognizer(opts) {
   state.finishing = false;
   state.finishStopped = false;
   state.hadNomatch = false;
-  state.heardSpeech = false;
   state.suppressCommit = false;
   setListeningUI(true, heardText());
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
@@ -1302,6 +1364,7 @@ function startRecognizer(opts) {
     state.bank = [];
     var live = folded.text;
     noteStt('heard "' + live + '"');
+    if (rejectEcho(live)) return;
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
       state.heard = true;
@@ -1341,14 +1404,21 @@ function startRecognizer(opts) {
       concludeDone();
       return;
     }
-    if (state.suppressRec === rec) {
+    if (state.suppressRec === rec || state.suppressCommit) {
       state.suppressRec = null;
       state.suppressCommit = false;
       if (mine) {
         state.recRunning = false;
         state.rec = null;
       }
-      noteStt('end ignored');
+      if (!state.userDone && !state.finalizing && !state.doneCommitted && (state.view === 'tutor' || state.view === 'quiz')) {
+        state.holding = true;
+        state.restarts = (state.restarts || 0) + 1;
+        noteStt('restart ' + state.restarts);
+        scheduleRecognizerRestart();
+        return;
+      }
+      noteStt('end');
       return;
     }
     if (!mine) {
@@ -1359,13 +1429,12 @@ function startRecognizer(opts) {
     state.rec = null;
     state.accumulated = state.draftAnswer || heardText();
     noteStt('end heard="' + (state.accumulated || '') + '"');
-    if (state.suppressCommit) {
-      state.suppressCommit = false;
-      noteStt('end ignored');
-      return;
-    }
     if (state.doneWait || state.userDone || state.finalizing) {
       commitHeard();
+      return;
+    }
+    if (!state.heardSpeech && !state.heard && state.turnOpenedAt && Date.now() - state.turnOpenedAt >= TVTListen.PATIENCE_MS) {
+      repromptGently();
       return;
     }
     if (TVTListen.shouldRestart(listenSnapshot(), Date.now())) {
@@ -1419,6 +1488,13 @@ function commitHeard() {
   state.restartTimer = null;
   absorbHeard();
   var text = currentAnswerText();
+  if (rejectEcho(text)) {
+    state.doneCommitted = false;
+    state.userDone = false;
+    state.holding = true;
+    scheduleRecognizerRestart();
+    return;
+  }
   var alts = (state.alternatives || []).slice();
   var rec = state.rec;
   state.rec = null;
@@ -1633,23 +1709,49 @@ function userStop() {
   }
   if (state.finishing || state.doneCommitted) return;
   noteStt('done tap');
-  state.finishing = true;
-  state.userDone = true;
-  state.holding = true;
   clearListenTimers();
   if (state.restartTimer) {
     clearTimeout(state.restartTimer);
     state.restartTimer = null;
   }
-  setListeningUI(true, heardText());
-  if (!TVTCoach.isBlankAnswer(heardText())) {
+  var text = currentAnswerText();
+  if (text && !TVTListen.isEcho(text, tutorEchoSource()) && !TVTCoach.isBlankAnswer(text)) {
+    state.finishing = true;
+    state.userDone = true;
+    state.holding = true;
     finishStop();
     return;
   }
-  state.doneTimer = setTimeout(function () {
-    noteStt('finish timeout');
-    finishStop();
-  }, TVTListen.DONE_WAIT_MS);
+  noteStt('done empty');
+  state.userDone = true;
+  state.holding = false;
+  state.finishing = false;
+  var rec = state.rec;
+  state.rec = null;
+  function again() {
+    state.recRunning = false;
+    state.userDone = false;
+    state.doneCommitted = false;
+    state.finalizing = false;
+    showHeardLine('catch');
+  }
+  if (rec && state.recRunning) {
+    var went = false;
+    function go() {
+      if (went) return;
+      went = true;
+      again();
+    }
+    rec.onend = function () {
+      noteStt('previous ended');
+      go();
+    };
+    try { rec.stop(); } catch (err) { go(); }
+    setTimeout(go, 450);
+    return;
+  }
+  state.recRunning = false;
+  again();
 }
 
 function showTapPrompt() {
@@ -1752,6 +1854,7 @@ function openMicOrPulse(opts) {
     if (!opts.keepPatience) {
       state.reprompted = false;
       state.turnOpenedAt = Date.now();
+      state.heardSpeech = false;
       state.heard = false;
       state.bank = [];
       state.finals = [];
@@ -2740,17 +2843,19 @@ function gateHtml() {
     '<p class="gate-brand" id="gate-title">குரல் ஆசிரியர்</p>' +
     '<p class="gate-en">Tamil Voice Tutor</p>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Voice engine loading">' +
-    '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="rgba(126,240,255,0.25)" stroke-width="8" stroke-dasharray="8 10"/>' +
-    '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#7ef0ff" stroke-width="6" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
-    '<svg class="ring ring-b" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(20,200,212,0.45)" stroke-width="2" stroke-dasharray="18 14"/></svg>' +
+    '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="#f6d7a8" stroke-width="10" stroke-dasharray="8 10"/>' +
+    '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
+    '<svg class="ring ring-b" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="#f97316" stroke-width="4" stroke-dasharray="18 14"/></svg>' +
     '<svg class="bot" viewBox="0 0 120 120" aria-hidden="true">' +
-    '<rect class="bot-antenna" x="56" y="10" width="8" height="14" rx="3"/>' +
-    '<circle class="bot-tip" cx="60" cy="8" r="5"/>' +
-    '<rect class="bot-ear" x="18" y="40" width="10" height="18" rx="4"/>' +
-    '<rect class="bot-ear" x="92" y="40" width="10" height="18" rx="4"/>' +
-    '<rect class="bot-head" x="28" y="24" width="64" height="54" rx="18"/>' +
-    '<ellipse class="eye" cx="46" cy="48" rx="7" ry="4"/>' +
-    '<ellipse class="eye" cx="74" cy="48" rx="7" ry="4"/>' +
+    '<rect class="bot-antenna" x="56" y="10" width="8" height="14" rx="4"/>' +
+    '<circle class="bot-tip" cx="60" cy="8" r="6"/>' +
+    '<rect class="bot-ear" x="16" y="40" width="12" height="20" rx="6"/>' +
+    '<rect class="bot-ear" x="92" y="40" width="12" height="20" rx="6"/>' +
+    '<rect class="bot-head" x="26" y="22" width="68" height="58" rx="24"/>' +
+    '<circle class="eye" cx="46" cy="46" r="10"/>' +
+    '<circle class="eye" cx="74" cy="46" r="10"/>' +
+    '<circle class="eye-dot" cx="48" cy="48" r="3"/>' +
+    '<circle class="eye-dot" cx="76" cy="48" r="3"/>' +
     '<path class="bot-smile smile-sleep" d="M48 64 Q60 70 72 64"/>' +
     '<path class="bot-smile smile-awake" d="M46 60 Q60 76 74 60"/>' +
     '</svg></div>' +
