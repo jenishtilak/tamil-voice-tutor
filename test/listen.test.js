@@ -1,0 +1,40 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const listen = require('../js/listen.js');
+
+test('a short final fragment does not end the turn before the silence gap', function () {
+  var session = { heard: true, lastSpeechAt: 1000, openedAt: 0, userDone: false, reprompted: false };
+  assert.equal(listen.decide(session, 1000 + listen.SILENCE_MS - 1), 'wait');
+  assert.equal(listen.decide(session, 1000 + listen.SILENCE_MS), 'finalize');
+});
+
+test('silence resets: later speech waits another full gap', function () {
+  var session = { heard: true, lastSpeechAt: 5000, openedAt: 0, userDone: false, reprompted: false };
+  assert.equal(listen.decide(session, 7000), 'wait');
+  assert.equal(listen.decide(session, 5000 + listen.SILENCE_MS), 'finalize');
+});
+
+test('nothing heard re-prompts once, then offers typing', function () {
+  var session = { heard: false, openedAt: 0, reprompted: false, userDone: false };
+  assert.equal(listen.decide(session, listen.PATIENCE_MS - 1), 'wait');
+  assert.equal(listen.decide(session, listen.PATIENCE_MS), 'reprompt');
+  session.reprompted = true;
+  session.repromptAt = 8000;
+  assert.equal(listen.decide(session, 8000 + listen.PATIENCE_MS - 1), 'wait');
+  assert.equal(listen.decide(session, 8000 + listen.PATIENCE_MS), 'type');
+});
+
+test('tapping done finalizes immediately', function () {
+  assert.equal(listen.decide({ userDone: true, heard: true, lastSpeechAt: 9000 }, 9010), 'finalize');
+});
+
+test('Chrome ending the session early is restarted until the silence window is done', function () {
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: '', heard: true }), true);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'no-speech', heard: false }), true);
+  assert.equal(listen.shouldRestart({ userDone: true, restarts: 0, error: 'no-speech' }), false);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'not-allowed' }), false);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: listen.MAX_RESTARTS, error: '' }), false);
+  assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'language-not-supported' }), false);
+});

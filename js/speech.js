@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130d';
+  var BUILD = 'voicefix-20261130e';
   var VOICE_WAIT_MS = 1200;
 
   var prompts = {
@@ -51,6 +51,10 @@
     chrome: {
       ta: 'குரல் பதிலுக்கு Chrome வேண்டும். கீழே தட்டச்சு செய்யுங்கள்.',
       en: 'Voice answers need Chrome. Type your answer below.'
+    },
+    takeTime: {
+      ta: 'பொறுமையாகச் சொல்லுங்கள். உங்கள் பதிலைச் சொல்லுங்கள்.',
+      en: 'Take your time — say your answer.'
     },
     unsupported: {
       ta: 'குரல் பதிலுக்கு Chrome வேண்டும். கீழே தட்டச்சு செய்யுங்கள்.',
