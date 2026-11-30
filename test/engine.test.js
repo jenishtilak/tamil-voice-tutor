@@ -117,7 +117,7 @@ test('typing is the last resort when both ears fail', function () {
 });
 
 test('a near miss of a key point is snapped to that point', function () {
-  var corrected = engine.postCorrect('chnnai', capital);
+  var corrected = engine.postCorrect('cheni', capital);
   assert.equal(corrected, 'Chennai');
 });
 

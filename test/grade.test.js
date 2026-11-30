@@ -77,6 +77,40 @@ test('fuzzy, mixed, and echoed speech', function () {
   assert.ok(grade.gradeAnswer(steam, 'steam engine').stars >= 2);
 });
 
+test('noisy Whisper transcripts still hit the key point', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var samples = [
+    ['c3-evs-l1-q1', 'peacock'],
+    ['c3-evs-l1-q1', 'mayil'],
+    ['c3-evs-l1-q1', 'myil'],
+    ['c3-evs-l1-q1', 'the peacock is national bird'],
+    ['c9-ss-l3-q4', 'james hargreeves'],
+    ['c9-ss-l3-q4', 'jams hargreaves'],
+    ['c9-ss-l3-q5', 'coal and water'],
+    ['c9-ss-l3-q5', 'coal'],
+    ['c9-ss-l1-q2', 'thamizh']
+  ];
+  samples.forEach(function (pair) {
+    var result = grade.gradeAnswer(question(pair[0]), pair[1]);
+    assert.ok(result.matchedIds.length > 0, pair[0] + ' "' + pair[1] + '" matched nothing');
+  });
+  assert.equal(grade.gradeAnswer(question('c9-ss-l3-q5'), 'coal').stars, 1);
+  assert.ok(grade.gradeAnswer(question('c9-ss-l3-q5'), 'coal and water').stars >= 2);
+  assert.ok(grade.gradeAnswer(question('c3-evs-l1-q1'), 'the peacock is national bird').stars >= 2);
+
+  eachQuestion(function (item) {
+    var english = item.answer && item.answer.en;
+    if (!english) return;
+    var noisy = 'i think the answer is ' + String(english).toLowerCase();
+    var result = grade.gradeAnswer(item, noisy);
+    assert.ok(result.matchedIds.length > 0, item.id + ' wrapped answer matched nothing: ' + noisy);
+  });
+});
+
 test('placeholder keys stay offline', function () {
   assert.equal(server.keyIsReal(''), false);
   assert.equal(server.keyIsReal('sk-your-key-here'), false);

@@ -67,6 +67,10 @@
         add(point.label.ta);
         add(point.label.en);
       }
+      if (grade && grade.romanize) {
+        (point.accept || []).forEach(function (value) { add(grade.romanize(value)); });
+        if (point.label) add(grade.romanize(point.label.ta));
+      }
     });
     return bits.slice(0, 24).join(', ').slice(0, 220);
   }

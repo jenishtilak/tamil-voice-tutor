@@ -30,7 +30,7 @@ var COPY = {
     playAgain: 'Play again',
     timesUp: "Time's up",
     newHigh: 'New high score!',
-    heard: 'You said',
+    heard: 'I heard',
     allClear: 'All points clear',
     back: 'Back',
     classes: 'Choose a class',
@@ -43,6 +43,7 @@ var COPY = {
     parentBlocked: 'The WhatsApp window was blocked. Copy the summary instead.',
     copied: 'Summary copied.',
     copyLabel: 'Copy summary',
+    copyLog: 'Copy log',
     loading: 'Getting the lesson ready…',
     loadFail: 'The lessons did not load. Refresh and try again.',
     hintCap: 'Hint used · maximum 2 stars',
@@ -84,7 +85,7 @@ var COPY = {
     playAgain: 'மீண்டும் விளையாடு',
     timesUp: 'நேரம் முடிந்தது',
     newHigh: 'புதிய சாதனை!',
-    heard: 'நீ சொன்னது',
+    heard: 'நான் கேட்டது',
     allClear: 'எல்லாம் தெளிவு',
     back: 'பின்செல்',
     classes: 'வகுப்பைத் தேர்ந்தெடு',
@@ -97,6 +98,7 @@ var COPY = {
     parentBlocked: 'சாளரம் திறக்கவில்லை. சுருக்கத்தை நகலெடுங்கள்.',
     copied: 'சுருக்கம் நகலெடுக்கப்பட்டது.',
     copyLabel: 'சுருக்கத்தை நகலெடு',
+    copyLog: 'பதிவை நகலெடு',
     loading: 'பாடம் தயாராகிறது…',
     loadFail: 'பாடங்கள் ஏறவில்லை. மீண்டும் திறந்து பாருங்கள்.',
     hintCap: 'குறிப்பு பார்த்தாய் · அதிகபட்சம் 2 நட்சத்திரம்',
@@ -554,7 +556,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130m';
+    tag.src = 'js/whisper.js?v=20261130n';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -745,9 +747,41 @@ function noteStt(message) {
   state.sttLog.push(stamp + ' ' + message);
   if (state.sttLog.length > 30) state.sttLog.shift();
   var el = document.getElementById('stt-log');
+  var copy = document.getElementById('copy-log');
+  if (copy) copy.hidden = false;
   if (!el) return;
   el.hidden = false;
   el.textContent = state.sttLog.join('\n');
+}
+
+function copyLog() {
+  var el = document.getElementById('stt-log');
+  var text = el && el.textContent ? el.textContent : (state.sttLog || []).join('\n');
+  function done() {
+    var copy = document.getElementById('copy-log');
+    if (copy) copy.textContent = state.lang === 'en' ? 'Copied' : 'நகலானது';
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+    return;
+  }
+  fallbackCopy(text, done);
+}
+
+function fallbackCopy(text, done) {
+  var area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', 'readonly');
+  area.style.position = 'fixed';
+  area.style.left = '0';
+  area.style.top = '0';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.focus();
+  area.select();
+  try { document.execCommand('copy'); } catch (err) { /* the text stays selected */ }
+  document.body.removeChild(area);
+  if (done) done();
 }
 
 function setListeningUI(on, text) {
@@ -1707,7 +1741,7 @@ function handleTutorAnswer(best) {
   if (!session || !question) return;
   var transcript = best && best.raw ? best.raw : '';
   if (TVTCoach.isBlankAnswer(transcript)) return;
-  if (session.chat) session.chat.push({ role: 'student', text: transcript });
+  if (session.chat) session.chat.push({ role: 'student', text: ui('heard') + ': ' + transcript });
   var plan = TVTCoach.planReply({
     question: question,
     transcript: transcript,
@@ -2406,6 +2440,7 @@ function tutorHtml() {
     '<div class="mic-wrap"><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
+    '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint"><span class="bulb">' + icon('bulb') + '</span>' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -2472,6 +2507,7 @@ function quizHtml() {
     '<div class="mic-wrap"><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
+    '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     (quiz.phase === 'ask' ? typeHtml() : '') +
     '<p class="fine">' + esc(ui('today')) + ': ' + dailyBest() + '</p>' + footer();
@@ -2581,6 +2617,7 @@ function onClick(event) {
   if (action === 'next') { onNext(); return; }
   if (action === 'send-parent') { event.preventDefault(); shareSummary(); return; }
   if (action === 'copy-summary') { copySummary(); return; }
+  if (action === 'copy-log') { copyLog(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
   if (action === 'play-summary') { event.preventDefault(); playSummary(); return; }
   if (action === 'play-again') { playAgain(); return; }
