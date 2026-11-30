@@ -629,7 +629,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130t';
+    tag.src = 'js/whisper.js?v=20261130u';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2886,35 +2886,89 @@ function needsWhisperNow() {
   return !TVTSpeech.recognitionSupported();
 }
 
+function hudArc(cx, cy, r, a0, a1) {
+  var s = (a0 - 90) * Math.PI / 180;
+  var e = (a1 - 90) * Math.PI / 180;
+  var x1 = (cx + Math.cos(s) * r).toFixed(1);
+  var y1 = (cy + Math.sin(s) * r).toFixed(1);
+  var x2 = (cx + Math.cos(e) * r).toFixed(1);
+  var y2 = (cy + Math.sin(e) * r).toFixed(1);
+  var large = (a1 - a0) > 180 ? 1 : 0;
+  return 'M ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2;
+}
+
 function gateHtml() {
   var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
-  var offset = Math.round(490 * (1 - pct / 100));
+  var ticks = '';
+  var i;
+  for (i = 0; i < 72; i++) {
+    var a = (i / 72) * Math.PI * 2 - Math.PI / 2;
+    ticks += '<line x1="' + (200 + Math.cos(a) * 168).toFixed(1) + '" y1="' + (200 + Math.sin(a) * 168).toFixed(1) + '" x2="' + (200 + Math.cos(a) * 188).toFixed(1) + '" y2="' + (200 + Math.sin(a) * 188).toFixed(1) + '" stroke="#fff" stroke-width="1.4"/>';
+  }
+  var segs = '';
+  for (i = 0; i < 18; i++) {
+    var on = (i + 1) / 18 * 100 <= pct;
+    segs += '<path class="seg' + (on ? ' on' : '') + '" data-i="' + i + '" d="' + hudArc(200, 200, 148, i * 20 + 3, i * 20 + 16) + '" fill="none" stroke="' + (on ? '#f26522' : '#fff') + '" stroke-width="14" stroke-linecap="butt"/>';
+  }
+  var nums = '';
+  var lit = Math.round(pct / (100 / 30));
+  for (i = 1; i <= 30; i++) {
+    nums += '<span class="' + (i <= lit ? 'on' : '') + '" data-n="' + i + '">' + (i < 10 ? '0' : '') + i + '</span>';
+  }
+  var phase = ready ? 'ready' : (pct >= 45 ? 'prep' : 'load');
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
-    '<h1 class="gate-en" id="gate-title">Tamil Voice Tutor</h1>' +
-    '<div class="sweep" aria-hidden="true"></div>' +
+    '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
+    '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
+    '<div class="hud-stage">' +
+    '<svg class="leaders" viewBox="0 0 360 280" aria-hidden="true">' +
+    '<line x1="70" y1="54" x2="150" y2="120" stroke="#fff" stroke-width="1.2"/><circle cx="70" cy="54" r="3" fill="#fff"/>' +
+    '<line x1="62" y1="118" x2="145" y2="145" stroke="#fff" stroke-width="1.2"/><circle cx="62" cy="118" r="3" fill="#fff"/>' +
+    '<line x1="74" y1="186" x2="155" y2="168" stroke="#fff" stroke-width="1.2"/><circle cx="74" cy="186" r="3" fill="#fff"/>' +
+    '<line x1="292" y1="90" x2="220" y2="140" stroke="#fff" stroke-width="1.2"/><circle cx="292" cy="90" r="3" fill="#fff"/>' +
+    '</svg>' +
+    '<div class="hud-left" aria-hidden="true">' +
+    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 20, 200) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
+    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 0, 120) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
+    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/><text x="32" y="36" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">100%</text></svg>' +
+    '</div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
     '<div class="reactor-core" aria-hidden="true"></div>' +
-    '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="#f6d7a8" stroke-width="10" stroke-dasharray="8 10"/>' +
-    '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
-    '<svg class="ring ring-b" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="#f97316" stroke-width="4" stroke-dasharray="18 14"/></svg>' +
-    '<svg class="bot" viewBox="0 0 120 120" aria-hidden="true">' +
-    '<rect class="bot-antenna" x="56" y="10" width="8" height="14" rx="4"/>' +
+    '<svg class="ring spin-a" viewBox="0 0 400 400" aria-hidden="true">' + ticks + '</svg>' +
+    '<svg class="ring spin-b" viewBox="0 0 400 400" aria-hidden="true">' + segs + '</svg>' +
+    '<svg class="ring spin-c" viewBox="0 0 400 400" aria-hidden="true">' +
+    '<path d="' + hudArc(200, 200, 112, 30, 210) + '" fill="none" stroke="#f26522" stroke-width="8"/>' +
+    '<path d="' + hudArc(200, 200, 96, 200, 340) + '" fill="none" stroke="#fff" stroke-width="6"/>' +
+    '<path d="' + hudArc(200, 200, 80, 80, 190) + '" fill="none" stroke="#ff6a1a" stroke-width="5"/>' +
+    '</svg>' +
+    '<p class="gate-pct" id="gate-pct">' + pct + '%</p></div>' +
+    '<div class="hud-right" aria-hidden="true">' +
+    '<div class="bot-badge"><svg class="bot" viewBox="0 0 120 120">' +
+    '<circle cx="60" cy="62" r="46" fill="none" stroke="#fff" stroke-width="4"/>' +
+    '<circle cx="60" cy="62" r="40" fill="none" stroke="#f26522" stroke-width="6"/>' +
+    '<rect class="bot-antenna" x="56" y="8" width="8" height="16" rx="4"/>' +
     '<circle class="bot-tip" cx="60" cy="8" r="6"/>' +
-    '<rect class="bot-ear" x="16" y="40" width="12" height="20" rx="6"/>' +
-    '<rect class="bot-ear" x="92" y="40" width="12" height="20" rx="6"/>' +
-    '<rect class="bot-head" x="26" y="22" width="68" height="58" rx="24"/>' +
-    '<circle class="eye" cx="46" cy="46" r="10"/>' +
-    '<circle class="eye" cx="74" cy="46" r="10"/>' +
-    '<circle class="eye-dot" cx="48" cy="48" r="3"/>' +
-    '<circle class="eye-dot" cx="76" cy="48" r="3"/>' +
-    '<path class="bot-smile smile-sleep" d="M48 64 Q60 70 72 64"/>' +
-    '<path class="bot-smile smile-awake" d="M46 60 Q60 76 74 60"/>' +
-    '</svg></div>' +
-    '<p class="gate-pct" id="gate-pct">' + pct + '%</p>' +
-    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' disabled') + '>Start lesson</button>' +
-    '<button type="button" class="btn-ghost wide" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now</button>' +
+    '<rect class="bot-head" x="28" y="28" width="64" height="58" rx="26" fill="#fff" stroke="#f26522" stroke-width="4"/>' +
+    '<circle class="eye" cx="46" cy="52" r="9" fill="#f26522"/>' +
+    '<circle class="eye" cx="74" cy="52" r="9" fill="#f26522"/>' +
+    '<circle cx="48" cy="54" r="3" fill="#111"/>' +
+    '<circle cx="76" cy="54" r="3" fill="#111"/>' +
+    '<path class="bot-smile" d="M46 70 Q60 82 74 70" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '</svg></div></div>' +
+    '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
+    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/>' +
+    '<text id="gate-temp-label" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-family="sans-serif">' + pct + '%</text></svg>' +
+    '<div class="hud-tags">' +
+    '<span class="tag' + (phase === 'load' ? ' is-on' : '') + '" data-phase="load">LOADING VOICE</span>' +
+    '<span class="tag' + (phase === 'prep' ? ' is-on' : '') + '" data-phase="prep">PREPARING LESSON</span>' +
+    '<span class="tag' + (phase === 'ready' ? ' is-on' : '') + '" data-phase="ready">READY</span>' +
+    '</div></div>' +
+    '<div class="hud-icons" aria-hidden="true">' +
+    '<span></span><span></span><span></span><span></span><span></span><span class="desk"></span><span class="desk"></span><span class="desk"></span><span class="desk"></span>' +
+    '</div>' +
+    '<button type="button" class="tag go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' hidden') + '>Start lesson</button>' +
+    '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now</button>' +
     '</section>';
 }
 
@@ -2930,12 +2984,29 @@ function paintGate() {
   gate.classList.toggle('is-loading', !ready);
   var ring = gate.querySelector('.reactor');
   if (ring) ring.setAttribute('aria-valuenow', String(pct));
-  var arc = document.getElementById('gate-arc');
-  if (arc) arc.setAttribute('stroke-dashoffset', String(Math.round(490 * (1 - pct / 100))));
   var pctEl = document.getElementById('gate-pct');
   if (pctEl) pctEl.textContent = pct + '%';
+  var lit = Math.round(pct / (100 / 30));
+  gate.querySelectorAll('.hud-nums span').forEach(function (node, index) {
+    node.classList.toggle('on', index < lit);
+  });
+  gate.querySelectorAll('.seg').forEach(function (node) {
+    var on = (Number(node.getAttribute('data-i')) + 1) / 18 * 100 <= pct;
+    node.classList.toggle('on', on);
+    node.setAttribute('stroke', on ? '#f26522' : '#fff');
+  });
+  var phase = ready ? 'ready' : (pct >= 45 ? 'prep' : 'load');
+  gate.querySelectorAll('.tag[data-phase]').forEach(function (node) {
+    node.classList.toggle('is-on', node.getAttribute('data-phase') === phase);
+  });
+  var temp = document.getElementById('gate-temp');
+  if (temp) temp.setAttribute('d', hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)));
+  var tempLabel = document.getElementById('gate-temp-label');
+  if (tempLabel) tempLabel.textContent = pct + '%';
+  var dial = document.getElementById('gate-dial');
+  if (dial) dial.setAttribute('d', hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)));
   var start = document.getElementById('gate-start');
-  if (start) start.disabled = !ready;
+  if (start) start.hidden = !ready;
   var typing = document.getElementById('gate-type');
   if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
 }
