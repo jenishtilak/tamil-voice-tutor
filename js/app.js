@@ -659,7 +659,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z3';
+    tag.src = 'js/whisper.js?v=20261130z4';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -3244,9 +3244,7 @@ function faceInRing(pct) {
     '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
     '<path class="smile happy" d="M40 76 Q60 96 80 76" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
     '<path class="smile soft" d="M46 80 Q60 88 74 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '</svg>' +
-    '<text id="gate-pct" x="200" y="228" text-anchor="middle" fill="#fff" font-size="22" font-weight="800" font-family="sans-serif">' + pct + '%</text>' +
-    '</svg>';
+    '</svg></svg>';
 }
 
 function hudArc(cx, cy, r, a0, a1) {
@@ -3265,6 +3263,20 @@ function stageFill(pct, ready) {
   if (ready) return { load: 100, prep: 100, open: 100 };
   if (load < 99) return { load: load, prep: 0, open: 0 };
   return { load: 100, prep: Math.max(0, Math.min(99, state.prepPct || 0)), open: 0 };
+}
+
+function gaugeSweep(fill) {
+  if (!fill || fill <= 0) return 0;
+  return Math.min(359, Math.max(6, fill * 3.59));
+}
+
+function gaugeSvg(id, fill) {
+  var sweep = gaugeSweep(fill);
+  var arc = sweep
+    ? '<path id="' + id + '" d="' + hudArc(32, 32, 22, 0, sweep) + '" fill="none" stroke="#f26522" stroke-width="6" stroke-linecap="round"/>'
+    : '<path id="' + id + '" d="" fill="none" stroke="none" stroke-width="6"/>';
+  var mark = '<text id="' + id + '-check" x="32" y="38" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">' + (fill >= 100 ? '✓' : '') + '</text>';
+  return '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/>' + arc + mark + '</svg>';
 }
 
 function stageTag(id, label, fill) {
@@ -3294,7 +3306,8 @@ function gateHtml() {
   for (i = 1; i <= 30; i++) {
     nums += '<span class="' + (i <= lit ? 'on' : '') + '" data-n="' + i + '">' + (i < 10 ? '0' : '') + i + '</span>';
   }
-  var phase = ready ? 'ready' : (pct >= 45 ? 'prep' : 'load');
+  var bars = stageFill(pct, ready);
+  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
     '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
@@ -3305,9 +3318,9 @@ function gateHtml() {
     '<line x1="74" y1="186" x2="155" y2="168" stroke="#fff" stroke-width="1.2"/><circle cx="74" cy="186" r="3" fill="#fff"/>' +
     '</svg>' +
     '<div class="hud-left" aria-hidden="true">' +
-    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 20, 200) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
-    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 0, 120) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
-    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
+    gaugeSvg('gauge-load', bars.load) +
+    gaugeSvg('gauge-prep', bars.prep) +
+    gaugeSvg('gauge-open', bars.open) +
     '</div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
     '<svg class="ring spin-a" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + ticks + '</svg>' +
@@ -3319,7 +3332,8 @@ function gateHtml() {
     '</svg>' +
     faceInRing(pct) + '</div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
-    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/></svg>' +
+    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, gaugeSweep(overall) || 0) + '" fill="none" stroke="#f26522" stroke-width="7" stroke-linecap="round"/>' +
+    '<text id="gate-pct" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="sans-serif">' + overall + '%</text></svg>' +
     '<div class="hud-tags">' +
     stageTag('load', 'LOADING VOICE', stageFill(pct, ready).load) +
     stageTag('prep', 'PREPARING LESSON', stageFill(pct, ready).prep) +
@@ -3346,7 +3360,6 @@ function paintGate() {
   var ring = gate.querySelector('.reactor');
   if (ring) ring.setAttribute('aria-valuenow', String(pct));
   var pctEl = document.getElementById('gate-pct');
-  if (pctEl) pctEl.textContent = pct + '%';
   var lit = Math.round(pct / (100 / 30));
   gate.querySelectorAll('.hud-nums span').forEach(function (node, index) {
     node.classList.toggle('on', index < lit);
@@ -3368,10 +3381,24 @@ function paintGate() {
     var em = node.querySelector('em');
     if (em) em.textContent = name + (fill >= 100 ? ' ✓' : '');
   });
+  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
+  [['gauge-load', bars.load], ['gauge-prep', bars.prep], ['gauge-open', bars.open]].forEach(function (pair) {
+    var arc = document.getElementById(pair[0]);
+    var sweep = gaugeSweep(pair[1]);
+    if (arc) {
+      arc.setAttribute('stroke', sweep ? '#f26522' : 'none');
+      arc.setAttribute('d', sweep ? hudArc(32, 32, 22, 0, sweep) : '');
+    }
+    var check = document.getElementById(pair[0] + '-check');
+    if (check) check.textContent = pair[1] >= 100 ? '✓' : '';
+  });
   var temp = document.getElementById('gate-temp');
-  if (temp) temp.setAttribute('d', hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)));
-  var dial = document.getElementById('gate-dial');
-  if (dial) dial.setAttribute('d', hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)));
+  var overallSweep = gaugeSweep(overall);
+  if (temp) {
+    temp.setAttribute('stroke', overallSweep ? '#f26522' : 'none');
+    temp.setAttribute('d', overallSweep ? hudArc(43, 43, 28, 0, overallSweep) : '');
+  }
+  if (pctEl) pctEl.textContent = overall + '%';
   var start = document.getElementById('gate-start');
   if (start) start.hidden = !ready;
   var typing = document.getElementById('gate-type');
