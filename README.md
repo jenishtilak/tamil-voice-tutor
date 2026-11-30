@@ -10,7 +10,7 @@ This is a Round 2 submission for the Scaler × Wispr Flow hackathon **India Runs
 docker compose up --build
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
+Then open [http://localhost:3000](http://localhost:3000). Best used with earphones with a mic.
 
 No `.env` file and no API key are required. The home screen (pick a class, subject, and lesson) is the page on port 3000, and it shows **AI key not set – using offline grading**.
 

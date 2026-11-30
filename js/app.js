@@ -659,7 +659,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z4';
+    tag.src = 'js/whisper.js?v=20261130z5';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -3039,6 +3039,7 @@ function homeHtml() {
     '<div class="lang" role="group" aria-label="Language">' +
     '<button type="button" data-action="lang" data-lang="ta" aria-pressed="' + (state.lang === 'ta') + '">தமிழ்</button>' +
     '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button></div>' +
+    '<p class="earphone-note">' + (state.lang === 'en' ? '🎧 Best with earphones' : '🎧 இயர்போனுடன் சிறப்பு') + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
@@ -3333,6 +3334,7 @@ function gateHtml() {
     stageTag('load', 'LOADING VOICE', stageFill(pct, ready).load) +
     stageTag('prep', 'PREPARING LESSON', stageFill(pct, ready).prep) +
     stageTag('ready', 'READY', stageFill(pct, ready).open) +
+    '<p class="earphone-note">🎧 Best with earphones · இயர்போனுடன் சிறப்பு</p>' +
     '</div></div>' +
     '<div class="hud-icons" aria-hidden="true">' +
     '<span></span><span></span><span></span><span></span><span></span><span class="desk"></span><span class="desk"></span><span class="desk"></span><span class="desk"></span>' +
