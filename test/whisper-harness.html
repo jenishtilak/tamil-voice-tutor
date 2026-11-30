@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>whisper harness</title>
+</head>
+<body>
+  <pre id="log"></pre>
+  <pre id="out">waiting</pre>
+  <script src="../js/whisper.js"></script>
+  <script>
+    var logEl = document.getElementById('log');
+    var outEl = document.getElementById('out');
+    function add(line) {
+      logEl.textContent += line + '\n';
+    }
+    TVTWhisper.setLogger(add);
+    function resampleFromAudioBuffer(buffer) {
+      var rate = buffer.sampleRate;
+      var length = buffer.length;
+      var channels = buffer.numberOfChannels;
+      var mono = new Float32Array(length);
+      var c, i;
+      for (c = 0; c < channels; c++) {
+        var data = buffer.getChannelData(c);
+        for (i = 0; i < length; i++) mono[i] += data[i] / channels;
+      }
+      return { samples: mono, sampleRate: rate };
+    }
+    fetch('fixtures/jfk-short.wav').then(function (res) {
+      if (!res.ok) throw new Error('fixture ' + res.status);
+      return res.arrayBuffer();
+    }).then(function (bytes) {
+      var ctx = new AudioContext();
+      return ctx.decodeAudioData(bytes.slice(0)).then(function (decoded) {
+        try { ctx.close(); } catch (err) {}
+        var audio = resampleFromAudioBuffer(decoded);
+        add('fixture samples=' + audio.samples.length + ' sampleRate=' + audio.sampleRate);
+        return TVTWhisper.transcribe(audio, { language: 'english' });
+      });
+    }).then(function (text) {
+      outEl.textContent = text || '(empty)';
+      document.title = 'DONE';
+    }).catch(function (err) {
+      outEl.textContent = 'ERROR ' + (err && err.message ? err.message : err);
+      document.title = 'ERROR';
+    });
+  </script>
+</body>
+</html>

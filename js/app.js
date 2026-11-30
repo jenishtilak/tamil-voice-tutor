@@ -507,17 +507,8 @@ function discardCapture() {
 }
 
 function beginCapture() {
-  if (!state.micStream || state.capture || typeof MediaRecorder === 'undefined') return;
-  var chunks = [];
-  var rec;
-  try { rec = new MediaRecorder(state.micStream); }
-  catch (err) { return; }
-  rec.ondataavailable = function (event) {
-    if (event.data && event.data.size) chunks.push(event.data);
-  };
-  try { rec.start(200); }
-  catch (err) { return; }
-  var vad = TVTWhisper.watchLevel(state.micStream, function () {
+  if (!state.micStream || state.capture || !window.TVTWhisper || !TVTWhisper.startPcmCapture) return;
+  var cap = TVTWhisper.startPcmCapture(state.micStream, function () {
     if (state.userDone || state.finalizing || state.tutorSpeaking) return;
     state.heard = true;
     state.lastSpeechAt = Date.now();
@@ -527,18 +518,7 @@ function beginCapture() {
       finishWhisperTurn();
     }, TVTListen.WHISPER_SILENCE_MS);
   });
-  state.capture = {
-    stop: function () {
-      if (vad) vad.stop();
-      return new Promise(function (resolve) {
-        rec.onstop = function () {
-          resolve(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-        };
-        if (rec.state !== 'inactive') rec.stop();
-        else resolve(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-      });
-    }
-  };
+  state.capture = cap;
 }
 
 function isAndroid() {
@@ -574,11 +554,13 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130l';
+    tag.src = 'js/whisper.js?v=20261130m';
     tag.async = true;
     tag.onload = function () {
-      if (window.TVTWhisper) resolve(window.TVTWhisper);
-      else reject(new Error('whisper'));
+      if (window.TVTWhisper) {
+        attachWhisperLog(window.TVTWhisper);
+        resolve(window.TVTWhisper);
+      } else reject(new Error('whisper'));
     };
     tag.onerror = function () { reject(new Error('whisper')); };
     document.body.appendChild(tag);
@@ -610,13 +592,51 @@ function ensureMic() {
     });
 }
 
-function onWhisperProgress(pct, status) {
-  state.whisperPct = pct || 0;
+function attachWhisperLog(api) {
+  if (!api || api.__logged) return api;
+  api.setLogger(function (line) {
+    noteStt(line);
+    if (/error|timed out|failed/i.test(line)) showWhisperStatus(line, true);
+  });
+  api.__logged = true;
+  return api;
+}
+
+function showWhisperStatus(text, isError) {
+  state.whisperStatus = text;
   var el = document.getElementById('whisper-load');
-  if (el && currentEar() === 'whisper' && status !== 'ready' && status !== 'failed' && !(whisperLib() && whisperLib().isReady())) {
+  if (el) {
     el.hidden = false;
-    var label = state.lang === 'en' ? 'Loading Whisper… ' : 'விஸ்பர் ஏறுகிறது… ';
-    el.textContent = label + (state.whisperPct || 0) + '%';
+    el.textContent = text;
+    el.style.color = isError ? '#b91c1c' : '';
+  }
+  var note = document.getElementById('listen-note');
+  if (isError) {
+    if (!note) {
+      var wrap = document.querySelector('.mic-wrap');
+      if (wrap && wrap.parentNode) {
+        note = document.createElement('p');
+        note.id = 'listen-note';
+        note.className = 'note';
+        wrap.parentNode.insertBefore(note, wrap);
+      }
+    }
+    if (note) {
+      note.hidden = false;
+      note.textContent = text;
+    }
+  }
+}
+
+function onWhisperProgress(pct, status, errText) {
+  state.whisperPct = pct || 0;
+  if (status === 'failed') {
+    showWhisperStatus('Whisper error: ' + (errText || (whisperLib() && whisperLib().lastError()) || 'load failed'), true);
+    noteStt('model error ' + (errText || ''));
+  } else if (currentEar() === 'whisper' && status !== 'ready' && !(whisperLib() && whisperLib().isReady())) {
+    var label = 'Loading Whisper… ' + (state.whisperPct || 0) + '%';
+    showWhisperStatus(label, false);
+    noteStt('model progress ' + (state.whisperPct || 0) + '%');
   }
   paintEar();
 }
@@ -637,7 +657,7 @@ function paintEar() {
   if (load) {
     var lib = whisperLib();
     var loading = ear === 'whisper' && lib && !lib.isReady() && !lib.hasFailed();
-    if (!loading) load.hidden = true;
+    if (!loading && !state.whisperStatus) load.hidden = true;
   }
   if (!used) return;
   used.hidden = false;
@@ -1359,38 +1379,55 @@ function finishWhisperTurn() {
   releaseMic();
   if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
   setListeningUI(false, heardText());
-  blobPromise.then(function (blob) {
+  blobPromise.then(function (audio) {
     state.whisperBusy = false;
-    noteStt('whisper blob ' + (blob && blob.size ? blob.size : 0));
-    var lib = whisperLib();
-    if (!blob || !blob.size || !lib || !lib.isReady()) {
+    var pcm = audio && audio.samples ? audio.samples.length : 0;
+    var bytes = audio && audio.blob && audio.blob.size ? audio.blob.size : 0;
+    noteStt('whisper audio pcm=' + pcm + ' blob=' + bytes);
+    if (!audio || (!pcm && !bytes)) {
+      showWhisperStatus('No audio captured', true);
       highlightType();
-      noteStt('whisper not ready');
-      return;
+      return null;
+    }
+    var lib = whisperLib();
+    if (!lib) {
+      showWhisperStatus('Whisper failed to load', true);
+      highlightType();
+      return null;
+    }
+    attachWhisperLog(lib);
+    if (!lib.isReady()) {
+      var pct = lib.progress ? lib.progress() : 0;
+      showWhisperStatus('Whisper loading ' + pct + '%… your answer will be checked when ready', false);
+      highlightType();
     }
     var interim = document.getElementById('interim');
-    if (interim) {
+    if (interim && lib.isReady()) {
       interim.hidden = false;
       interim.textContent = state.lang === 'en' ? 'Hearing that…' : 'கேட்டுக்கொண்டிருக்கிறேன்…';
     }
-    return lib.transcribe(blob, {
+    return lib.transcribe(audio, {
       language: state.lang === 'en' ? 'english' : 'tamil',
       prompt: TVTEngine.questionVocab(activeQuestion())
     }).then(function (raw) {
       var text = TVTEngine.postCorrect(raw, activeQuestion());
       noteStt('whisper "' + text + '"');
+      state.whisperStatus = '';
       silenceForSpeech();
       if (TVTCoach.isBlankAnswer(text)) {
         hearUnclear();
-        return;
+        return null;
       }
       state.engineUsed = 'whisper';
       paintEar();
       submitAnswer(text, []);
+      return text;
     });
-  }).catch(function () {
+  }).catch(function (err) {
     state.whisperBusy = false;
-    noteStt('whisper error');
+    var msg = err && err.message ? err.message : 'Whisper failed';
+    noteStt('whisper error ' + msg);
+    showWhisperStatus(msg, true);
     highlightType();
   });
 }
