@@ -3030,9 +3030,9 @@ function homeHtml() {
       esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
     : '';
   return '<section class="pick"><div class="pick-hero" aria-hidden="true">' +
-    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
-    '<path d="M80 18 A62 62 0 0 1 142 80" fill="none" stroke="#f26522" stroke-width="8"/>' +
-    '<path d="M142 96 A62 62 0 0 1 40 132" fill="none" stroke="#fff" stroke-width="6"/>' +
+    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
+    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/>' +
+    '<path d="M146 98 A66 66 0 0 1 36 136" fill="none" stroke="#fff" stroke-width="5"/>' +
     '</svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
     '<h1 class="gate-title">Tamil Voice Tutor</h1>' +
     '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
@@ -3228,7 +3228,7 @@ function faceMarkup() {
 
 function faceInRing(pct) {
   return '<svg class="core-layer" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-    '<svg class="face" x="150" y="96" width="100" height="100" viewBox="0 0 120 120">' +
+    '<svg class="face" x="164" y="152" width="72" height="72" viewBox="0 0 120 120">' +
     '<g class="think-gear"><circle cx="60" cy="16" r="8" fill="none" stroke="#f26522" stroke-width="3"/>' +
     '<circle class="dot" cx="44" cy="18" r="3" fill="#fff"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
     '<circle class="dot" cx="76" cy="18" r="3" fill="#fff"/></g>' +
@@ -3312,11 +3312,6 @@ function gateHtml() {
     '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
     '<div class="hud-stage">' +
-    '<svg class="leaders" viewBox="0 0 360 280" aria-hidden="true">' +
-    '<line x1="70" y1="54" x2="150" y2="120" stroke="#fff" stroke-width="1.2"/><circle cx="70" cy="54" r="3" fill="#fff"/>' +
-    '<line x1="62" y1="118" x2="145" y2="145" stroke="#fff" stroke-width="1.2"/><circle cx="62" cy="118" r="3" fill="#fff"/>' +
-    '<line x1="74" y1="186" x2="155" y2="168" stroke="#fff" stroke-width="1.2"/><circle cx="74" cy="186" r="3" fill="#fff"/>' +
-    '</svg>' +
     '<div class="hud-left" aria-hidden="true">' +
     gaugeSvg('gauge-load', bars.load) +
     gaugeSvg('gauge-prep', bars.prep) +

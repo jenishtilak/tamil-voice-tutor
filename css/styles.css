@@ -1047,9 +1047,9 @@ html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
 .lesson .q-text { font-size: clamp(1.25rem, 5vw, 1.6rem); line-height: 1.25; }
 .lesson .said-live, .lesson .said-answer { margin: 0; padding: 8px 10px; font-size: 1.05rem; }
 .lesson .mic-wrap { margin: 0; }
-.lesson .hear-tag { margin: 0 0 8px; font-size: 0.95rem; }
-.lesson .bot-slot { margin: 0 0 6px; }
-.lesson .bot-slot .face { width: 48px; height: 48px; }
+.lesson .hear-tag { margin: 0 0 18px; font-size: 0.95rem; }
+.lesson .bot-slot { margin: 0 0 28px; }
+.lesson .bot-slot .face { width: 42px; height: 42px; }
 .lesson .mic { width: 72px; height: 72px; }
 .lesson .mic::before { width: 92px; height: 92px; border-width: 5px; }
 .lesson .mic::after { width: 108px; height: 108px; }
@@ -1063,10 +1063,10 @@ html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
 .tag.stage em { position: relative; z-index: 1; font-style: normal; }
 .tag.stage.is-done { background: #f26522; color: #1a0a00; }
 .pick { justify-content: center; gap: 8px; color: #fff; }
-.pick-hero { position: relative; width: 120px; height: 120px; }
-.pick-ring { width: 120px; height: 120px; }
-.pick-bot { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); }
-.pick-bot .face { width: 64px; height: 64px; }
+.pick-hero { position: relative; width: 132px; height: 132px; }
+.pick-ring { width: 132px; height: 132px; }
+.pick-bot { position: absolute; left: 50%; top: 54%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.pick-bot .face { width: 44px; height: 44px; display: block; }
 .pick-kicker { margin: 0; color: #fbbf24; font-weight: 800; }
 .pick-nums { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .hud-round {
