@@ -16,6 +16,17 @@ test('silence resets: later speech waits another full gap', function () {
   assert.equal(listen.decide(session, 5000 + listen.SILENCE_MS), 'finalize');
 });
 
+test('a done tap keeps interim text when Android never sent a final', function () {
+  assert.equal(listen.combineTranscript([], [], 'சென்னை'), 'சென்னை');
+  assert.equal(listen.combineTranscript(['peacock'], [], ' national'), 'peacock national');
+  assert.equal(listen.DONE_WAIT_MS, 1500);
+});
+
+test('Android recognition is one-shot and still reports interim text', function () {
+  assert.deepEqual(listen.recognitionMode(true), { continuous: false, interimResults: true });
+  assert.deepEqual(listen.recognitionMode(false), { continuous: true, interimResults: true });
+});
+
 test('patience is at least 10 seconds before the re-prompt', function () {
   assert.ok(listen.PATIENCE_MS >= 10000);
 });

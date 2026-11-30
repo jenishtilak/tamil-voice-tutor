@@ -48,7 +48,7 @@ test('?whisper=1 forces Whisper even on Android Chrome', function () {
   }), 'whisper');
 });
 
-test('Chrome speech stays primary on desktop until it errors', function () {
+test('a Web Speech error stays on Chrome and does not load Whisper', function () {
   assert.equal(engine.chooseEngine({
     webSpeech: true,
     whisperReady: true,
@@ -58,8 +58,8 @@ test('Chrome speech stays primary on desktop until it errors', function () {
     android: true,
     webSpeech: true,
     webSpeechFailed: true,
-    whisperFailed: false
-  }), 'whisper');
+    whisperReady: false
+  }), 'webspeech');
 });
 
 test('a second opinion never runs on Android or while the mic is open', function () {

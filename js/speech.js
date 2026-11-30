@@ -8,13 +8,17 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130h';
+  var BUILD = 'voicefix-20261130i';
   var VOICE_WAIT_MS = 1200;
 
   var prompts = {
     'no-speech': {
       ta: 'கேட்கவில்லை. மீண்டும் முயலுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.',
       en: "Didn't hear you. Try again or type."
+    },
+    missed: {
+      ta: 'எதுவும் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.',
+      en: "I didn't hear anything, please try again."
     },
     noise: {
       ta: 'சத்தம் அதிகம். அமைதியான இடத்தில் மீண்டும் சொல்லுங்கள்.',
@@ -193,7 +197,6 @@
       if (plan.voice) utterance.voice = plan.voice;
       utterance.rate = rate || 0.92;
       utterance.pitch = 1;
-      utterance.volume = 1;
       var done = false;
       function finish(info) {
         if (done) return;

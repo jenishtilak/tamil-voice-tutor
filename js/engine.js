@@ -10,14 +10,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (grade) {
   function chooseEngine(options) {
     var opts = options || {};
-    var webOk = !!opts.webSpeech && !opts.webSpeechFailed;
     if (opts.forceWhisper && !opts.whisperFailed) return 'whisper';
-    // Android Chrome already hears the child. Do not switch just because
-    // Whisper has finished downloading.
-    if (opts.android && webOk) return 'webspeech';
-    if (webOk) return 'webspeech';
-    if (!opts.whisperFailed) return 'whisper';
     if (opts.webSpeech) return 'webspeech';
+    if (!opts.whisperFailed) return 'whisper';
     return 'type';
   }
 

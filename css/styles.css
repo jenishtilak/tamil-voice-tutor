@@ -306,6 +306,20 @@ button:disabled { cursor: default; }
   color: #0f766e;
 }
 .engine-debug { color: #6b7280; font-weight: 700; }
+.stt-log {
+  margin: 8px 0 0;
+  padding: 8px;
+  max-height: 140px;
+  overflow: auto;
+  text-align: left;
+  white-space: pre-wrap;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #334155;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+#build-id { letter-spacing: 0.01em; }
 .turn-banner.is-on {
   background: #ecfdf3;
   color: #14532d;

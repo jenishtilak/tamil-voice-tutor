@@ -10,6 +10,7 @@
   var SILENCE_MS = 2500;
   var PATIENCE_MS = 10000;
   var MAX_RESTARTS = 40;
+  var DONE_WAIT_MS = 1500;
 
   function decide(session, now) {
     if (!session) return 'wait';
@@ -21,6 +22,21 @@
     var anchor = session.reprompted ? session.repromptAt : session.openedAt;
     if (now - anchor >= PATIENCE_MS) return session.reprompted ? 'type' : 'reprompt';
     return 'wait';
+  }
+
+  function combineTranscript(bank, finals, interim) {
+    var parts = [];
+    (bank || []).forEach(function (piece) { if (piece) parts.push(piece); });
+    (finals || []).forEach(function (piece) { if (piece) parts.push(piece); });
+    if (interim) parts.push(interim);
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function recognitionMode(android) {
+    return {
+      continuous: !android,
+      interimResults: true
+    };
   }
 
   function shouldRestart(session) {
@@ -41,7 +57,10 @@
     SILENCE_MS: SILENCE_MS,
     PATIENCE_MS: PATIENCE_MS,
     MAX_RESTARTS: MAX_RESTARTS,
+    DONE_WAIT_MS: DONE_WAIT_MS,
+    combineTranscript: combineTranscript,
     decide: decide,
-    shouldRestart: shouldRestart
+    shouldRestart: shouldRestart,
+    recognitionMode: recognitionMode
   };
 });
