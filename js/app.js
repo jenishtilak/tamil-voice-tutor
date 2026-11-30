@@ -37,7 +37,7 @@ var COPY = {
     classes: 'Choose a class',
     subjects: 'Choose a subject',
     lessons: 'Choose a lesson',
-    voiceMissing: 'Tamil voice not installed on this device. Install Google Text-to-speech, Tamil, or switch to English.',
+    voiceMissing: 'Tamil voice not installed on this device - reading in English',
     questionWord: 'Question',
     quizStopped: 'Quiz stopped',
     parentOpened: 'WhatsApp opened with the summary.',
@@ -699,6 +699,11 @@ function sayThenListen(parts, opts) {
   });
 }
 
+function voiceNoteText() {
+  if (isDesktop()) return 'Tamil voice not installed on this device - reading in English';
+  return ui('voiceMissing');
+}
+
 function showVoiceBanner() {
   var existing = document.getElementById('voice-banner');
   if (state.voiceNoteDismissed || !state.tamilVoiceMissing) {
@@ -708,7 +713,7 @@ function showVoiceBanner() {
   if (existing) {
     existing.hidden = false;
     var text = existing.querySelector('p');
-    if (text) text.textContent = ui('voiceMissing');
+    if (text) text.textContent = voiceNoteText();
     return;
   }
   var host = document.getElementById('app');
@@ -838,7 +843,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z8';
+    tag.src = 'js/whisper.js?v=20261130z9';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -927,9 +932,11 @@ function requestMicPermission() {
     showMicMessage('no-device');
     return Promise.resolve(false);
   }
-  return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+  var job = navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
     var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
-    stream.getTracks().forEach(function (track) { track.stop(); });
+    stream.getTracks().forEach(function (track) {
+      try { track.stop(); } catch (err) { /* already stopped */ }
+    });
     if (!tracks.length) {
       showMicMessage('no-device');
       return false;
@@ -944,7 +951,16 @@ function requestMicPermission() {
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') showMicMessage('no-device');
     else showMicMessage('denied');
     return false;
+  }).then(function (ok) {
+    if (state.micPermit === job) state.micPermit = null;
+    return ok;
   });
+  state.micPermit = job;
+  return job;
+}
+
+function hearingNow() {
+  return isDesktop() && !!(state.heardSpeech && state.recRunning);
 }
 
 function prepareDesktopVoice() {
@@ -1146,6 +1162,7 @@ function releaseRecognizer() {
       done();
     }
     rec.onend = finish;
+    state.recStopWanted = rec;
     try { rec.stop(); } catch (err) {
       try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* already stopped */ }
       finish();
@@ -1155,6 +1172,10 @@ function releaseRecognizer() {
 }
 
 function stopListening() {
+  if (hearingNow()) {
+    noteStt('stop skipped, hearing');
+    return;
+  }
   state.holding = false;
   state.userDone = true;
   state.suppressCommit = true;
@@ -1170,6 +1191,7 @@ function stopListening() {
   var rec = state.rec;
   state.suppressRec = rec || null;
   if (rec && state.recRunning) {
+    state.recStopWanted = rec;
     try { rec.stop(); } catch (err) {
       try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* already stopped */ }
     }
@@ -1788,6 +1810,23 @@ function scheduleListen(opts) {
 
 function startRecognizer(opts) {
   opts = opts || {};
+  if (hearingNow()) {
+    noteStt('start skipped, hearing');
+    return true;
+  }
+  if (isDesktop() && state.micPermit) {
+    state.pendingListen = opts;
+    if (!state.micPermitQueued) {
+      state.micPermitQueued = true;
+      state.micPermit.then(function () {
+        state.micPermitQueued = false;
+        var next = state.pendingListen;
+        state.pendingListen = null;
+        if (next) startRecognizer(next);
+      });
+    }
+    return true;
+  }
   if (state.recRunning && state.rec && !opts.forceFresh) {
     noteStt('start waits for previous');
     var old = state.rec;
@@ -1809,6 +1848,7 @@ function startRecognizer(opts) {
       noteStt('previous ended');
       release();
     };
+    state.recStopWanted = old;
     try { old.stop(); } catch (err) { release(); }
     setTimeout(release, 450);
     return true;
@@ -1936,6 +1976,11 @@ function startRecognizer(opts) {
   rec.onerror = function (event) {
     var code = event && event.error ? event.error : '';
     noteStt('error ' + (code || 'unknown'));
+    if (code === 'aborted' && state.recStopWanted !== rec) {
+      state.strayAbort = true;
+      noteStt('error aborted stray');
+      return;
+    }
     if (!code || TVTListen.shouldIgnoreError(code)) return;
     if (code === 'not-allowed' || code === 'service-not-allowed') showMicMessage('denied');
     if (code === 'audio-capture') showMicMessage('no-device');
@@ -1966,6 +2011,15 @@ function startRecognizer(opts) {
       paintHeard(promoted, 'final');
     }
     var mine = state.rec === rec;
+    if (state.strayAbort && isDesktop()) {
+      state.strayAbort = false;
+      if (mine) {
+        state.recRunning = false;
+        state.rec = null;
+      }
+      noteStt('end heard="' + (state.accumulated || '') + '" stray-abort');
+      return;
+    }
     if (state.finishing || state.doneWait) {
       if (mine) {
         state.recRunning = false;
@@ -2082,6 +2136,7 @@ function commitHeard() {
   state.userDone = true;
   state.finalizing = false;
   if (rec && state.recRunning) {
+    state.recStopWanted = rec;
     try { rec.stop(); } catch (err) { /* already stopped */ }
   }
   releaseMic();
@@ -2178,6 +2233,7 @@ function finishStop() {
     concludeDone();
     return;
   }
+  state.recStopWanted = rec;
   try { rec.stop(); } catch (err) {
     noteStt('stop failed');
     concludeDone();
@@ -3314,7 +3370,7 @@ function typeHtml() {
 
 function voiceBannerHtml() {
   if (state.voiceNoteDismissed || !state.tamilVoiceMissing) return '';
-  return '<div class="voice-banner" id="voice-banner"><p>' + esc(ui('voiceMissing')) + '</p>' +
+  return '<div class="voice-banner" id="voice-banner"><p>' + esc(voiceNoteText()) + '</p>' +
     '<button type="button" data-action="dismiss-voice" aria-label="Close">×</button></div>';
 }
 

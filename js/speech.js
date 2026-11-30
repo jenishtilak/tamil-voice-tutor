@@ -8,8 +8,10 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130z8';
+  var BUILD = 'voicefix-20261130z9';
   var VOICE_WAIT_MS = 1200;
+  var DESKTOP_VOICE_WAIT_MS = 1000;
+  var voicesSeen = false;
 
   var prompts = {
     'no-speech': {
@@ -182,6 +184,45 @@
     if (!engine) return;
     try { engine.resume(); } catch (err) { /* ignore */ }
     try { engine.getVoices(); } catch (err) { /* ignore */ }
+    armVoiceWatch();
+  }
+
+  function armVoiceWatch() {
+    var engine = synth();
+    if (!engine || armVoiceWatch.done) return;
+    armVoiceWatch.done = true;
+    function mark() {
+      if (voiceList().length) voicesSeen = true;
+    }
+    if (typeof engine.addEventListener === 'function') engine.addEventListener('voiceschanged', mark);
+    else engine.onvoiceschanged = mark;
+    mark();
+  }
+
+  function whenDesktopVoices(engine) {
+    armVoiceWatch();
+    var existing = voiceList();
+    if (voicesSeen && existing.length) return Promise.resolve(existing);
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        voicesSeen = true;
+        resolve(voiceList());
+      }
+      var timer = setTimeout(finish, DESKTOP_VOICE_WAIT_MS);
+      function onChange() {
+        clearTimeout(timer);
+        finish();
+      }
+      if (typeof engine.addEventListener === 'function') {
+        engine.addEventListener('voiceschanged', onChange, { once: true });
+      } else {
+        engine.onvoiceschanged = onChange;
+      }
+      try { engine.getVoices(); } catch (err) { /* ignore */ }
+    });
   }
 
   function whenVoices(engine) {
@@ -282,7 +323,7 @@
     }
     prime();
     if (!isMobileClient()) {
-      return whenVoices(engine).then(function (voices) {
+      return whenDesktopVoices(engine).then(function (voices) {
         return speakNow(planSpeech(request || {}, voices), rate);
       });
     }
