@@ -1,0 +1,12 @@
+# Tamil Voice Tutor. From this folder: docker compose up
+services:
+  tamil-voice-tutor:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_BASE: ${LLM_API_BASE:-}
+      LLM_MODEL: ${LLM_MODEL:-}

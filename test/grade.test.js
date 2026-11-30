@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const grade = require('../js/grade.js');
+const server = require('../server.js');
+
 const content = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/content.json'), 'utf8'));
 
 function eachQuestion(fn) {
@@ -73,4 +75,11 @@ test('fuzzy, mixed, and echoed speech', function () {
   const steam = content.classes.find(function (cls) { return cls.id === 'c9'; }).subjects[0].lessons[2].questions[1];
   assert.equal(grade.gradeAnswer(steam, 'engineer').stars, 0);
   assert.ok(grade.gradeAnswer(steam, 'steam engine').stars >= 2);
+});
+
+test('placeholder keys stay offline', function () {
+  assert.equal(server.keyIsReal(''), false);
+  assert.equal(server.keyIsReal('sk-your-key-here'), false);
+  assert.equal(server.keyIsReal('changeme'), false);
+  assert.equal(server.keyIsReal('sk-live-example-key-123456'), true);
 });
