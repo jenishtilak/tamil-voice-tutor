@@ -76,6 +76,15 @@
     return lines('சரி!', 'Correct!');
   }
 
+  function tryAgainSpeech() {
+    return lines('மீண்டும் முயலுங்கள்.', 'Try again.');
+  }
+
+  function withFeedback(plan, kind) {
+    plan.feedback = kind;
+    return plan;
+  }
+
   function planReply(opts) {
     var question = opts.question;
     var transcript = String(opts.transcript || '');
@@ -90,7 +99,7 @@
       };
     }
     var dontKnow = isDontKnow(transcript);
-    var graded = grade.gradeAnswer(question, transcript);
+    var graded = opts.graded || grade.gradeAnswer(question, transcript);
     var previous = opts.previousMatched || [];
     var matched = [];
     var seen = {};
@@ -107,18 +116,27 @@
     var attempt = opts.attempt || 0;
 
     if (opts.explained) {
-      var together = lines(
-        'சரி! என்னுடன் சேர்ந்து சொன்னீர்கள்.',
-        'Correct! You said it with me.'
-      );
-      return {
-        action: 'credit',
-        stars: 1,
-        speech: together,
+      if ((graded.stars || 0) >= 2) {
+        return withFeedback({
+          action: 'credit',
+          stars: 1,
+          speech: lines(
+            'சரி! என்னுடன் சேர்ந்து சொன்னீர்கள்.',
+            'Correct! You said it with me.'
+          ),
+          matchedIds: matched,
+          missedIds: missed,
+          advance: true
+        }, 'correct');
+      }
+      return withFeedback({
+        action: 'retry',
+        stars: 0,
+        speech: tryAgainSpeech(),
         matchedIds: matched,
         missedIds: missed,
-        advance: true
-      };
+        advance: false
+      }, 'try-again');
     }
 
     if (dontKnow) {
@@ -126,17 +144,29 @@
       return guide(question, matched, missed, true);
     }
 
-    var full = missed.length === 0 && graded.stars >= 2 || (missed.length === 0 && attempt > 0 && graded.matchedIds.length > 0);
+    var full = missed.length === 0 && graded.stars >= 2;
     if (full) {
       var stars = attempt === 0 && !opts.hintUsed ? 3 : 2;
-      return {
+      return withFeedback({
         action: 'pass',
         stars: stars,
         speech: correctSpeech(stars),
         matchedIds: matched,
         missedIds: [],
         advance: true
-      };
+      }, 'correct');
+    }
+
+    if ((graded.stars || 0) < 2 && !(graded.matchedIds && graded.matchedIds.length)) {
+      if (attempt >= 1) return reveal(question, matched, missed);
+      return withFeedback({
+        action: 'retry',
+        stars: 0,
+        speech: tryAgainSpeech(),
+        matchedIds: matched,
+        missedIds: missed,
+        advance: false
+      }, 'try-again');
     }
 
     if (attempt >= 1) return reveal(question, matched, missed);
@@ -146,7 +176,7 @@
   function guide(question, matched, missed, fromBlank) {
     var leadTa = fromBlank ? 'பரவாயில்லை.' : ack(question, matched, 'ta');
     var leadEn = fromBlank ? "That's okay." : ack(question, matched, 'en');
-    return {
+    return withFeedback({
       action: 'guide',
       stars: 0,
       speech: lines(
@@ -156,13 +186,13 @@
       matchedIds: matched,
       missedIds: missed,
       advance: false
-    };
+    }, 'guide');
   }
 
   function reveal(question, matched, missed) {
     var answerTa = question.answer && (question.answer.ta || question.answer.en) || '';
     var answerEn = question.answer && (question.answer.en || question.answer.ta) || '';
-    return {
+    return withFeedback({
       action: 'reveal',
       stars: 0,
       speech: lines(
@@ -172,7 +202,7 @@
       matchedIds: matched,
       missedIds: missed,
       advance: false
-    };
+    }, 'sayitwithme');
   }
 
   function youSaid(transcript, lang) {

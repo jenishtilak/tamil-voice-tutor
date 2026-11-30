@@ -60,8 +60,9 @@ test('wrong then right is the second attempt and scores 2, not 3', function () {
     hintUsed: false,
     previousMatched: []
   });
-  assert.equal(first.action, 'guide');
-  assert.match(first.speech.en, /That's okay|nearly there|Can you tell me|\?/i);
+  assert.equal(first.feedback, 'try-again');
+  assert.equal(first.speech.en, 'Try again.');
+  assert.equal(first.speech.en.indexOf('Correct'), -1);
   assert.equal(first.speech.en.indexOf('Chennai'), -1);
 
   var second = coach.planReply({
@@ -149,5 +150,67 @@ test('a second miss reveals the answer and the repeat earns 1 star', function ()
   });
   assert.equal(repeat.action, 'credit');
   assert.equal(repeat.stars, 1);
+  assert.equal(repeat.feedback, 'correct');
   assert.match(repeat.speech.en, /Correct/);
+
+  var stillWrong = coach.planReply({
+    question: q,
+    transcript: 'Mumbai',
+    attempt: 2,
+    explained: true,
+    previousMatched: []
+  });
+  assert.equal(stillWrong.feedback, 'try-again');
+  assert.equal(stillWrong.speech.en.indexOf('Correct'), -1);
+  assert.equal(stillWrong.advance, false);
+});
+
+test('q1 answer 3 is try-again and 4 is correct', function () {
+  var four = {
+    id: 'q1',
+    prompt: { ta: 'எத்தனை?', en: 'How many?' },
+    answer: { ta: 'நான்கு', en: 'Four' },
+    hint: { ta: 'நான்கு', en: 'Four' },
+    keyPoints: [{
+      id: 'q1',
+      label: { ta: 'நான்கு', en: 'Four' },
+      accept: ['நான்கு', 'four', '4', 'naangu', 'nalu']
+    }]
+  };
+  ['3', '3 3', 'three'].forEach(function (text) {
+    var plan = coach.planReply({
+      question: four,
+      transcript: text,
+      attempt: 0,
+      hintUsed: false,
+      previousMatched: []
+    });
+    assert.equal(plan.feedback, 'try-again', text);
+    assert.equal(plan.speech.en, 'Try again.');
+    assert.equal(plan.speech.en.indexOf('Correct'), -1);
+    assert.equal(plan.advance, false);
+    assert.ok(plan.stars < 2);
+  });
+  var second = coach.planReply({
+    question: four,
+    transcript: '3 3',
+    attempt: 1,
+    hintUsed: false,
+    previousMatched: []
+  });
+  assert.notEqual(second.feedback, 'correct');
+  assert.equal(second.feedback, 'sayitwithme');
+  assert.equal(second.speech.en.indexOf('Correct'), -1);
+  ['4', 'four', '4 4', 'நான்கு'].forEach(function (text) {
+    var plan = coach.planReply({
+      question: four,
+      transcript: text,
+      attempt: 0,
+      hintUsed: false,
+      previousMatched: []
+    });
+    assert.equal(plan.feedback, 'correct', text);
+    assert.ok(plan.stars >= 2, text);
+    assert.match(plan.speech.en, /Correct/);
+  });
 });

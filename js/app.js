@@ -649,7 +649,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130y';
+    tag.src = 'js/whisper.js?v=20261130z';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2139,14 +2139,6 @@ async function submitAnswer(text, alts) {
       state.benchmarkedAfterAnswer = true;
       whisperLib().runDeferredBenchmark();
     }
-    (alts || []).forEach(function (alt) {
-      if (!alt || alt === text) return;
-      var graded = TVTGrade.gradeAnswer(question, alt);
-      if (graded.stars > best.stars || (graded.stars === best.stars && graded.bestScore > best.bestScore)) {
-        best = graded;
-        best.raw = String(alt).trim();
-      }
-    });
     if (state.view === 'tutor') {
       handleTutorAnswer(best);
       return;
@@ -2200,13 +2192,24 @@ function handleTutorAnswer(best) {
   var plan = TVTCoach.planReply({
     question: question,
     transcript: transcript,
+    graded: best,
     attempt: session.attempt || 0,
     hintUsed: !!session.hintUsed,
     previousMatched: session.matchedIds || [],
     explained: !!session.explained
   });
+  var kind = plan.feedback || 'try-again';
+  if ((best.stars || 0) < 2 && kind === 'correct') {
+    kind = 'try-again';
+    plan.feedback = kind;
+    plan.action = 'retry';
+    plan.advance = false;
+    plan.stars = 0;
+    plan.speech = { ta: 'மீண்டும் முயலுங்கள்.', en: 'Try again.' };
+  }
+  noteStt('feedback=' + kind);
   state.busy = false;
-  state.hearFlash = (plan.action === 'pass' || plan.action === 'credit') ? 'yes' : 'again';
+  state.hearFlash = kind === 'correct' ? 'yes' : 'again';
   applyMicMode();
   setTimeout(function () {
     if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
@@ -2220,7 +2223,7 @@ function handleTutorAnswer(best) {
   var tutorLine = session.chat[session.chat.length - 1];
   if (tutorLine && tutorLine.role === 'tutor') tutorLine.stars = plan.advance ? plan.stars : 0;
   var token = state.speakGen;
-  if (plan.action === 'pass' || plan.action === 'credit') {
+  if (kind === 'correct') {
     session.phase = 'feedback';
     session.last = { stars: plan.stars, raw: transcript, matchedIds: plan.matchedIds, missedIds: plan.missedIds };
     render();
@@ -2230,7 +2233,7 @@ function handleTutorAnswer(best) {
     });
     return;
   }
-  if (plan.action === 'reveal') {
+  if (kind === 'sayitwithme') {
     session.explained = true;
     session.attempt = 2;
   } else {
@@ -2962,7 +2965,7 @@ function tutorHtml() {
     chromeNoteHtml() + noteHtml(session) +
     typeHtml() +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p>' + faceMarkup() + '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -3033,7 +3036,7 @@ function quizHtml() {
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     chromeNoteHtml() + noteHtml(quiz) + (quiz.phase === 'ask' ? typeHtml() : '') + banner +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p>' + faceMarkup() + '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -3127,7 +3130,6 @@ function gateHtml() {
     '<line x1="70" y1="54" x2="150" y2="120" stroke="#fff" stroke-width="1.2"/><circle cx="70" cy="54" r="3" fill="#fff"/>' +
     '<line x1="62" y1="118" x2="145" y2="145" stroke="#fff" stroke-width="1.2"/><circle cx="62" cy="118" r="3" fill="#fff"/>' +
     '<line x1="74" y1="186" x2="155" y2="168" stroke="#fff" stroke-width="1.2"/><circle cx="74" cy="186" r="3" fill="#fff"/>' +
-    '<line x1="292" y1="90" x2="220" y2="140" stroke="#fff" stroke-width="1.2"/><circle cx="292" cy="90" r="3" fill="#fff"/>' +
     '</svg>' +
     '<div class="hud-left" aria-hidden="true">' +
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 20, 200) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
@@ -3135,7 +3137,7 @@ function gateHtml() {
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/><text id="gate-dial-label" x="32" y="36" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">' + pct + '%</text></svg>' +
     '</div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
-    '<div class="reactor-core" aria-hidden="true"></div>' +
+    '<div class="core-face">' + faceMarkup() + '</div>' +
     '<svg class="ring spin-a" viewBox="0 0 400 400" aria-hidden="true">' + ticks + '</svg>' +
     '<svg class="ring spin-b" viewBox="0 0 400 400" aria-hidden="true">' + segs + '</svg>' +
     '<svg class="ring spin-c" viewBox="0 0 400 400" aria-hidden="true">' +
@@ -3144,8 +3146,6 @@ function gateHtml() {
     '<path d="' + hudArc(200, 200, 80, 80, 190) + '" fill="none" stroke="#ff6a1a" stroke-width="5"/>' +
     '</svg>' +
     '<p class="gate-pct" id="gate-pct">' + pct + '%</p></div>' +
-    '<div class="hud-right" aria-hidden="true">' +
-    '<div class="bot-badge">' + faceMarkup() + '</div></div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
     '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/>' +
     '<text id="gate-temp-label" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-family="sans-serif">' + pct + '%</text></svg>' +
