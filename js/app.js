@@ -45,6 +45,7 @@ var COPY = {
     copyLabel: 'Copy summary',
     copyLog: 'Copy log',
     playRec: 'Play back last recording',
+    retryRec: 'Retry recognition',
     loading: 'Getting the lesson ready…',
     loadFail: 'The lessons did not load. Refresh and try again.',
     hintCap: 'Hint used · maximum 2 stars',
@@ -101,6 +102,7 @@ var COPY = {
     copyLabel: 'சுருக்கத்தை நகலெடு',
     copyLog: 'பதிவை நகலெடு',
     playRec: 'கடைசி பதிவைக் கேள்',
+    retryRec: 'மீண்டும் கேள்',
     loading: 'பாடம் தயாராகிறது…',
     loadFail: 'பாடங்கள் ஏறவில்லை. மீண்டும் திறந்து பாருங்கள்.',
     hintCap: 'குறிப்பு பார்த்தாய் · அதிகபட்சம் 2 நட்சத்திரம்',
@@ -558,7 +560,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130o';
+    tag.src = 'js/whisper.js?v=20261130p';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -642,15 +644,27 @@ function showWhisperStatus(text, isError) {
 
 function onWhisperProgress(pct, status, errText) {
   state.whisperPct = pct || 0;
+  var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : null;
+  if (bytes && bytes.total && bytes.pct < 100) state.gateSawDownload = true;
   if (status === 'failed') {
     showWhisperStatus('Whisper error: ' + (errText || (whisperLib() && whisperLib().lastError()) || 'load failed'), true);
     noteStt('model error ' + (errText || ''));
-  } else if (currentEar() === 'whisper' && status !== 'ready' && !(whisperLib() && whisperLib().isReady())) {
-    var label = 'Loading Whisper… ' + (state.whisperPct || 0) + '%';
-    showWhisperStatus(label, false);
-    noteStt('model progress ' + (state.whisperPct || 0) + '%');
+  } else if (status === 'retrying') {
+    state.gateRetry = true;
+    state.allowTypingStart = true;
+    showWhisperStatus('Slow network… retrying', true);
+  } else if (status === 'ready') {
+    state.gateReady = true;
+    persist(function (data) { data.whisperCached = true; });
+    if (state.typingUntilVoice && (state.view === 'tutor' || state.view === 'quiz') && !state.tutorSpeaking && !state.holding) {
+      noteStt('voice ready');
+      openMicOrPulse();
+    }
+  } else if (state.view !== 'gate' && currentEar() === 'whisper' && status !== 'ready') {
+    showWhisperStatus('Loading Whisper… ' + (bytes ? bytes.pct : state.whisperPct || 0) + '%', false);
   }
-  paintEar();
+  if (state.view === 'gate') paintGate();
+  else paintEar();
 }
 
 function paintEar() {
@@ -759,6 +773,8 @@ function noteStt(message) {
   var el = document.getElementById('stt-log');
   var copy = document.getElementById('copy-log');
   if (copy) copy.hidden = false;
+  var retry = document.getElementById('retry-rec');
+  if (retry) retry.hidden = !state.lastAudio;
   if (!el) return;
   el.hidden = false;
   el.textContent = state.sttLog.join('\n');
@@ -804,6 +820,38 @@ function encodeWav(samples, rate) {
     view.setInt16(44 + i * 2, value < 0 ? value * 0x8000 : value * 0x7FFF, true);
   }
   return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function retryRecognition() {
+  if (!state.lastAudio) return;
+  noteStt('retry recognition');
+  var lib = whisperLib();
+  if (!lib) return;
+  attachWhisperLog(lib);
+  state.clipWaiting = true;
+  if (lib.hasFailed && lib.hasFailed() && lib.retryLoad) lib.retryLoad();
+  lib.transcribe(state.lastAudio, {
+    language: state.lang === 'en' ? 'english' : 'tamil',
+    prompt: TVTEngine.questionVocab(activeQuestion())
+  }).then(function (raw) {
+    state.clipWaiting = false;
+    noteStt('whisper "' + (raw || '') + '"');
+    if (!raw || (lib.isHallucination && lib.isHallucination(raw))) {
+      hearNothing();
+      return;
+    }
+    var text = TVTEngine.postCorrect(raw, activeQuestion());
+    if (TVTCoach.isBlankAnswer(text)) {
+      hearNothing();
+      return;
+    }
+    state.engineUsed = 'whisper';
+    paintEar();
+    submitAnswer(text, []);
+  }).catch(function (err) {
+    state.clipWaiting = false;
+    showWhisperStatus(err && err.message ? err.message : 'Whisper failed', true);
+  });
 }
 
 function playLastRecording() {
@@ -1476,6 +1524,7 @@ function finishWhisperTurn() {
     var pcm = audio && audio.samples ? audio.samples.length : 0;
     var bytes = audio && audio.blob && audio.blob.size ? audio.blob.size : 0;
     noteStt('whisper audio pcm=' + pcm + ' blob=' + bytes);
+    if (audio && (pcm || bytes)) state.lastAudio = audio;
     if (!audio || (!pcm && !bytes)) {
       showWhisperStatus('No audio captured', true);
       highlightType();
@@ -2504,6 +2553,7 @@ function tutorHtml() {
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
     '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
+    '<button type="button" class="btn-ghost" id="retry-rec" data-action="retry-rec" hidden>' + esc(ui('retryRec')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint"><span class="bulb">' + icon('bulb') + '</span>' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -2572,6 +2622,7 @@ function quizHtml() {
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
     '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
+    '<button type="button" class="btn-ghost" id="retry-rec" data-action="retry-rec" hidden>' + esc(ui('retryRec')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     (quiz.phase === 'ask' ? typeHtml() : '') +
     '<p class="fine">' + esc(ui('today')) + ': ' + dailyBest() + '</p>' + footer();
@@ -2589,7 +2640,144 @@ function quizEndHtml() {
     '<button type="button" class="btn-ghost wide" data-action="home">' + esc(ui('home')) + '</button>' + footer();
 }
 
+var GATE_TIPS = [
+  ['தெரியுமா? மயில் நமது தேசியப் பறவை.', 'Did you know? The peacock is our national bird.'],
+  ['தெரியுமா? இந்தியக் கொடியில் மூன்று நிறங்கள்.', 'Did you know? The Indian flag has three colours.'],
+  ['தெரியுமா? பசுவின் பாலைக் குடிக்கிறோம்.', 'Did you know? The milk we drink comes from cows.'],
+  ['தெரியுமா? தமிழ்நாட்டின் தலைநகரம் சென்னை.', 'Did you know? Chennai is the capital of Tamil Nadu.']
+];
+
+function needsWhisperNow() {
+  if (state.forceWhisper || state.useWhisper) return true;
+  return !TVTSpeech.recognitionSupported();
+}
+
+function gateHtml() {
+  var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
+  var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
+  var pct = ready ? 100 : (bytes.pct || 0);
+  var mb = (bytes.loaded / 1e6).toFixed(1);
+  var total = bytes.total ? (bytes.total / 1e6).toFixed(0) : '80';
+  var tip = GATE_TIPS[state.tipIndex || 0];
+  var line = state.gateRetry
+    ? 'Slow network… retrying / வலையமைப்பு மெதுவாக உள்ளது… மீண்டும் முயல்கிறது'
+    : ready
+      ? 'Ready. / தயார்.'
+      : pct > 70
+        ? 'Calibrating microphone… / ஒலிவாங்கியைச் சரிசெய்கிறது…'
+        : 'Initialising voice engine… / குரல் இயந்திரம் தயாராகிறது…';
+  var offset = Math.round(565 * (1 - pct / 100));
+  return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
+    '<p class="gate-brand" id="gate-title">குரல் ஆசிரியர்</p>' +
+    '<p class="gate-en">Tamil Voice Tutor</p>' +
+    '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Voice engine loading">' +
+    '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="rgba(126,240,255,0.25)" stroke-width="8" stroke-dasharray="8 10"/>' +
+    '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#7ef0ff" stroke-width="6" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
+    '<svg class="ring ring-b" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="rgba(20,200,212,0.45)" stroke-width="2" stroke-dasharray="18 14"/></svg>' +
+    '<svg class="bot" viewBox="0 0 120 120" aria-hidden="true">' +
+    '<rect class="bot-antenna" x="56" y="10" width="8" height="14" rx="3"/>' +
+    '<circle class="bot-tip" cx="60" cy="8" r="5"/>' +
+    '<rect class="bot-ear" x="18" y="40" width="10" height="18" rx="4"/>' +
+    '<rect class="bot-ear" x="92" y="40" width="10" height="18" rx="4"/>' +
+    '<rect class="bot-head" x="28" y="24" width="64" height="54" rx="18"/>' +
+    '<ellipse class="eye" cx="46" cy="48" rx="7" ry="4"/>' +
+    '<ellipse class="eye" cx="74" cy="48" rx="7" ry="4"/>' +
+    '<path class="bot-smile smile-sleep" d="M48 64 Q60 70 72 64"/>' +
+    '<path class="bot-smile smile-awake" d="M46 60 Q60 76 74 60"/>' +
+    '</svg></div>' +
+    '<p class="gate-pct" id="gate-pct">' + (ready ? 'Ready / தயார்' : pct + '%') + '</p>' +
+    '<div class="gate-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<p class="gate-line" id="gate-line">' + esc(line) + '</p>' +
+    '<p class="gate-bytes" id="gate-bytes">' + (ready ? '' : 'Loading Whisper model ' + mb + ' MB / ' + total + ' MB') + '</p>' +
+    '<p class="gate-hello"' + (ready ? '' : ' hidden') + '>வணக்கம்! Ready to learn?</p>' +
+    '<p class="gate-tip" id="gate-tip"><span lang="ta">' + esc(tip[0]) + '</span><br><span lang="en">' + esc(tip[1]) + '</span></p>' +
+    '<p class="gate-note">ஒரு முறை பதிவிறக்கம். பிறகு ஆஃப்லைனில் வேலை செய்யும்.<br>One-time download, works offline after this.</p>' +
+    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' disabled') + '>Start lesson / பாடம் தொடங்கு</button>' +
+    '<button type="button" class="btn-ghost wide" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now / இப்போது தட்டச்சு செய்</button>' +
+    footer() + '</section>';
+}
+
+function paintGate() {
+  if (state.view !== 'gate') return;
+  var gate = document.getElementById('gate');
+  if (!gate) return;
+  var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
+  var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
+  var pct = ready ? 100 : (bytes.pct || 0);
+  gate.classList.toggle('is-ready', ready);
+  gate.classList.toggle('is-loading', !ready);
+  var ring = gate.querySelector('.reactor');
+  if (ring) ring.setAttribute('aria-valuenow', String(pct));
+  var arc = document.getElementById('gate-arc');
+  if (arc) arc.setAttribute('stroke-dashoffset', String(Math.round(490 * (1 - pct / 100))));
+  var pctEl = document.getElementById('gate-pct');
+  if (pctEl) pctEl.textContent = ready ? 'Ready / தயார்' : pct + '%';
+  var line = document.getElementById('gate-line');
+  if (line) {
+    line.textContent = state.gateRetry
+      ? 'Slow network… retrying / வலையமைப்பு மெதுவாக உள்ளது… மீண்டும் முயல்கிறது'
+      : ready
+        ? 'Ready. / தயார்.'
+        : pct > 70
+          ? 'Calibrating microphone… / ஒலிவாங்கியைச் சரிசெய்கிறது…'
+          : 'Initialising voice engine… / குரல் இயந்திரம் தயாராகிறது…';
+  }
+  var bytesEl = document.getElementById('gate-bytes');
+  if (bytesEl) {
+    var total = bytes.total ? (bytes.total / 1e6).toFixed(0) : '80';
+    bytesEl.textContent = ready ? '' : 'Loading Whisper model ' + (bytes.loaded / 1e6).toFixed(1) + ' MB / ' + total + ' MB';
+  }
+  var hello = gate.querySelector('.gate-hello');
+  if (hello) hello.hidden = !ready;
+  var start = document.getElementById('gate-start');
+  if (start) start.disabled = !ready;
+  var typing = document.getElementById('gate-type');
+  if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
+  var tip = document.getElementById('gate-tip');
+  if (tip) {
+    var item = GATE_TIPS[state.tipIndex || 0];
+    tip.innerHTML = '<span lang="ta">' + esc(item[0]) + '</span><br><span lang="en">' + esc(item[1]) + '</span>';
+  }
+}
+
+function gateStart() {
+  if (!(whisperLib() && whisperLib().isReady()) && !(state.gateOptimistic && !state.gateSawDownload)) return;
+  var go = function () {
+    state.view = 'home';
+    if (whisperLib() && whisperLib().isReady()) startLesson();
+    else {
+      state.typingUntilVoice = true;
+      startLesson();
+    }
+  };
+  greetThen(go);
+}
+
+function gateType() {
+  state.typingUntilVoice = true;
+  greetThen(function () {
+    state.view = 'home';
+    startLesson();
+  });
+}
+
+function greetThen(next) {
+  if (state.greeted) {
+    next();
+    return;
+  }
+  state.greeted = true;
+  var line = { ta: 'வணக்கம்! Ready to learn?', en: 'வணக்கம்! Ready to learn?' };
+  var spoken = TVTSpeech.speak(line);
+  if (!spoken || !spoken.then) {
+    next();
+    return;
+  }
+  spoken.then(next, next);
+}
+
 function viewHtml() {
+  if (state.view === 'gate') return gateHtml();
   if (state.loadError) return errorHtml();
   if (!state.content) return loadingHtml();
   if (state.view === 'tutor' && state.tutor) return tutorHtml();
@@ -2683,6 +2871,9 @@ function onClick(event) {
   if (action === 'copy-summary') { copySummary(); return; }
   if (action === 'copy-log') { copyLog(); return; }
   if (action === 'play-rec') { playLastRecording(); return; }
+  if (action === 'retry-rec') { retryRecognition(); return; }
+  if (action === 'gate-start') { gateStart(); return; }
+  if (action === 'gate-type') { gateType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
   if (action === 'play-summary') { event.preventDefault(); playSummary(); return; }
   if (action === 'play-again') { playAgain(); return; }
@@ -2771,7 +2962,24 @@ function boot() {
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
   state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
   state.useWhisper = !!state.progress.useWhisper;
-  if (state.useWhisper || state.forceWhisper) {
+  state.gateOptimistic = !!state.progress.whisperCached;
+  if (needsWhisperNow()) {
+    state.view = 'gate';
+    state.tipIndex = 0;
+    state.tipTimer = setInterval(function () {
+      state.tipIndex = ((state.tipIndex || 0) + 1) % GATE_TIPS.length;
+      paintGate();
+    }, 5000);
+    setTimeout(function () {
+      state.allowTypingStart = true;
+      paintGate();
+    }, 20000);
+    setTimeout(function () {
+      if (!(whisperLib() && whisperLib().isReady())) state.gateOptimistic = false;
+      paintGate();
+    }, 1500);
+    loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
+  } else if (state.useWhisper || state.forceWhisper) {
     state.switchedNotice = !!state.progress.useWhisper;
     loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
   }

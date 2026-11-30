@@ -22,7 +22,7 @@ test('silence is not sent to Whisper and stock phrases are ignored', function ()
   var shaped = whisper.conditionClip(tone, 16000);
   var after = whisper.audioStats(shaped);
   assert.ok(after.peak > 0.8 && after.peak <= 1);
-  assert.ok(shaped.length < tone.length);
+  assert.ok(shaped.length >= 16000);
   assert.equal(whisper.isHallucination('Thank you.'), true);
   assert.equal(whisper.isHallucination('[BLANK_AUDIO]'), true);
   assert.equal(whisper.isHallucination('[INAUDIBLE]'), true);
@@ -30,6 +30,18 @@ test('silence is not sent to Whisper and stock phrases are ignored', function ()
   assert.equal(whisper.isHallucination('Thanks for watching'), true);
   assert.equal(whisper.isHallucination('you'), true);
   assert.equal(whisper.isHallucination('peacock'), false);
+});
+
+test('phones use the small Whisper model and a loud blip is not trimmed away', function () {
+  assert.equal(whisper.chooseWhisperModel({ ua: 'Mozilla/5.0 (Linux; Android 13; Pixel)' }), 'Xenova/whisper-tiny');
+  assert.equal(whisper.chooseWhisperModel({ ua: 'Mozilla/5.0 (X11)', hardwareConcurrency: 4, deviceMemory: 8 }), 'Xenova/whisper-tiny');
+  assert.equal(whisper.chooseWhisperModel({ ua: 'Mozilla/5.0 (X11)', hardwareConcurrency: 16, deviceMemory: 16 }), 'Xenova/whisper-base');
+  var samples = new Float32Array(32000);
+  var i;
+  for (i = 8000; i < 8000 + 3051; i++) samples[i] = 0.9;
+  var trimmed = whisper.trimSilence(samples, 16000);
+  assert.ok(trimmed.length >= 16000, 'trimmed to ' + trimmed.length);
+  assert.equal(whisper.isHallucination('(laughing)'), true);
 });
 
 test('16 kHz audio is not stretched', function () {

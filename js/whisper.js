@@ -8,13 +8,14 @@
   var TINY = 'Xenova/whisper-tiny';
   var TRANSCRIBE_MS = 30000;
   var pipelinePromise = null;
+  var modelPicked = false;
+  var switchedForSpeed = false;
   var ready = false;
   var failed = false;
   var failMessage = '';
   var progress = 0;
   var listeners = [];
   var queue = [];
-  var fileProgress = {};
   var logger = function () {};
 
   function log(message) {
@@ -68,6 +69,29 @@
     });
   }
 
+  var files = {};
+  var loadedBytes = 0;
+  var totalBytes = 0;
+  var lastLoggedPct = -10;
+  var lastByteTime = 0;
+  var stallTimer = null;
+  var retries = 0;
+  var loadGen = 0;
+
+  function byteTotals() {
+    var loaded = 0;
+    var total = 0;
+    var name;
+    for (name in files) {
+      if (!Object.prototype.hasOwnProperty.call(files, name)) continue;
+      var file = files[name];
+      if (!file.total) continue;
+      total += file.total;
+      loaded += file.done ? file.total : Math.min(file.loaded || 0, file.total);
+    }
+    return { loaded: loaded, total: total, pct: total ? Math.min(99, Math.round(100 * loaded / total)) : 0 };
+  }
+
   function onProgress(info) {
     var status = info && info.status ? info.status : '';
     var file = info && (info.file || info.name) ? (info.file || info.name) : '';
@@ -75,20 +99,39 @@
     if (info && typeof info.progress === 'number') pct = info.progress;
     else if (info && info.total) pct = Math.round(100 * info.loaded / info.total);
     if (!isFinite(pct)) pct = 0;
-    pct = Math.max(0, Math.min(100, Math.round(pct)));
     if (file) {
-      if (fileProgress[file] == null) fileProgress[file] = 0;
-      if (status === 'progress' || status === 'download') fileProgress[file] = pct;
-      if (status === 'done') fileProgress[file] = 100;
+      if (!files[file]) files[file] = { loaded: 0, total: 0, done: false };
+      if (info && info.total) files[file].total = info.total;
+      if (info && typeof info.loaded === 'number') files[file].loaded = info.loaded;
+      else if (files[file].total && pct) files[file].loaded = Math.round(files[file].total * pct / 100);
+      if (status === 'done') {
+        files[file].done = true;
+        if (files[file].total) files[file].loaded = files[file].total;
+      }
     }
-    var names = Object.keys(fileProgress);
-    if (names.length) {
-      var sum = 0;
-      names.forEach(function (name) { sum += fileProgress[name]; });
-      progress = Math.round(sum / names.length);
+    var totals = byteTotals();
+    if (ready) totals.pct = 100;
+    if (totals.loaded !== loadedBytes) lastByteTime = Date.now();
+    loadedBytes = totals.loaded;
+    totalBytes = totals.total;
+    progress = ready ? 100 : totals.pct;
+    var jumped = progress >= lastLoggedPct + 5 || progress === 100;
+    if (status === 'done' || jumped) {
+      lastLoggedPct = progress;
+      log('model progress ' + progress + '% ' + (loadedBytes / 1e6).toFixed(1) + ' MB / ' + (totalBytes / 1e6).toFixed(1) + ' MB' + (status === 'done' && file ? ' done ' + file : ''));
     }
-    log('model ' + (status || 'progress') + ' ' + progress + '%' + (file ? ' ' + file : ''));
     emit(status || 'progress');
+  }
+
+  function chooseWhisperModel(info) {
+    var facts = info || {};
+    var ua = facts.ua || '';
+    var mobile = /Android|iPhone|iPad|iPod/i.test(ua);
+    var lowMem = typeof facts.deviceMemory === 'number' && facts.deviceMemory <= 4;
+    var lowCpu = typeof facts.hardwareConcurrency === 'number' && facts.hardwareConcurrency <= 8;
+    if (mobile || lowMem || lowCpu) return 'Xenova/whisper-tiny';
+    if (typeof facts.benchmarkMs === 'number' && facts.benchmarkMs > 2000) return 'Xenova/whisper-tiny';
+    return 'Xenova/whisper-base';
   }
 
   function configureRuntime(mod) {
@@ -118,20 +161,111 @@
 
   function flushQueue(pipe) {
     var pending = queue.splice(0);
+    if (pending.length) log('transcribe processing queued');
     pending.forEach(function (item) {
       runTranscribe(pipe, item.audio, item.options).then(item.resolve, item.reject);
     });
   }
 
+  function promptTokenIds(pipe, text) {
+    if (!pipe || !pipe.tokenizer || !text) return null;
+    try {
+      var encoded = pipe.tokenizer(String(text).slice(0, 180), { add_special_tokens: false });
+      var ids = encoded && encoded.input_ids;
+      if (!ids) return null;
+      if (ids.data) ids = Array.from(ids.data);
+      else if (typeof ids.tolist === 'function') ids = ids.tolist();
+      if (ids.length && Array.isArray(ids[0])) ids = ids[0];
+      return ids.slice(0, 24);
+    } catch (err) {
+      log('prompt ids error ' + messageOf(err));
+      return null;
+    }
+  }
+
+  function decoderPrefix(pipe, language, promptIds) {
+    var cfg = pipe && pipe.model && pipe.model.generation_config;
+    if (!cfg) return null;
+    var ids = [];
+    if (cfg.decoder_start_token_id != null) ids.push(cfg.decoder_start_token_id);
+    var code = language === 'tamil' || language === 'ta' ? 'ta' : 'en';
+    if (cfg.lang_to_id) {
+      var langId = cfg.lang_to_id['<|' + code + '|>'];
+      if (langId != null) ids.push(langId);
+    }
+    if (cfg.task_to_id && cfg.task_to_id.transcribe != null) ids.push(cfg.task_to_id.transcribe);
+    if (cfg.no_timestamps_token_id != null) ids.push(cfg.no_timestamps_token_id);
+    (promptIds || []).forEach(function (id) { ids.push(id); });
+    return ids;
+  }
+
+  function pickModel() {
+    if (modelPicked) return;
+    var nav = typeof navigator !== 'undefined' ? navigator : {};
+    MODEL = chooseWhisperModel({
+      ua: nav.userAgent || '',
+      deviceMemory: nav.deviceMemory,
+      hardwareConcurrency: nav.hardwareConcurrency
+    });
+    modelPicked = true;
+    log('model choice ' + MODEL);
+  }
+
+  function armStall() {
+    if (stallTimer) return;
+    lastByteTime = Date.now();
+    stallTimer = setInterval(function () {
+      if (ready) {
+        clearInterval(stallTimer);
+        stallTimer = null;
+        return;
+      }
+      if (Date.now() - lastByteTime < 45000) return;
+      if (retries >= 3) {
+        failMessage = 'Download stalled';
+        log('model error ' + failMessage);
+        emit('failed');
+        return;
+      }
+      retries += 1;
+      log('Slow network… retrying (' + retries + '/3)');
+      emit('retrying');
+      pipelinePromise = null;
+      lastByteTime = Date.now();
+      loadPipeline();
+    }, 5000);
+  }
+
+  function benchmark(pipe) {
+    var samples = new Float32Array(16000);
+    var i;
+    for (i = 0; i < samples.length; i++) samples[i] = Math.sin(i / 12) * 0.15;
+    var started = Date.now();
+    return pipe(samples, {
+      language: 'english',
+      task: 'transcribe',
+      return_timestamps: false,
+      max_new_tokens: 8,
+      num_beams: 1
+    }).then(function () {
+      return Date.now() - started;
+    }, function () {
+      return Date.now() - started;
+    });
+  }
+
   function loadPipeline() {
     if (pipelinePromise) return pipelinePromise;
+    pickModel();
+    var gen = ++loadGen;
     log('model load start ' + MODEL);
     emit('loading');
+    armStall();
     pipelinePromise = (async function () {
       var mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3/+esm');
       var runtime = configureRuntime(mod);
       var opts = { dtype: 'q8', progress_callback: onProgress, device: runtime.wasm ? 'wasm' : 'webgpu' };
-      log('model device ' + opts.device);
+      log('model device ' + opts.device + ' q8');
       try {
         return await mod.pipeline('automatic-speech-recognition', MODEL, opts);
       } catch (err) {
@@ -141,23 +275,37 @@
         return await mod.pipeline('automatic-speech-recognition', MODEL, opts);
       }
     })().then(function (pipe) {
-      ready = true;
-      failed = false;
-      failMessage = '';
-      progress = 100;
-      log('model ready');
-      emit('ready');
-      flushQueue(pipe);
-      return pipe;
+      if (gen !== loadGen) return pipe;
+      return benchmark(pipe).then(function (ms) {
+        if (gen !== loadGen) return pipe;
+        var expected = Math.max(1, Math.round(ms * 6 / 1000));
+        log('benchmark 1s took ' + ms + 'ms, expected about ' + expected + 's for 6s speech');
+        if (!switchedForSpeed && MODEL.indexOf('whisper-base') !== -1 && ms > 2000) {
+          switchedForSpeed = true;
+          log('benchmark slow, switching to whisper-tiny');
+          MODEL = TINY;
+          pipelinePromise = null;
+          ready = false;
+          return loadPipeline();
+        }
+        ready = true;
+        failed = false;
+        failMessage = '';
+        progress = 100;
+        loadedBytes = totalBytes || loadedBytes;
+        log('model ready');
+        emit('ready');
+        flushQueue(pipe);
+        return pipe;
+      });
     }).catch(function (err) {
+      if (gen !== loadGen) return null;
       failed = true;
       ready = false;
       failMessage = messageOf(err);
       pipelinePromise = null;
       log('model error ' + failMessage);
       emit('failed');
-      var pending = queue.splice(0);
-      pending.forEach(function (item) { item.reject(err); });
       throw err;
     });
     return pipelinePromise;
@@ -238,27 +386,39 @@
   }
 
   function trimSilence(samples, rate) {
-    var frame = Math.max(1, Math.round((rate || 16000) * 0.02));
-    var first = 0;
-    var last = samples.length;
+    rate = rate || 16000;
+    var frame = Math.max(1, Math.round(rate * 0.03));
+    var rmses = [];
     var i;
-    var found = false;
-    for (i = 0; i + frame <= samples.length; i += frame) {
-      if (frameRms(samples, i, i + frame) >= 0.015) {
-        first = i;
-        found = true;
-        break;
+    for (i = 0; i + frame <= samples.length; i += frame) rmses.push(frameRms(samples, i, i + frame));
+    if (!rmses.length) return samples.slice(0, Math.min(samples.length, Math.floor(rate * 6)));
+    var sorted = rmses.slice().sort(function (a, b) { return a - b; });
+    var floor = sorted[Math.floor(sorted.length * 0.2)] || 0;
+    var thresh = floor > 0 ? floor * Math.pow(10, 10 / 20) : 0.01;
+    var first = -1;
+    var last = -1;
+    for (i = 0; i < rmses.length; i++) {
+      if (rmses[i] >= thresh) {
+        if (first < 0) first = i;
+        last = i;
       }
     }
-    if (!found) return new Float32Array(0);
-    for (i = Math.max(0, samples.length - frame); i >= 0; i -= frame) {
-      if (frameRms(samples, i, Math.min(samples.length, i + frame)) >= 0.015) {
-        last = Math.min(samples.length, i + frame);
-        break;
-      }
+    var cap = Math.min(samples.length, Math.floor(rate * 6));
+    if (first < 0) return samples.slice(0, cap);
+    var pad = Math.round(rate * 0.3);
+    var start = Math.max(0, first * frame - pad);
+    var end = Math.min(samples.length, (last + 1) * frame + pad);
+    var voiced = Math.max(frame, (last - first + 1) * frame);
+    var minKeep = Math.min(samples.length, Math.max(Math.floor(rate * 1), Math.floor(voiced * 0.5)));
+    if (end - start < minKeep) {
+      var mid = Math.floor((start + end) / 2);
+      start = Math.max(0, mid - Math.floor(minKeep / 2));
+      end = Math.min(samples.length, start + minKeep);
+      start = Math.max(0, end - minKeep);
     }
-    if (last <= first) return new Float32Array(0);
-    return samples.slice(first, last);
+    if (end - start < Math.floor(rate * 0.5)) return samples.slice(0, cap);
+    if (end - start > cap) end = start + cap;
+    return samples.slice(start, end);
   }
 
   function peakNormalize(samples) {
@@ -279,7 +439,7 @@
 
   function conditionClip(samples, rate) {
     var clipped = trimSilence(samples, rate || 16000);
-    var max = Math.floor((rate || 16000) * 8);
+    var max = Math.floor((rate || 16000) * 6);
     if (clipped.length > max) clipped = clipped.slice(0, max);
     return peakNormalize(clipped);
   }
@@ -289,6 +449,7 @@
     cleaned = cleaned.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
     cleaned = cleaned.replace(/[.!?,:'"]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!cleaned) return /\[[^\]]+\]|\([^)]+\)/.test(String(text || ''));
+    if (cleaned === 'laughing') return true;
     var bad = {
       'thank you': true,
       'thank you for watching': true,
@@ -352,9 +513,19 @@
       var call = {
         language: opts.language || 'tamil',
         task: 'transcribe',
-        return_timestamps: false
+        return_timestamps: false,
+        max_new_tokens: 32,
+        num_beams: 1
       };
       log('transcribe start samples=' + samples.length + ' lang=' + call.language);
+      var promptIds = promptTokenIds(pipe, opts.prompt);
+      if (promptIds && promptIds.length) {
+        var prefix = decoderPrefix(pipe, call.language, promptIds);
+        if (prefix && prefix.length) {
+          call.decoder_input_ids = prefix;
+          log('prompt ids ' + promptIds.length);
+        }
+      }
       return withTimeout(pipe(samples, call), TRANSCRIBE_MS, 'transcribe').then(function (result) {
         var text = String(result && result.text || '').trim();
         var elapsed = Date.now() - started;
@@ -383,7 +554,7 @@
   function transcribe(audio, options) {
     log('transcribe requested ready=' + ready);
     if (!ready) {
-      log('queued until model ready ' + progress + '%');
+      log('transcribe requested ready=false queued');
       return new Promise(function (resolve, reject) {
         queue.push({ audio: audio, options: options || {}, resolve: resolve, reject: reject });
         warmUp();
@@ -601,6 +772,10 @@
     isReady: function () { return ready; },
     hasFailed: function () { return failed; },
     progress: function () { return progress; },
+    bytes: function () { return { loaded: loadedBytes, total: totalBytes, pct: progress }; },
+    chooseWhisperModel: chooseWhisperModel,
+    trimSilence: function (samples, rate) { return trimSilence(samples, rate); },
+    modelName: function () { return MODEL; },
     lastError: function () { return failMessage; },
     setLogger: function (fn) { logger = typeof fn === 'function' ? fn : function () {}; },
     resampleTo16k: function (samples, fromRate) { return resampleLinear(samples, fromRate, 16000); },
@@ -610,7 +785,13 @@
     lastMeta: function () { return lastMeta; },
     transcribe: transcribe,
     startPcmCapture: startPcmCapture,
-    closeAudio: function () {}
+    closeAudio: function () {},
+    retryLoad: function () {
+      failed = false;
+      failMessage = '';
+      if (!pipelinePromise) return loadPipeline();
+      return pipelinePromise;
+    }
   };
   root.TVTWhisper = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

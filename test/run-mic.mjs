@@ -42,6 +42,7 @@ const chrome = spawn('google-chrome', [
   '--use-file-for-fake-audio-capture=' + micFile,
   '--autoplay-policy=no-user-gesture-required',
   '--remote-debugging-port=9334',
+  '--user-agent=Mozilla/5.0 (Linux; Android 13; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
   '--user-data-dir=/tmp/chrome-mic-test',
   page
 ], { stdio: 'ignore' });
@@ -109,6 +110,9 @@ while (Date.now() < deadline) {
     server.close();
     ws.close();
     if (pageState.title !== 'DONE' || !/[A-Za-z]{3,}/.test(pageState.out)) process.exit(1);
+    if (pageState.log.indexOf('transcribe requested ready=false queued') === -1) process.exit(1);
+    if (pageState.log.indexOf('transcribe processing queued') === -1) process.exit(1);
+    if (pageState.log.indexOf('whisper-tiny') === -1) process.exit(1);
     process.exit(0);
   }
   await sleep(2000);
