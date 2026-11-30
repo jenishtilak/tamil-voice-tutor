@@ -1020,6 +1020,57 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
   font-weight: 800;
 }
 .mic.is-hot { background: #16a34a; color: #fff; border-color: #fff; }
+@property --sweep {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+.mic.is-depleting::before,
+.lesson .mic.is-depleting::before {
+  border: 0;
+  background: conic-gradient(from -90deg, #f26522 var(--sweep), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  animation: deplete var(--silence, 4000ms) linear forwards;
+}
+@keyframes deplete { from { --sweep: 100%; } to { --sweep: 0%; } }
+.pulse-dots { display: none; margin-left: 6px; }
+.pulse-dots i {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 2px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: blinkdot 1.2s ease-in-out infinite;
+}
+.pulse-dots i:nth-child(2) { animation-delay: 0.2s; }
+.pulse-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blinkdot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.mic-wrap[data-hear="check"] .pulse-dots { display: inline-flex; align-items: center; }
+.mic-wrap[data-hear="check"] .hear-tag { background: #f26522; color: #1a0a00; }
+.mic-wrap[data-hear="check"] .think-gear { animation: spin 2.4s linear infinite; }
+.mic-wrap[data-hear="check"] .pupil { animation: glance 2.8s ease-in-out infinite; }
+.mic-wrap[data-hear="check"] .eye { animation: blink 4.5s ease-in-out infinite; }
+.mic-wrap[data-hear="yes"] .hear-tag,
+.mic-wrap[data-hear="again"] .hear-tag { animation: pop-in 0.35s ease; }
+@keyframes pop-in {
+  from { transform: skewX(-16deg) scale(0.84); }
+  to { transform: skewX(-16deg) scale(1); }
+}
+.mic-wrap[data-hear="again"] .hear-tag { background: #f26522; color: #1a0a00; }
+.mic-wrap[data-hear="yes"] .mic::before,
+.mic-wrap[data-hear="again"] .mic::before { border-color: #16a34a; background: transparent; border-style: solid; }
+.mic-wrap[data-hear="again"] .mic::before { border-color: #f26522; }
+@media (prefers-reduced-motion: reduce) {
+  .mic.is-depleting::before, .lesson .mic.is-depleting::before,
+  .pulse-dots i,
+  .mic-wrap[data-hear="check"] .think-gear,
+  .mic-wrap[data-hear="check"] .pupil,
+  .mic-wrap[data-hear="check"] .eye,
+  .mic-wrap[data-hear="yes"] .hear-tag,
+  .mic-wrap[data-hear="again"] .hear-tag { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .spin-a, .spin-b, .spin-c, .sweep, .gate.is-loading .eye, .gate.is-ready .bot { animation: none; }
 }

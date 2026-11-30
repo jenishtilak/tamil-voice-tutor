@@ -382,6 +382,7 @@ function applyMicMode() {
   var mode = 'idle';
   if (state.hearFlash === 'yes' || state.hearFlash === 'again') mode = state.hearFlash;
   else if (state.busy || state.finishing) mode = 'think';
+  else if (state.checkingSilence && state.holding) mode = 'check';
   else if (state.tutorSpeaking || (state.holding && !state.micLive)) mode = 'wait';
   else if (state.holding && state.micLive && state.heardSpeech) mode = 'hear';
   else if (state.holding && state.micLive) mode = 'listen';
@@ -398,10 +399,13 @@ function applyMicMode() {
       listen: 'SPEAK NOW / பேசுங்கள்',
       hear: "I'm hearing you… / கேட்கிறேன்",
       think: 'THINKING…',
+      check: 'CHECKING… / சரிபார்க்கிறேன்',
       yes: 'CORRECT',
       again: 'TRY AGAIN'
     };
-    tag.textContent = tagText[mode] || '';
+    var hearLabel = tag.querySelector('.hear-label');
+    if (hearLabel) hearLabel.textContent = tagText[mode] || '';
+    else tag.textContent = tagText[mode] || '';
     tag.hidden = !tagText[mode];
   }
   if (mic) {
@@ -596,6 +600,25 @@ function clearListenTimers() {
   state.listenTimer = null;
   state.silenceTimer = null;
   state.patienceTimer = null;
+  stopSilenceWatch();
+}
+
+function beginSilenceWatch(ms) {
+  state.checkingSilence = true;
+  state.silenceMs = ms;
+  applyMicMode();
+  var mic = document.getElementById('mic-btn');
+  if (!mic) return;
+  mic.style.setProperty('--silence', ms + 'ms');
+  mic.classList.remove('is-depleting');
+  void mic.offsetWidth;
+  mic.classList.add('is-depleting');
+}
+
+function stopSilenceWatch() {
+  state.checkingSilence = false;
+  var mic = document.getElementById('mic-btn');
+  if (mic) mic.classList.remove('is-depleting');
 }
 
 function discardCapture() {
@@ -611,8 +634,10 @@ function beginCapture() {
     state.heard = true;
     state.lastSpeechAt = Date.now();
     if (state.silenceTimer) clearTimeout(state.silenceTimer);
+    beginSilenceWatch(TVTListen.WHISPER_SILENCE_MS);
     state.silenceTimer = setTimeout(function () {
       if (!state.holding || state.tutorSpeaking || state.userDone) return;
+      stopSilenceWatch();
       finishWhisperTurn();
     }, TVTListen.WHISPER_SILENCE_MS);
   });
@@ -1115,8 +1140,11 @@ function absorbHeard() {
 
 function armSilence() {
   if (state.silenceTimer) clearTimeout(state.silenceTimer);
+  beginSilenceWatch(TVTListen.SILENCE_MS);
   state.silenceTimer = setTimeout(function () {
     if (!state.holding || state.userDone) return;
+    stopSilenceWatch();
+    applyMicMode();
     if (TVTListen.decide(listenSnapshot(), Date.now()) === 'finalize') finalizeAnswer();
   }, TVTListen.SILENCE_MS);
 }
@@ -2308,7 +2336,7 @@ function handleTutorAnswer(best) {
   setTimeout(function () {
     if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
     applyMicMode();
-  }, 700);
+  }, 1200);
   session.matchedIds = plan.matchedIds || [];
   session.note = (!transcript && plan.action === 'guide') ? 'no-speech' : '';
   session.chat = TVTCoach.appendHeard(session.chat, transcript, state.lang, bubbleText(plan.speech));
@@ -3106,7 +3134,7 @@ function tutorHtml() {
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     saidHtml() + hint +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div>' +
     typeHtml() +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -3173,7 +3201,7 @@ function quizHtml() {
     chromeNoteHtml() + noteHtml(quiz) + (quiz.phase === 'ask' ? typeHtml() : '') + banner +
     saidHtml() +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
