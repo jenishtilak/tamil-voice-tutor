@@ -259,6 +259,19 @@
     return String(tens + n);
   }
 
+  function dedupeRepeated(tokens) {
+    var out = [];
+    var i;
+    for (i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      if (out.length && out[out.length - 1] === token) continue;
+      out.push(token);
+      var same = /^(\d)\1+$/.exec(token);
+      if (same) out.push(same[1]);
+    }
+    return out;
+  }
+
   function withNumberForms(tokens) {
     var out = tokens.slice();
     var seen = {};
@@ -485,7 +498,7 @@
 
   function gradeAnswer(question, transcript) {
     var text = normalize(transcript);
-    var tokens = withNumberForms(tokensOf(text));
+    var tokens = withNumberForms(dedupeRepeated(tokensOf(text)));
     var points = (question && question.keyPoints) || [];
     var asked = questionWordSet(question);
     var live = text ? liveTokens(tokens, question, text) : [];

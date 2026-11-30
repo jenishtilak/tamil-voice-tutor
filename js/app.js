@@ -881,7 +881,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z11';
+    tag.src = 'js/whisper.js?v=20261130z12';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1942,6 +1942,12 @@ function startRecognizer(opts) {
     state.heardSpeech = false;
     var fresh = document.getElementById('type-input');
     if (fresh) delete fresh.dataset.userEdit;
+  } else {
+    state.accumulated = '';
+    state.bank = [];
+    state.finals = [];
+    state.interimOnly = '';
+    state.draftAnswer = '';
   }
   state.showPulse = false;
   state.doneCommitted = false;
@@ -1989,7 +1995,7 @@ function startRecognizer(opts) {
       instant = instant.replace(/\s+/g, ' ').trim();
     }
     if (instant) paintHeard(instant, 'live');
-    var folded = TVTListen.foldResults(readResults(event), state.accumulated || '');
+    var folded = TVTListen.foldResults(readResults(event), '');
     state.draftAnswer = folded.text;
     state.alternatives = folded.alternatives || [];
     state.finals = folded.text ? [folded.text] : [];
@@ -2003,8 +2009,19 @@ function startRecognizer(opts) {
       else interim = row.alternatives[0] || interim;
     });
     if (interim) state.lastInterim = interim;
-    var live = folded.text || instant;
+    var live = instant || folded.text;
+    state.accumulated = '';
     if (rejectEcho(live)) return;
+    if (live && !state.gradedThisTurn && !state.busy && !state.tutorSpeaking) {
+      var earlyQ = activeQuestion();
+      var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live);
+      if (early && early.stars >= 2) {
+        noteStt('early grade');
+        state.saidText = live;
+        submitAnswer(live, state.alternatives || []);
+        return;
+      }
+    }
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
       state.heard = true;

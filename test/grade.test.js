@@ -222,7 +222,7 @@ test('a spoken 4 matches four and a repeated 4 still counts', function () {
   assert.ok(grade.gradeAnswer(senses, 'ஐந்து').stars >= 2);
   assert.equal(grade.gradeAnswer(senses, '4').stars, 0);
   assert.equal(grade.gradeAnswer(senses, 'four').stars, 0);
-  ['5', 'five', 'Five!', 'five.', '5.', '5 senses', 'fife', 'ஐந்து'].forEach(function (text) {
+  ['5', 'five', 'Five!', 'five.', '5.', '5 senses', 'fife', 'ஐந்து', '55', '5 5', 'five five'].forEach(function (text) {
     assert.ok(grade.gradeAnswer(senses, text).stars >= 2, 'q1 ' + text);
   });
   var colours = null;
