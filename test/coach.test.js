@@ -1,0 +1,117 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const coach = require('../js/coach.js');
+
+const content = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/content.json'), 'utf8'));
+
+function question(id) {
+  var found = null;
+  content.classes.forEach(function (cls) {
+    (cls.subjects || []).forEach(function (sub) {
+      (sub.lessons || []).forEach(function (lesson) {
+        lesson.questions.forEach(function (item) {
+          if (item.id === id) found = item;
+        });
+      });
+    });
+  });
+  if (!found) throw new Error('missing ' + id);
+  return found;
+}
+
+test('a clear first answer is 3 stars and says Correct', function () {
+  var plan = coach.planReply({
+    question: question('c9-ss-l1-q1'),
+    transcript: 'Chennai',
+    attempt: 0,
+    hintUsed: false,
+    previousMatched: []
+  });
+  assert.equal(plan.action, 'pass');
+  assert.equal(plan.stars, 3);
+  assert.equal(plan.speech.en, 'Correct!');
+  assert.match(plan.speech.ta, /நன்று/);
+});
+
+test('a correct answer after a hint is still Correct, with 2 stars', function () {
+  var plan = coach.planReply({
+    question: question('c3-evs-l1-q1'),
+    transcript: 'peacock',
+    attempt: 0,
+    hintUsed: true,
+    previousMatched: []
+  });
+  assert.equal(plan.action, 'pass');
+  assert.equal(plan.stars, 2);
+  assert.equal(plan.speech.en, 'Correct!');
+  assert.equal(plan.speech.en.indexOf('Almost'), -1);
+});
+
+test('wrong then right is the second attempt and scores 2, not 3', function () {
+  var q = question('c9-ss-l1-q1');
+  var first = coach.planReply({
+    question: q,
+    transcript: 'Delhi',
+    attempt: 0,
+    hintUsed: false,
+    previousMatched: []
+  });
+  assert.equal(first.action, 'guide');
+  assert.match(first.speech.en, /That's okay|nearly there|Can you tell me|\?/i);
+  assert.equal(first.speech.en.indexOf('Chennai'), -1);
+
+  var second = coach.planReply({
+    question: q,
+    transcript: 'Chennai',
+    attempt: 1,
+    hintUsed: false,
+    previousMatched: first.matchedIds
+  });
+  assert.equal(second.action, 'pass');
+  assert.equal(second.stars, 2);
+  assert.equal(second.speech.en, 'Correct!');
+});
+
+test('I do not know and silence go to a guiding question', function () {
+  var q = question('c9-ss-l1-q1');
+  ['I don\'t know', 'தெரியலை', ''].forEach(function (text) {
+    var plan = coach.planReply({
+      question: q,
+      transcript: text,
+      attempt: 0,
+      hintUsed: false,
+      previousMatched: []
+    });
+    assert.equal(plan.action, 'guide', JSON.stringify(text));
+    assert.equal(plan.speech.en.indexOf('Chennai'), -1);
+  });
+});
+
+test('a second miss reveals the answer and the repeat earns 1 star', function () {
+  var q = question('c9-ss-l1-q1');
+  var again = coach.planReply({
+    question: q,
+    transcript: 'Mumbai',
+    attempt: 1,
+    hintUsed: false,
+    previousMatched: []
+  });
+  assert.equal(again.action, 'reveal');
+  assert.match(again.speech.en, /Chennai/);
+  assert.match(again.speech.en, /Say it with me/);
+
+  var repeat = coach.planReply({
+    question: q,
+    transcript: 'Chennai',
+    attempt: 2,
+    explained: true,
+    previousMatched: []
+  });
+  assert.equal(repeat.action, 'credit');
+  assert.equal(repeat.stars, 1);
+  assert.match(repeat.speech.en, /Correct/);
+});

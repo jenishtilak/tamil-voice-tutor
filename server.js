@@ -201,11 +201,82 @@ async function gradeWithModel(payload) {
   }
 }
 
+async function coachWithModel(payload) {
+  const cfg = llmConfig();
+  if (!cfg.enabled) return { ai: false, usedAi: false };
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, 4000);
+  try {
+    const response = await fetch(cfg.base + '/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Authorization': 'Bearer ' + cfg.key,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: 0.2,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a kind Tamil Nadu school tutor. The child was partly wrong or unsure. Reply with JSON only: {"ta":"...","en":"..."}. Praise anything they already got right. Ask one simpler follow-up. Do not give the missing answer away. Two short sentences at most in each language.'
+          },
+          {
+            role: 'user',
+            content: JSON.stringify({
+              prompt: payload.prompt || {},
+              hint: payload.hint || {},
+              transcript: String(payload.transcript || '').slice(0, 400),
+              matchedIds: payload.matchedIds || [],
+              missedIds: payload.missedIds || []
+            }).slice(0, 4000)
+          }
+        ]
+      })
+    });
+    if (!response.ok) return { ai: true, usedAi: false };
+    const data = await response.json();
+    const content = data && data.choices && data.choices[0] && data.choices[0].message
+      ? data.choices[0].message.content
+      : '';
+    const parsed = parseModelJson(content);
+    if (!parsed) return { ai: true, usedAi: false };
+    return {
+      ai: true,
+      usedAi: true,
+      ta: String(parsed.ta || '').slice(0, 280),
+      en: String(parsed.en || '').slice(0, 280)
+    };
+  } catch (err) {
+    return { ai: true, usedAi: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function createServer() {
   return http.createServer(async function (req, res) {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (req.method === 'GET' && url.pathname === '/api/status') {
       send(res, 200, { ai: llmConfig().enabled });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/coach') {
+      let raw = '';
+      try { raw = await readBody(req, 20000); }
+      catch (err) {
+        send(res, err.message === 'too-big' ? 413 : 400, { error: 'bad-body', usedAi: false });
+        return;
+      }
+      let payload = {};
+      try { payload = JSON.parse(raw || '{}'); }
+      catch (err) {
+        send(res, 400, { error: 'bad-json', usedAi: false });
+        return;
+      }
+      const result = await coachWithModel(payload);
+      send(res, 200, result);
       return;
     }
     if (req.method === 'POST' && url.pathname === '/api/grade') {

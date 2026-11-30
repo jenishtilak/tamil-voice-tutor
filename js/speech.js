@@ -1,46 +1,109 @@
 'use strict';
 
-/* Browser speech: Tamil first, then a graceful fallback. No API key. */
-(function (root) {
+/* One speak() path for questions, hints, feedback, recap and the quiz.
+   A voice with no Tamil must never be handed Tamil text: it skips the
+   letters and reads a lone question mark. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  root.TVTSpeech = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  var BUILD = 'voicefix-20261130d';
+  var VOICE_WAIT_MS = 1200;
+
   var prompts = {
     'no-speech': {
-      ta: 'உன் குரல் கேட்கவில்லை. மைக்கை அழுத்தி மீண்டும் பேசு.',
-      en: 'I did not hear you. Hold the mic and try again.'
+      ta: 'கேட்கவில்லை. மீண்டும் முயலுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.',
+      en: "Didn't hear you. Try again or type."
     },
     noise: {
-      ta: 'சத்தம் அதிகமாக உள்ளது. அமைதியான இடத்தில் மீண்டும் சொல்.',
-      en: 'That was too noisy. Try again in a quiet spot.'
+      ta: 'சத்தம் அதிகம். அமைதியான இடத்தில் மீண்டும் சொல்லுங்கள்.',
+      en: 'That was too noisy. Try again somewhere quieter.'
     },
     timeout: {
-      ta: 'நேரம் முடிந்தது. சுருக்கமாக பதில் சொல்.',
-      en: 'Time is up. Say the answer in a few words.'
+      ta: 'நேரம் முடிந்தது. சுருக்கமாகச் சொல்லுங்கள்.',
+      en: 'Time is up. Say it in a few words.'
     },
     denied: {
-      ta: 'மைக் அனுமதி இல்லை. கீழே தட்டச்சு செய்யலாம்.',
-      en: 'Mic is blocked. You can type the answer below.'
+      ta: 'மைக் அனுமதி இல்லை. கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'Mic permission was denied. Type your answer below.'
     },
-    unsupported: {
-      ta: 'இந்த உலாவியில் மைக் இல்லை. தட்டச்சு செய்து பதில் சொல்.',
-      en: 'This browser has no mic. Type your answer instead.'
+    'not-allowed': {
+      ta: 'மைக் அனுமதி இல்லை. கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'Mic permission was denied. Type your answer below.'
+    },
+    'service-not-allowed': {
+      ta: 'இந்த உலாவியில் மைக் அனுமதி இல்லை. கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'This browser blocked the mic. Type your answer below.'
+    },
+    'audio-capture': {
+      ta: 'மைக் கிடைக்கவில்லை. கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'No microphone was found. Type your answer below.'
     },
     network: {
-      ta: 'குரல் சேவை இப்போது இல்லை. தட்டச்சு செய்து பதில் சொல்லலாம்.',
-      en: 'Voice service is unavailable. Type your answer instead.'
+      ta: 'குரல் சேவை இப்போது இல்லை. கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'Voice service is unavailable. Type your answer below.'
+    },
+    'language-not-supported': {
+      ta: 'இந்தக் குரல் மொழி இல்லை. ஆங்கிலத்தில் கேட்கிறோம், அல்லது தட்டச்சு செய்யுங்கள்.',
+      en: 'That recognition language is not supported. You can type the answer.'
+    },
+    chrome: {
+      ta: 'குரல் பதிலுக்கு Chrome வேண்டும். கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'Voice answers need Chrome. Type your answer below.'
+    },
+    unsupported: {
+      ta: 'குரல் பதிலுக்கு Chrome வேண்டும். கீழே தட்டச்சு செய்யுங்கள்.',
+      en: 'Voice answers need Chrome. Type your answer below.'
     }
   };
 
-  function feedbackLine(stars) {
-    if (stars >= 3) return { ta: 'நன்று!', en: 'Good answer' };
-    if (stars === 2) return { ta: 'கிட்டத்தட்ட சரி.', en: 'Almost there' };
-    if (stars === 1) return { ta: 'ஒரு பகுதி சரி.', en: 'Partly right' };
-    return { ta: 'பரவாயில்லை.', en: 'Let us try again' };
+  function langCode(value) {
+    return String(value || '').toLowerCase().replace(/_/g, '-');
   }
 
-  function spoken(stars) {
-    if (stars >= 3) return 'நன்று! சரியான பதில்.';
-    if (stars === 2) return 'கிட்டத்தட்ட சரி. இன்னும் ஒரு புள்ளி உள்ளது.';
-    if (stars === 1) return 'ஒரு பகுதி சரி. குறிப்பைக் கேள்.';
-    return 'பரவாயில்லை. குறிப்பைக் கேட்டு மீண்டும் சொல்.';
+  function pickVoiceFrom(voices, want) {
+    var list = voices || [];
+    var pref = String(want || 'ta').toLowerCase().slice(0, 2);
+    var exact = pref === 'en' ? 'en-in' : pref + '-in';
+    var i;
+    var loose = null;
+    for (i = 0; i < list.length; i++) {
+      var code = langCode(list[i] && list[i].lang);
+      if (!code) continue;
+      if (code === exact) return list[i];
+      if (!loose && code.indexOf(pref) === 0) loose = list[i];
+    }
+    return loose;
+  }
+
+  function sanitizeForSpeech(text) {
+    var cleaned = String(text || '');
+    cleaned = cleaned.replace(/[?？⁇‽¡]/g, ' ');
+    cleaned = cleaned.replace(/[\u200B-\u200D\uFEFF]/g, '');
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return '';
+    if (!/[\p{L}\p{N}]/u.test(cleaned)) return '';
+    return cleaned;
+  }
+
+  function planSpeech(request, voices) {
+    var lang = request && request.lang === 'en' ? 'en' : 'ta';
+    var ta = sanitizeForSpeech(request && request.ta);
+    var en = sanitizeForSpeech(request && request.en);
+    var tamilVoice = pickVoiceFrom(voices, 'ta');
+    var englishVoice = pickVoiceFrom(voices, 'en');
+    if (lang === 'en') {
+      if (!en) return { text: '', speak: false, fallback: false, lang: 'en-IN', voice: englishVoice };
+      return { text: en, speak: true, fallback: false, lang: 'en-IN', voice: englishVoice };
+    }
+    if (tamilVoice && ta) {
+      return { text: ta, speak: true, fallback: false, lang: 'ta-IN', voice: tamilVoice };
+    }
+    if (en) {
+      return { text: en, speak: true, fallback: true, lang: 'en-IN', voice: englishVoice };
+    }
+    return { text: '', speak: false, fallback: true, lang: 'ta-IN', voice: null };
   }
 
   function synth() {
@@ -55,14 +118,7 @@
   }
 
   function pickVoice(lang) {
-    var want = String(lang || 'ta').toLowerCase().slice(0, 2);
-    var voices = voiceList();
-    var i, code;
-    for (i = 0; i < voices.length; i++) {
-      code = String(voices[i].lang || '').toLowerCase().replace('_', '-');
-      if (code.startsWith(want)) return voices[i];
-    }
-    return null;
+    return pickVoiceFrom(voiceList(), lang);
   }
 
   function hasTamilVoice() {
@@ -74,7 +130,6 @@
   }
 
   var keepAlive = null;
-  var voicesPrimed = false;
 
   function cancel() {
     if (keepAlive) clearInterval(keepAlive);
@@ -84,20 +139,55 @@
     try { engine.cancel(); } catch (err) { /* already idle */ }
   }
 
-  function speakNow(text, lang, opts) {
+  function prime() {
+    var engine = synth();
+    if (!engine) return;
+    try { engine.resume(); } catch (err) { /* ignore */ }
+    try { engine.getVoices(); } catch (err) { /* ignore */ }
+  }
+
+  function whenVoices(engine) {
+    return new Promise(function (resolve) {
+      var existing = [];
+      try { existing = engine.getVoices() || []; } catch (err) { existing = []; }
+      if (existing.length) {
+        resolve(existing);
+        return;
+      }
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        var list = [];
+        try { list = engine.getVoices() || []; } catch (err) { list = []; }
+        resolve(list);
+      }
+      var timer = setTimeout(finish, VOICE_WAIT_MS);
+      function onChange() {
+        clearTimeout(timer);
+        finish();
+      }
+      if (typeof engine.addEventListener === 'function') {
+        engine.addEventListener('voiceschanged', onChange, { once: true });
+      } else {
+        engine.onvoiceschanged = onChange;
+      }
+      try { engine.getVoices(); } catch (err) { /* ignore */ }
+    });
+  }
+
+  function speakNow(plan, rate) {
     return new Promise(function (resolve) {
       var engine = synth();
-      if (!engine || !text) {
-        resolve({ spoken: false, reason: 'no-synth' });
+      if (!engine || !plan || !plan.speak || !plan.text) {
+        resolve({ spoken: false, fallback: !!(plan && plan.fallback), reason: 'empty' });
         return;
       }
       cancel();
-      var utterance = new SpeechSynthesisUtterance(text);
-      var code = String(lang || 'ta').toLowerCase().startsWith('en') ? 'en-IN' : 'ta-IN';
-      var voice = pickVoice(code);
-      utterance.lang = code;
-      if (voice) utterance.voice = voice;
-      utterance.rate = opts && opts.rate ? opts.rate : 0.92;
+      var utterance = new SpeechSynthesisUtterance(plan.text);
+      utterance.lang = plan.lang || 'ta-IN';
+      if (plan.voice) utterance.voice = plan.voice;
+      utterance.rate = rate || 0.92;
       utterance.pitch = 1;
       var done = false;
       function finish(info) {
@@ -107,60 +197,53 @@
         keepAlive = null;
         resolve(info);
       }
-      // Chrome pauses long Tamil utterances unless resume() is nudged.
       keepAlive = setInterval(function () {
         if (engine.speaking) {
           try { engine.resume(); } catch (err) { /* ignore */ }
         }
       }, 4000);
       utterance.onend = function () {
-        finish({ spoken: true, fallback: !voice && code.startsWith('ta'), voice: voice ? voice.lang : '' });
+        finish({
+          spoken: true,
+          fallback: !!plan.fallback,
+          voice: plan.voice ? plan.voice.lang : '',
+          lang: utterance.lang
+        });
       };
       utterance.onerror = function () {
-        finish({ spoken: false, reason: 'error', fallback: !voice && code.startsWith('ta') });
+        finish({ spoken: false, fallback: !!plan.fallback, reason: 'error', lang: utterance.lang });
       };
       try { engine.speak(utterance); }
-      catch (err) { finish({ spoken: false, reason: 'error' }); }
+      catch (err) { finish({ spoken: false, fallback: !!plan.fallback, reason: 'error' }); }
     });
   }
 
-  function speak(text, lang, opts) {
+  function speak(request) {
     var engine = synth();
-    if (engine && !voiceList().length && !voicesPrimed) {
-      return new Promise(function (resolve) {
-        var settled = false;
-        function go() {
-          if (settled) return;
-          settled = true;
-          voicesPrimed = true;
-          speakNow(text, lang, opts).then(resolve);
-        }
-        var timer = setTimeout(go, 350);
-        if (typeof engine.addEventListener === 'function') {
-          engine.addEventListener('voiceschanged', function () {
-            clearTimeout(timer);
-            go();
-          }, { once: true });
-        } else {
-          engine.onvoiceschanged = function () {
-            clearTimeout(timer);
-            go();
-          };
-        }
-      });
+    var rate = request && request.rate;
+    if (!engine) {
+      var offline = planSpeech(request || {}, []);
+      return Promise.resolve({ spoken: false, reason: 'no-synth', fallback: !!offline.fallback });
     }
-    voicesPrimed = true;
-    return speakNow(text, lang, opts);
+    prime();
+    var ready = voiceList();
+    if (ready.length) return speakNow(planSpeech(request || {}, ready), rate);
+    return whenVoices(engine).then(function (voices) {
+      return speakNow(planSpeech(request || {}, voices), rate);
+    });
   }
 
-  root.TVTSpeech = {
+  return {
+    BUILD: BUILD,
     prompts: prompts,
-    feedbackLine: feedbackLine,
-    spoken: spoken,
+    sanitizeForSpeech: sanitizeForSpeech,
+    pickVoiceFrom: pickVoiceFrom,
+    planSpeech: planSpeech,
     speak: speak,
     cancel: cancel,
+    prime: prime,
     hasTamilVoice: hasTamilVoice,
     recognitionSupported: recognitionSupported,
     pickVoice: pickVoice
   };
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+});
