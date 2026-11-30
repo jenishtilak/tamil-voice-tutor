@@ -16,6 +16,7 @@
   function isBlankAnswer(text) {
     var n = normalize(text);
     if (!n) return true;
+    if (/[0-9]/.test(n)) return false;
     var core = n.replace(/[^\p{L}\p{N}]/gu, '');
     return core.length < 2;
   }

@@ -147,6 +147,33 @@ test('a one-word moon answer scores and a wrong word does not', function () {
   });
 });
 
+test('a spoken 4 matches four and a repeated 4 still counts', function () {
+  var four = {
+    id: 'q1',
+    prompt: { ta: 'எத்தனை?', en: 'How many?' },
+    answer: { ta: 'நான்கு', en: 'Four' },
+    keyPoints: [{
+      id: 'q1',
+      label: { ta: 'நான்கு', en: 'Four' },
+      accept: ['நான்கு', 'four', '4']
+    }]
+  };
+  ['4', 'four', '4 4', 'நான்கு', 'naangu', 'nalu'].forEach(function (text) {
+    var result = grade.gradeAnswer(four, text);
+    assert.ok(result.stars >= 2, text + ' -> ' + result.stars + ' token ' + (result.detail[0] && result.detail[0].token));
+  });
+  ['5', 'five', 'banana', '10'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(four, text).stars, 0, text);
+  });
+  var senses = null;
+  eachQuestion(function (item) { if (item.id === 'c1-evs-l1-q1') senses = item; });
+  assert.ok(grade.gradeAnswer(senses, '5').stars >= 2);
+  assert.ok(grade.gradeAnswer(senses, 'five').stars >= 2);
+  assert.ok(grade.gradeAnswer(senses, 'ஐந்து').stars >= 2);
+  assert.equal(grade.gradeAnswer(senses, '4').stars, 0);
+  assert.equal(grade.gradeAnswer(senses, 'four').stars, 0);
+});
+
 test('placeholder keys stay offline', function () {
   assert.equal(server.keyIsReal(''), false);
   assert.equal(server.keyIsReal('sk-your-key-here'), false);

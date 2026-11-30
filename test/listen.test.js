@@ -126,6 +126,12 @@ test('replayed Android results do not double the answer', function () {
   assert.equal(kept, 'moon');
 });
 
+test('Done uses the latest final even when the box is empty', function () {
+  assert.equal(listen.pickDoneText(['', '4 4', '4']), '4 4');
+  assert.equal(listen.pickDoneText(['4']), '4');
+  assert.equal(listen.pickDoneText(['', '  ']), '');
+});
+
 test('a class change mid-listen resets the ear and listens again', function () {
   var live = {
     recRunning: true,

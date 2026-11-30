@@ -965,6 +965,31 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
 .mic-wrap[data-hear="again"] .hear-tag { background: #f59e0b; color: #1a0a00; }
 .mic-wrap[data-hear="again"] .mic::before { border-color: #f59e0b; }
 .mic-wrap[data-hear="wait"] .mic { opacity: 0.7; }
+.face { width: 72px; height: 72px; }
+.bot-badge .face { width: 120px; height: 120px; }
+.think-gear { transform-origin: 60px 16px; }
+.smile.happy, .smile.soft, .arc { display: none; }
+.gate.is-loading .think-gear, .mic-wrap[data-hear="think"] .think-gear { animation: spin 2.4s linear infinite; }
+.gate.is-loading .pupil, .mic-wrap[data-hear="think"] .pupil { animation: glance 2.8s ease-in-out infinite; }
+.gate.is-loading .eye, .mic-wrap[data-hear="think"] .eye { animation: blink 4.5s ease-in-out infinite; }
+.gate.is-ready .think-gear, .mic-wrap[data-hear="yes"] .think-gear,
+.mic-wrap[data-hear="again"] .think-gear, .mic-wrap[data-hear="listen"] .think-gear,
+.mic-wrap[data-hear="hear"] .think-gear, .mic-wrap[data-hear="wait"] .think-gear { display: none; }
+.gate.is-ready .smile.think, .mic-wrap[data-hear="yes"] .smile.think,
+.mic-wrap[data-hear="again"] .smile.think { display: none; }
+.gate.is-ready .smile.happy, .mic-wrap[data-hear="yes"] .smile.happy { display: block; }
+.gate.is-ready .eye, .mic-wrap[data-hear="yes"] .eye,
+.gate.is-ready .pupil, .mic-wrap[data-hear="yes"] .pupil,
+.gate.is-ready .brow, .mic-wrap[data-hear="yes"] .brow { display: none; }
+.gate.is-ready .arc, .mic-wrap[data-hear="yes"] .arc { display: block; }
+.gate.is-ready .face, .mic-wrap[data-hear="yes"] .face { animation: wake 0.7s ease; }
+.mic-wrap[data-hear="again"] .smile.think { display: none; }
+.mic-wrap[data-hear="again"] .smile.soft { display: block; }
+.mic-wrap[data-hear="listen"] .ear, .mic-wrap[data-hear="hear"] .ear { stroke: #16a34a; fill: #dcfce7; }
+@keyframes glance { 0%, 100% { transform: translate(0, -2px); } 40% { transform: translate(3px, -2px); } 70% { transform: translate(-3px, -2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .think-gear, .pupil, .face, .gate.is-loading .eye { animation: none; }
+}
 .hint-btn, .linkish, .actions .go {
   background: #f26522;
   color: #1a0a00;

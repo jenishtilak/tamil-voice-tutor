@@ -649,7 +649,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130x';
+    tag.src = 'js/whisper.js?v=20261130y';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1355,8 +1355,16 @@ function paintAnswerBox(text) {
 
 function currentAnswerText() {
   var input = document.getElementById('type-input');
-  if (input && input.value && input.value.trim()) return input.value.trim();
-  return (state.draftAnswer || heardText() || '').trim();
+  if (input && input.dataset.userEdit === '1' && input.value.trim()) return input.value.trim();
+  var finals = (state.finals || []).join(' ');
+  return TVTListen.pickDoneText([
+    finals,
+    state.lastInterim,
+    state.draftAnswer,
+    state.interimOnly,
+    heardText(),
+    input && input.value
+  ]);
 }
 
 function scheduleRecognizerRestart() {
@@ -1874,7 +1882,7 @@ function userStop() {
     state.restartTimer = null;
   }
   var text = currentAnswerText();
-  if (text && !TVTListen.isEcho(text, tutorEchoSource()) && !TVTCoach.isBlankAnswer(text)) {
+  if (text) {
     state.finishing = true;
     state.userDone = true;
     state.holding = true;
@@ -2954,7 +2962,7 @@ function tutorHtml() {
     chromeNoteHtml() + noteHtml(session) +
     typeHtml() +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p>' + faceMarkup() + '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -3025,7 +3033,7 @@ function quizHtml() {
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     chromeNoteHtml() + noteHtml(quiz) + (quiz.phase === 'ask' ? typeHtml() : '') + banner +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p>' + faceMarkup() + '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -3057,6 +3065,26 @@ var GATE_TIPS = [
 function needsWhisperNow() {
   if (state.forceWhisper || state.useWhisper) return true;
   return !TVTSpeech.recognitionSupported();
+}
+
+function faceMarkup() {
+  return '<svg class="face" viewBox="0 0 120 120" aria-hidden="true">' +
+    '<g class="think-gear"><circle cx="60" cy="16" r="8" fill="none" stroke="#f26522" stroke-width="3"/>' +
+    '<circle class="dot" cx="44" cy="18" r="3" fill="#fff"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
+    '<circle class="dot" cx="76" cy="18" r="3" fill="#fff"/></g>' +
+    '<rect class="ear left" x="12" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
+    '<rect class="ear right" x="94" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
+    '<rect x="26" y="32" width="68" height="62" rx="24" fill="#fff" stroke="#f26522" stroke-width="4"/>' +
+    '<path class="brow" d="M34 46 Q46 40 54 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
+    '<path class="brow" d="M66 46 Q74 40 86 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
+    '<g class="eyes"><circle class="eye" cx="46" cy="58" r="8" fill="#f26522"/><circle class="eye" cx="74" cy="58" r="8" fill="#f26522"/>' +
+    '<circle class="pupil" cx="48" cy="55" r="3" fill="#111"/><circle class="pupil" cx="76" cy="55" r="3" fill="#111"/>' +
+    '<path class="arc" d="M38 60 Q46 50 54 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="arc" d="M66 60 Q74 50 82 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/></g>' +
+    '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile happy" d="M40 76 Q60 96 80 76" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile soft" d="M46 80 Q60 88 74 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '</svg>';
 }
 
 function hudArc(cx, cy, r, a0, a1) {
@@ -3117,18 +3145,7 @@ function gateHtml() {
     '</svg>' +
     '<p class="gate-pct" id="gate-pct">' + pct + '%</p></div>' +
     '<div class="hud-right" aria-hidden="true">' +
-    '<div class="bot-badge"><svg class="bot" viewBox="0 0 120 120">' +
-    '<circle cx="60" cy="62" r="46" fill="none" stroke="#fff" stroke-width="4"/>' +
-    '<circle cx="60" cy="62" r="40" fill="none" stroke="#f26522" stroke-width="6"/>' +
-    '<rect class="bot-antenna" x="56" y="8" width="8" height="16" rx="4"/>' +
-    '<circle class="bot-tip" cx="60" cy="8" r="6"/>' +
-    '<rect class="bot-head" x="28" y="28" width="64" height="58" rx="26" fill="#fff" stroke="#f26522" stroke-width="4"/>' +
-    '<circle class="eye" cx="46" cy="52" r="9" fill="#f26522"/>' +
-    '<circle class="eye" cx="74" cy="52" r="9" fill="#f26522"/>' +
-    '<circle cx="48" cy="54" r="3" fill="#111"/>' +
-    '<circle cx="76" cy="54" r="3" fill="#111"/>' +
-    '<path class="bot-smile" d="M46 70 Q60 82 74 70" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '</svg></div></div>' +
+    '<div class="bot-badge">' + faceMarkup() + '</div></div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
     '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/>' +
     '<text id="gate-temp-label" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-family="sans-serif">' + pct + '%</text></svg>' +

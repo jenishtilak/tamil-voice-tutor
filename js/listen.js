@@ -60,6 +60,15 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
+  function pickDoneText(parts) {
+    var list = parts || [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i]).trim()) return String(list[i]).trim();
+    }
+    return '';
+  }
+
   function blankTranscript() {
     return {
       draftAnswer: '',
@@ -259,6 +268,7 @@
     IOS_RESTART_MS: IOS_RESTART_MS,
     RESULT_WINDOW_MS: RESULT_WINDOW_MS,
     blankTranscript: blankTranscript,
+    pickDoneText: pickDoneText,
     wordsOf: wordsOf,
     isEcho: isEcho,
     mergeWords: mergeWords,

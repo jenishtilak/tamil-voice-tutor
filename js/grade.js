@@ -170,9 +170,91 @@
   }
 
   function tooShort(token) {
-    if (!token || /^\d+$/.test(token)) return false;
+    if (!token || /^\d+$/.test(token) || numberValue(token) != null) return false;
     if (/[\u0B80-\u0BFF]/.test(token)) return tamilLetters(token) < 2;
     return token.replace(/[^a-z0-9]/g, '').length < 3;
+  }
+
+  var WORD_NUM = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+    seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
+    sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+    naangu: 4, naanku: 4, nalu: 4, naalu: 4, anju: 5, ainthu: 5, aindu: 5, ettu: 8, pathu: 10,
+    moonru: 3, moondru: 3, ezhu: 7, yezhu: 7, aaru: 6, ondru: 1, onru: 1, irandu: 2
+  };
+  var TA_NUM = {
+    '\u0B9A\u0BC1\u0BB4\u0BBF\u0BAF\u0BAE\u0BCD': 0,
+    '\u0B92\u0BA9\u0BCD\u0BB1\u0BC1': 1,
+    '\u0B87\u0BB0\u0BA3\u0BCD\u0B9F\u0BC1': 2,
+    '\u0BAE\u0BC2\u0BA9\u0BCD\u0BB1\u0BC1': 3,
+    '\u0BA8\u0BBE\u0BA9\u0BCD\u0B95\u0BC1': 4,
+    '\u0BA8\u0BBE\u0BB2\u0BC1': 4,
+    '\u0B90\u0BA8\u0BCD\u0BA4\u0BC1': 5,
+    '\u0B86\u0BB1\u0BC1': 6,
+    '\u0B8F\u0BB4\u0BC1': 7,
+    '\u0B8E\u0B9F\u0BCD\u0B9F\u0BC1': 8,
+    '\u0B92\u0BA9\u0BCD\u0BAA\u0BA4\u0BC1': 9,
+    '\u0BAA\u0BA4\u0BCD\u0BA4\u0BC1': 10,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BCA\u0BA9\u0BCD\u0BB1\u0BC1': 11,
+    '\u0BAA\u0BA9\u0BCD\u0BA9\u0BBF\u0BB0\u0BA3\u0BCD\u0B9F\u0BC1': 12,
+    '\u0BAA\u0BA4\u0BBF\u0BAE\u0BC2\u0BA9\u0BCD\u0BB1\u0BC1': 13,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BBE\u0BA9\u0BCD\u0B95\u0BC1': 14,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BC8\u0BA8\u0BCD\u0BA4\u0BC1': 15,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BBE\u0BB1\u0BC1': 16,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BC7\u0BB4\u0BC1': 17,
+    '\u0BAA\u0BA4\u0BBF\u0BA9\u0BC6\u0B9F\u0BCD\u0B9F\u0BC1': 18,
+    '\u0BAA\u0BA4\u0BCD\u0BA4\u0BCA\u0BA9\u0BCD\u0BAA\u0BA4\u0BC1': 19,
+    '\u0B87\u0BB0\u0BC1\u0BAA\u0BA4\u0BC1': 20,
+    '\u0BAE\u0BC1\u0BAA\u0BCD\u0BAA\u0BA4\u0BC1': 30,
+    '\u0BAE\u0BC1\u0BAA\u0BCD\u0BAA\u0BA4\u0BCD\u0BA4\u0BC6\u0B9F\u0BCD\u0B9F\u0BC1': 38,
+    '\u0BA8\u0BBE\u0BB1\u0BCD\u0BAA\u0BA4\u0BC1': 40,
+    '\u0B90\u0BAE\u0BCD\u0BAA\u0BA4\u0BC1': 50,
+    '\u0B85\u0BB1\u0BC1\u0BAA\u0BA4\u0BC1': 60,
+    '\u0B8E\u0BB4\u0BC1\u0BAA\u0BA4\u0BC1': 70,
+    '\u0B8E\u0BA3\u0BCD\u0BAA\u0BA4\u0BC1': 80,
+    '\u0BA4\u0BCA\u0BA3\u0BCD\u0BA3\u0BC2\u0BB1\u0BC1': 90,
+    '\u0BA8\u0BC2\u0BB1\u0BC1': 100
+  };
+  var TENS_WORD = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+  function numberValue(token) {
+    if (token == null || token === '') return null;
+    if (/^\d+$/.test(token)) {
+      var asNum = parseInt(token, 10);
+      if (asNum <= 100) return String(asNum);
+      return token;
+    }
+    if (Object.prototype.hasOwnProperty.call(WORD_NUM, token)) return String(WORD_NUM[token]);
+    if (Object.prototype.hasOwnProperty.call(TA_NUM, token)) return String(TA_NUM[token]);
+    return null;
+  }
+
+  function combineTens(left, right) {
+    var tens = TENS_WORD[left];
+    var ones = numberValue(right);
+    if (tens == null || ones == null) return null;
+    var n = parseInt(ones, 10);
+    if (n < 1 || n > 9) return null;
+    return String(tens + n);
+  }
+
+  function withNumberForms(tokens) {
+    var out = tokens.slice();
+    var seen = {};
+    var i;
+    out.forEach(function (token) { seen[token] = true; });
+    function push(value) {
+      if (value && !seen[value]) {
+        seen[value] = true;
+        out.push(value);
+      }
+    }
+    for (i = 0; i < tokens.length; i++) {
+      push(numberValue(tokens[i]));
+      if (i + 1 < tokens.length) push(combineTens(tokens[i], tokens[i + 1]));
+    }
+    return out;
   }
 
   function isProperPoint(point) {
@@ -182,6 +264,10 @@
 
   function tokenSimilarity(token, alias, proper) {
     if (!token || !alias) return 0;
+    var tokenNum = numberValue(token);
+    var aliasNum = numberValue(alias);
+    if (tokenNum != null) token = tokenNum;
+    if (aliasNum != null) alias = aliasNum;
     if (/^\d+$/.test(token) || /^\d+$/.test(alias)) return token === alias ? 1 : 0;
     if (token === alias) return 1;
     if (token.indexOf(alias) === 0 && token.length >= alias.length + 2) return 0;
@@ -215,6 +301,11 @@
       if (latinForm && latinForm !== norm && !seen[latinForm]) {
         seen[latinForm] = true;
         list.push(latinForm);
+      }
+      var asNumber = numberValue(norm) || combineTens((norm.split(' ')[0] || ''), (norm.split(' ')[1] || ''));
+      if (asNumber && !seen[asNumber]) {
+        seen[asNumber] = true;
+        list.push(asNumber);
       }
     }
     (point.accept || []).forEach(add);
@@ -369,7 +460,7 @@
 
   function gradeAnswer(question, transcript) {
     var text = normalize(transcript);
-    var tokens = tokensOf(text);
+    var tokens = withNumberForms(tokensOf(text));
     var points = (question && question.keyPoints) || [];
     var live = text ? liveTokens(tokens, question) : [];
     var detail = points.map(function (point) {
