@@ -908,6 +908,8 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
   .tag { font-size: 0.85rem; }
 }
 .said-live, .said-answer {
+  transition: none;
+  animation: none;
   position: relative;
   z-index: 6;
   width: 100%;

@@ -209,6 +209,37 @@ test('Chrome ending the session early is restarted until the silence window is d
   assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'language-not-supported' }), false);
 });
 
+test('wrong answer then retry then correct grades the second answer', function () {
+  var afterWrong = { gradedThisTurn: true, saidText: 'four', userDone: true, suppressCommit: true, heard: true };
+  var ready = listen.prepareRetry(afterWrong);
+  assert.equal(ready.stopRecognizer, true);
+  assert.equal(ready.startFresh, true);
+  assert.equal(ready.gradedThisTurn, false);
+  assert.equal(ready.saidText, '');
+  assert.equal(ready.userDone, false);
+  assert.equal(ready.suppressCommit, false);
+  assert.equal(ready.heard, false);
+  assert.notEqual(ready.saidText, afterWrong.saidText);
+  var now = 20000;
+  assert.equal(listen.shouldWatchdog({
+    saidText: 'five',
+    graded: ready.gradedThisTurn,
+    fired: ready.watchdogFired,
+    receiving: false,
+    saidAt: now - listen.SILENCE_MS - 2000,
+    silenceMs: listen.SILENCE_MS
+  }, now), true);
+  assert.equal(listen.endShouldGrade({
+    pending: 'five',
+    graded: ready.gradedThisTurn,
+    userDone: ready.userDone,
+    suppressCommit: ready.suppressCommit,
+    finalizing: ready.finalizing,
+    silenceElapsed: true,
+    restart: true
+  }), true);
+});
+
 test('onend without a final promotes the interim', function () {
   assert.equal(listen.promoteInterim({ sessionHasFinal: false, lastInterim: 'eyes' }), 'eyes');
   assert.equal(listen.promoteInterim({ sessionHasFinal: true, lastInterim: 'eyes' }), '');

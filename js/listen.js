@@ -267,6 +267,28 @@
     return now - session.saidAt >= wait;
   }
 
+  function prepareRetry() {
+    var flags = resetTurnFlags();
+    flags.saidText = '';
+    flags.saidMode = '';
+    flags.saidAt = 0;
+    flags.lastInterim = '';
+    flags.draftAnswer = '';
+    flags.accumulated = '';
+    flags.heard = false;
+    flags.heardSpeech = false;
+    flags.sessionHasFinal = false;
+    flags.gotResult = false;
+    flags.restarts = 0;
+    flags.finals = [];
+    flags.bank = [];
+    flags.interimOnly = '';
+    flags.alternatives = [];
+    flags.stopRecognizer = true;
+    flags.startFresh = true;
+    return flags;
+  }
+
   function resetTurnFlags() {
     return {
       finalizing: false,
@@ -323,6 +345,7 @@
     promoteInterim: promoteInterim,
     endShouldGrade: endShouldGrade,
     shouldWatchdog: shouldWatchdog,
-    resetTurnFlags: resetTurnFlags
+    resetTurnFlags: resetTurnFlags,
+    prepareRetry: prepareRetry
   };
 });

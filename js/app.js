@@ -682,6 +682,42 @@ function waitUntilQuiet() {
   });
 }
 
+function beginFreshListen() {
+  state.allowRecStop = true;
+  var rec = state.rec;
+  state.recStopWanted = rec || null;
+  if (rec) {
+    try { rec.onend = null; rec.onresult = null; rec.onerror = null; rec.onnomatch = null; } catch (err) { /* already gone */ }
+    try { rec.stop(); } catch (err) {
+      try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* already stopped */ }
+    }
+  }
+  state.rec = null;
+  state.recRunning = false;
+  state.holding = false;
+  state.allowRecStop = false;
+  var fresh = TVTListen.prepareRetry();
+  releaseStuckFlags();
+  state.saidText = fresh.saidText;
+  state.saidMode = fresh.saidMode;
+  state.saidAt = fresh.saidAt;
+  state.lastInterim = fresh.lastInterim;
+  state.lastResultAt = 0;
+  state.draftAnswer = fresh.draftAnswer;
+  state.accumulated = fresh.accumulated;
+  state.heardSpeech = fresh.heardSpeech;
+  state.sessionHasFinal = fresh.sessionHasFinal;
+  state.gotResult = fresh.gotResult;
+  state.heard = fresh.heard;
+  state.restarts = fresh.restarts;
+  state.alternatives = fresh.alternatives;
+  state.strayAbort = false;
+  state.gradedThisTurn = fresh.gradedThisTurn;
+  state.userDone = fresh.userDone;
+  state.suppressCommit = fresh.suppressCommit;
+  clearHeard();
+}
+
 function sayThenListen(parts, opts) {
   var token = state.speakGen;
   var keepPatience = !!(opts && opts.keepPatience);
@@ -693,6 +729,7 @@ function sayThenListen(parts, opts) {
       if (state.view !== 'tutor' && state.view !== 'quiz') return info;
       var engine = window.speechSynthesis;
       if (engine && engine.speaking) return info;
+      beginFreshListen();
       openMicOrPulse({ keepPatience: keepPatience });
       return info;
     });
@@ -843,7 +880,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z9';
+    tag.src = 'js/whisper.js?v=20261130z10';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1172,7 +1209,7 @@ function releaseRecognizer() {
 }
 
 function stopListening() {
-  if (hearingNow()) {
+  if (hearingNow() && !state.allowRecStop) {
     noteStt('stop skipped, hearing');
     return;
   }
@@ -1875,7 +1912,7 @@ function startRecognizer(opts) {
     if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
   }
   rec.continuous = mode.continuous;
-  rec.interimResults = mode.interimResults;
+  rec.interimResults = true;
   rec.maxAlternatives = mode.maxAlternatives;
   state.rec = rec;
   state.holding = true;
@@ -1956,8 +1993,7 @@ function startRecognizer(opts) {
       else interim = row.alternatives[0] || interim;
     });
     if (interim) state.lastInterim = interim;
-    var live = folded.text;
-    if (live && rows.some(function (row) { return row.isFinal; })) paintHeard(live, 'final');
+    var live = folded.text || instant;
     if (rejectEcho(live)) return;
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
@@ -2093,6 +2129,7 @@ function startRecognizer(opts) {
   releaseMic();
   closeChime();
   if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
+  rec.interimResults = true;
   try {
     rec.start();
     state.recRunning = true;
