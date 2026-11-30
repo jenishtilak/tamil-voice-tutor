@@ -7,7 +7,7 @@
   function blank() {
     return {
       v: 1,
-      lang: 'ta',
+      lang: 'en',
       lessons: {},
       quizDaily: {},
       lastSelection: null,

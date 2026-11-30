@@ -402,9 +402,13 @@ function playHud(kind) {
   } else if (kind === 'lock') {
     hudTone(ctx, { type: 'square', from: 240, to: 110, dur: 0.045, cutoff: 900, gain: 0.2 });
   } else if (kind === 'online') {
-    hudTone(ctx, { type: 'sawtooth', from: 180, to: 960, dur: 0.32, cutoff: 2200, gain: 0.16 });
-    setTimeout(function () { playHud('chirp-a'); }, 300);
-    setTimeout(function () { playHud('chirp-b'); }, 390);
+    hudTone(ctx, { type: 'sine', from: 1046.5, dur: 0.12, cutoff: 5000, gain: 0.15 });
+    setTimeout(function () {
+      try {
+        var next = uiAudio();
+        if (next) hudTone(next, { type: 'sine', from: 1568, dur: 0.12, cutoff: 5000, gain: 0.15 });
+      } catch (err) { /* sound only */ }
+    }, 130);
   } else if (kind === 'chirp-a') {
     hudTone(ctx, { type: 'square', from: 880, dur: 0.06, cutoff: 2400, gain: 0.14 });
   } else if (kind === 'chirp-b') {
@@ -729,22 +733,42 @@ function clearListenTimers() {
   stopSilenceWatch();
 }
 
+function paintChunks(n) {
+  var wrap = document.getElementById('mic-wrap');
+  if (wrap) wrap.setAttribute('data-chunks', String(n || 0));
+}
+
 function beginSilenceWatch(ms) {
   state.checkingSilence = true;
   state.silenceMs = ms;
   applyMicMode();
-  var mic = document.getElementById('mic-btn');
-  if (!mic) return;
-  mic.style.setProperty('--silence', ms + 'ms');
-  mic.classList.remove('is-depleting');
-  void mic.offsetWidth;
-  mic.classList.add('is-depleting');
+  if (state.chunkTimer) clearInterval(state.chunkTimer);
+  state.chunkN = 0;
+  paintChunks(0);
+  var step = Math.max(180, Math.round(ms / 9));
+  state.chunkTimer = setInterval(function () {
+    if (!state.checkingSilence) {
+      clearInterval(state.chunkTimer);
+      state.chunkTimer = null;
+      return;
+    }
+    state.chunkN = Math.min(9, (state.chunkN || 0) + 1);
+    paintChunks(state.chunkN);
+    if (!listeningNow()) {
+      try { playHud('blip'); } catch (err) { /* sound only */ }
+    }
+    if (state.chunkN >= 9 && state.chunkTimer) {
+      clearInterval(state.chunkTimer);
+      state.chunkTimer = null;
+    }
+  }, step);
 }
 
 function stopSilenceWatch() {
   state.checkingSilence = false;
-  var mic = document.getElementById('mic-btn');
-  if (mic) mic.classList.remove('is-depleting');
+  if (state.chunkTimer) clearInterval(state.chunkTimer);
+  state.chunkTimer = null;
+  paintChunks(0);
 }
 
 function discardCapture() {
@@ -810,7 +834,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z6';
+    tag.src = 'js/whisper.js?v=20261130z7';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1602,6 +1626,7 @@ function clearHeard() {
   state.heard = false;
   state.gotResult = false;
   var input = document.getElementById('type-input');
+  state.typedAnswer = '';
   if (input) {
     input.value = '';
     delete input.dataset.userEdit;
@@ -1610,9 +1635,6 @@ function clearHeard() {
 
 function paintAnswerBox(text) {
   state.draftAnswer = text || '';
-  var input = document.getElementById('type-input');
-  if (!input || input.dataset.userEdit === '1') return;
-  input.value = state.draftAnswer;
 }
 
 function paintHeard(text, mode) {
@@ -3176,15 +3198,24 @@ function toggleWhisperPref() {
   render();
 }
 
+function langSwitchHtml() {
+  return '<div class="lang lang-mini" role="group" aria-label="Language">' +
+    '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">EN</button>' +
+    '<button type="button" data-action="lang" data-lang="ta" aria-pressed="' + (state.lang === 'ta') + '" aria-label="தமிழ்">தமிழ்</button></div>';
+}
+
 function setLang(lang) {
-  if (lang !== 'ta' && lang !== 'en') return;
+  if (lang !== 'ta' && lang !== 'en' || lang === state.lang) return;
   state.lang = lang;
   document.documentElement.lang = lang === 'en' ? 'en' : 'ta';
   persist(function (data) { data.lang = lang; });
+  state.speakGen = (state.speakGen || 0) + 1;
+  TVTSpeech.cancel();
+  stopListening();
   render();
-  if ((state.view === 'tutor' && state.tutor && state.tutor.phase === 'ask') || (state.view === 'quiz' && state.quiz && state.quiz.phase === 'ask')) {
-    speakQuestion(activeQuestion());
-  }
+  var asking = (state.view === 'tutor' && state.tutor && state.tutor.phase === 'ask') ||
+    (state.view === 'quiz' && state.quiz && !state.quiz.over && state.quiz.phase === 'ask');
+  if (asking && activeQuestion()) sayThenListen({ ta: activeQuestion().prompt.ta, en: activeQuestion().prompt.en });
 }
 
 function noteHtml(session) {
@@ -3290,9 +3321,7 @@ function homeHtml() {
     '</svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
     '<h1 class="gate-title">Tamil Voice Tutor</h1>' +
     '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
-    '<div class="lang" role="group" aria-label="Language">' +
-    '<button type="button" data-action="lang" data-lang="ta" aria-pressed="' + (state.lang === 'ta') + '">தமிழ்</button>' +
-    '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button></div>' +
+    '<div class="top-lang">' + langSwitchHtml() + '</div>' +
     '<p class="earphone-note">' + (state.lang === 'en' ? '🎧 Best with earphones' : '🎧 இயர்போனுடன் சிறப்பு') + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
@@ -3355,12 +3384,12 @@ function tutorHtml() {
     ? '<details class="debug-log"><summary>Debug</summary><pre id="stt-log" class="stt-log"></pre></details>'
     : '';
   return '<section class="lesson"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
-    '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1><span></span></header>' +
+    '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     saidHtml() + hint +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
     typeHtml() +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -3379,13 +3408,13 @@ function recapHtml() {
       return '<span class="tag result-tag">' + esc(ui('questionWord')) + ' ' + item.index + '</span>';
     }).join('');
   }
-  return '<section class="hud-screen is-happy"><div class="pick-hero" aria-hidden="true">' +
+  return '<section class="hud-screen is-happy"><div class="top-lang">' + langSwitchHtml() + '</div><div class="pick-hero" aria-hidden="true">' +
     '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
     '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg>' +
     '<div class="pick-bot">' + faceMarkup() + '</div></div>' +
     '<h1 class="gate-title">' + esc(ui('recap')) + '</h1>' +
-    '<div class="gauge-row"><div class="hud-gauge"><b>' + recap.correct + '/' + recap.total + '</b><span>' + esc(ui('score')) + '</span></div>' +
-    '<div class="hud-gauge stars-gauge">' + starsHtml(recap.rating) + '</div></div>' +
+    '<div class="gauge-row"><div class="hud-gauge score-gauge"><b>' + recap.correct + '/' + recap.total + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
+    '<div class="star-row">' + starsHtml(recap.rating) + '</div>' +
     '<div class="tag-row">' + tags + '</div>' +
     (revise ? '<p class="pick-kicker">' + esc(ui('revise')) + '</p><div class="tag-row">' + revise + '</div>' : '') +
     '<button type="button" class="tag go" id="send-parent" data-action="send-parent">' + esc(ui('send')) + '</button>' +
@@ -3409,7 +3438,7 @@ function quizHtml() {
   var marks = (quiz.marks || []).map(function (ok) {
     return '<span class="tag result-tag' + (ok ? ' is-on' : '') + '">' + (ok ? '✓' : '✗') + '</span>';
   }).join('');
-  return '<section class="hud-screen is-happy"><button type="button" class="icon-btn quiz-back" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+  return '<section class="hud-screen is-happy"><div class="top-lang"><button type="button" class="icon-btn quiz-back" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' + langSwitchHtml() + '</div>' +
     '<div class="pick-hero" aria-hidden="true"><svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
     '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
     '<div class="gauge-row"><div class="hud-gauge"><b id="quiz-time"' + (quiz.timeLeft <= 15 ? ' class="urgent"' : '') + '>' + esc(fmt(quiz.timeLeft)) + '</b><span>' + esc(ui('time')) + '</span></div>' +
@@ -3418,7 +3447,7 @@ function quizHtml() {
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
     '<div class="tag-row">' + marks + '</div>' +
     saidHtml() + (quiz.phase === 'ask' ? typeHtml() : banner) +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></section>';
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div></section>';
 }
 
 function quizEndHtml() {
@@ -3548,6 +3577,7 @@ function gateHtml() {
   var bars = stageFill(pct, ready);
   var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
+    '<div class="top-lang">' + langSwitchHtml() + '</div>' +
     '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
     '<div class="hud-stage">' +
@@ -3711,7 +3741,10 @@ function afterRender() {
   paintTimer();
   paintEar();
   var input = document.getElementById('type-input');
-  if (input && state.draftAnswer && input.dataset.userEdit !== '1') input.value = state.draftAnswer;
+  if (input && state.typedAnswer) {
+    input.value = state.typedAnswer;
+    if (String(state.typedAnswer).trim()) input.dataset.userEdit = '1';
+  }
   if (state.saidMode) paintHeard(state.saidText, state.saidMode);
   var note = document.getElementById('ai-note');
   if (note) note.textContent = state.ai ? 'AI grading is on' : 'AI key not set – using offline grading';
@@ -3832,8 +3865,8 @@ function bind() {
   var typed = document.getElementById('type-input');
   if (typed) {
     typed.addEventListener('input', function () {
-      if (typed.value !== (state.draftAnswer || '')) typed.dataset.userEdit = '1';
-      state.draftAnswer = typed.value;
+      state.typedAnswer = typed.value;
+      if (typed.value.trim()) typed.dataset.userEdit = '1';
     });
   }
 }
