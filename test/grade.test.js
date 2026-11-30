@@ -174,6 +174,29 @@ test('every Class 1 question accepts its answer and rejects hint words and other
   });
 });
 
+test('spelled eyes is correct and a spelled wrong word is not', function () {
+  var coach = require('../js/coach.js');
+  var eyes = null;
+  eachQuestion(function (question) { if (question.id === 'c1-evs-l1-q2') eyes = question; });
+  ['E Y E S', 'e-y-e-s', 'E. Y. E. S.', 'eye', 'eyes', 'ice', "i's"].forEach(function (text) {
+    var result = grade.gradeAnswer(eyes, text);
+    assert.ok(result.stars >= 2, text + ' -> ' + result.stars);
+    var plan = coach.planReply({ question: eyes, transcript: text, attempt: 0, previousMatched: [] });
+    assert.equal(plan.feedback, 'correct', text);
+  });
+  ['C A T', 'N O S E', 'c-a-t'].forEach(function (text) {
+    var result = grade.gradeAnswer(eyes, text);
+    assert.ok(result.stars < 2, text);
+    var plan = coach.planReply({ question: eyes, transcript: text, attempt: 0, previousMatched: [] });
+    assert.equal(plan.feedback, 'try-again', text + ' ' + plan.feedback);
+  });
+  eachQuestion(function (question) {
+    if (question.id === eyes.id) return;
+    var result = grade.gradeAnswer(question, 'ice');
+    assert.ok(result.stars < 2, question.id + ' ice -> ' + result.stars);
+  });
+});
+
 test('a spoken 4 matches four and a repeated 4 still counts', function () {
   var four = {
     id: 'q1',

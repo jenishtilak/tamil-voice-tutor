@@ -30,7 +30,26 @@
     // attached to the consonant or the word falls apart.
     text = text.replace(/[\u200B-\u200D\uFEFF]/g, '');
     text = text.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ');
-    return text.replace(/\s+/g, ' ').trim();
+    text = text.replace(/\s+/g, ' ').trim();
+    return collapseSpelled(text);
+  }
+
+  function collapseSpelled(text) {
+    var parts = text.split(' ').filter(Boolean);
+    var out = [];
+    var run = [];
+    function flush() {
+      if (run.length >= 2) out.push(run.join(''));
+      else if (run.length === 1) out.push(run[0]);
+      run = [];
+    }
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      if (/^[a-z]$/.test(parts[i])) run.push(parts[i]);
+      else { flush(); out.push(parts[i]); }
+    }
+    flush();
+    return out.join(' ');
   }
 
   function levenshtein(a, b) {
@@ -270,6 +289,7 @@
       return tokenNum != null && aliasNum != null && tokenNum === aliasNum ? 1 : 0;
     }
     if (token === alias) return 1;
+    if (token + 's' === alias || alias + 's' === token) return 1;
     if (token.length <= 4 || alias.length <= 4) return 0;
     if (token.indexOf(alias) === 0 || alias.indexOf(token) === 0) return 0;
     if (!(latin(token) && latin(alias))) return 0;
@@ -405,18 +425,21 @@
     ((question && question.keyPoints) || []).forEach(function (point) {
       aliasesOf(point).forEach(function (alias) {
         alias.split(' ').forEach(function (part) {
-          if (part && !STOP[part]) set[part] = true;
+          if (!part) return;
+          if (STOP[part] && alias !== part) return;
+          set[part] = true;
         });
       });
     });
     return set;
   }
 
-  function liveTokens(tokens, question) {
+  function liveTokens(tokens, question, text) {
     var asked = questionWordSet(question);
     var aliases = aliasWordSet(question);
     return tokens.filter(function (token) {
       if (asked[token]) return false;
+      if (STOP[token] && text !== token) return false;
       if (aliases[token]) return true;
       if (tooShort(token) || STOP[token]) return false;
       return true;
@@ -464,7 +487,7 @@
     var tokens = withNumberForms(tokensOf(text));
     var points = (question && question.keyPoints) || [];
     var asked = questionWordSet(question);
-    var live = text ? liveTokens(tokens, question) : [];
+    var live = text ? liveTokens(tokens, question, text) : [];
     var detail = points.map(function (point) {
       var found = text ? pointScore(tokens, live, point, asked) : { score: 0, token: '', alias: '' };
       return {

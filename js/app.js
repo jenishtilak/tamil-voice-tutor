@@ -349,6 +349,130 @@ function footer() {
   return '<p class="fine" id="ai-note">' + text + '</p>' + build;
 }
 
+function listeningNow() {
+  if (state.userDone || state.finalizing || state.doneCommitted) return false;
+  return !!(state.recRunning || state.capture || (state.holding && state.rec));
+}
+
+function uiAudio() {
+  if (!state.audioUnlocked || state.muted) return null;
+  if (listeningNow()) return null;
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!state.uiAudio) {
+    try { state.uiAudio = new Ctx(); } catch (err) { return null; }
+  }
+  if (state.uiAudio.state === 'suspended') {
+    try { state.uiAudio.resume(); } catch (err) { /* still locked */ }
+  }
+  return state.uiAudio;
+}
+
+function hudTone(ctx, spec) {
+  var now = ctx.currentTime;
+  var osc = ctx.createOscillator();
+  var filter = ctx.createBiquadFilter();
+  var gain = ctx.createGain();
+  osc.type = spec.type || 'square';
+  var from = Math.max(40, spec.from || 440);
+  var to = Math.max(40, spec.to || from);
+  osc.frequency.setValueAtTime(from, now);
+  if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, now + spec.dur);
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(spec.cutoff || 1600, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(spec.gain || 0.2, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + spec.dur);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + spec.dur + 0.02);
+}
+
+function playHud(kind) {
+  var ctx = uiAudio();
+  if (!ctx) return;
+  if (kind === 'power') {
+    hudTone(ctx, { type: 'sawtooth', from: 90, to: 720, dur: 0.42, cutoff: 1400, gain: 0.16 });
+  } else if (kind === 'blip') {
+    var pitch = 420 + Math.random() * 1600;
+    hudTone(ctx, { type: 'square', from: pitch, to: pitch * (Math.random() < 0.5 ? 1.4 : 0.7), dur: 0.055, cutoff: 2800, gain: 0.14 });
+  } else if (kind === 'lock') {
+    hudTone(ctx, { type: 'square', from: 240, to: 110, dur: 0.045, cutoff: 900, gain: 0.2 });
+  } else if (kind === 'online') {
+    hudTone(ctx, { type: 'sawtooth', from: 180, to: 960, dur: 0.32, cutoff: 2200, gain: 0.16 });
+    setTimeout(function () { playHud('chirp-a'); }, 300);
+    setTimeout(function () { playHud('chirp-b'); }, 390);
+  } else if (kind === 'chirp-a') {
+    hudTone(ctx, { type: 'square', from: 880, dur: 0.06, cutoff: 2400, gain: 0.14 });
+  } else if (kind === 'chirp-b') {
+    hudTone(ctx, { type: 'square', from: 1320, dur: 0.07, cutoff: 2600, gain: 0.14 });
+  } else if (kind === 'think') {
+    var note = 280 + Math.floor(Math.random() * 5) * 90;
+    hudTone(ctx, { type: 'square', from: note, to: note * 1.15, dur: 0.05, cutoff: 1500, gain: 0.12 });
+  } else if (kind === 'correct') {
+    hudTone(ctx, { type: 'square', from: 620, to: 980, dur: 0.07, cutoff: 2400, gain: 0.18 });
+    setTimeout(function () {
+      var again = uiAudio();
+      if (again) hudTone(again, { type: 'square', from: 980, to: 1480, dur: 0.09, cutoff: 2600, gain: 0.16 });
+    }, 80);
+  } else if (kind === 'again') {
+    hudTone(ctx, { type: 'square', from: 420, to: 210, dur: 0.11, cutoff: 1200, gain: 0.16 });
+    setTimeout(function () {
+      var low = uiAudio();
+      if (low) hudTone(low, { type: 'triangle', from: 240, to: 120, dur: 0.16, cutoff: 800, gain: 0.14 });
+    }, 120);
+  }
+}
+
+function syncThinkSound(mode) {
+  var want = mode === 'check' && !listeningNow();
+  if (want && !state.thinkTimer) {
+    playHud('think');
+    state.thinkTimer = setInterval(function () {
+      if (listeningNow() || !state.checkingSilence) { syncThinkSound('idle'); return; }
+      playHud('think');
+    }, 340);
+  } else if (!want && state.thinkTimer) {
+    clearInterval(state.thinkTimer);
+    state.thinkTimer = null;
+  }
+}
+
+function noteStageSounds(bars, ready) {
+  var prev = state.hudFills || { load: 0, prep: 0, open: 0 };
+  var keys = ['load', 'prep', 'open'];
+  var now = Date.now();
+  var i;
+  var filling = false;
+  for (i = 0; i < keys.length; i++) {
+    var key = keys[i];
+    var value = bars[key] || 0;
+    if (value > (prev[key] || 0) && value < 100) filling = true;
+    if ((prev[key] || 0) < 100 && value >= 100) playHud('lock');
+  }
+  if (filling && now - (state.lastBlip || 0) > 320) {
+    state.lastBlip = now;
+    playHud('blip');
+  }
+  state.hudFills = { load: bars.load, prep: bars.prep, open: bars.open };
+  if (ready && !state.hudOnline) {
+    state.hudOnline = true;
+    playHud('online');
+  }
+}
+
+function unlockAudio() {
+  if (state.audioUnlocked) return;
+  state.audioUnlocked = true;
+  uiAudio();
+  if (state.view === 'gate' && !state.hudPowered) {
+    state.hudPowered = true;
+    playHud('power');
+  }
+}
+
 function beep(ok) {
   if (isAndroid()) return;
   try {
@@ -435,17 +559,13 @@ function applyMicMode() {
       : mode === 'speak' ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
       : mode === 'tap' ? ui('tapSpeak') : ui('hold');
   }
-  if (label) label.hidden = !!(tagText && tagText[mode]);
+  if (label) label.hidden = !!(typeof tagText !== 'undefined' && tagText && tagText[mode]);
   if (banner) banner.hidden = true;
+  syncThinkSound(mode);
 }
 
 function waitMs(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
-}
-
-function listeningNow() {
-  if (state.userDone || state.finalizing || state.doneCommitted) return false;
-  return !!(state.recRunning || state.capture || (state.holding && state.rec));
 }
 
 function tutorEchoSource() {
@@ -2332,6 +2452,8 @@ function handleTutorAnswer(best) {
   }
   state.busy = false;
   state.hearFlash = kind === 'correct' ? 'yes' : 'again';
+  if (kind === 'correct') playHud('correct');
+  else if (kind === 'try-again') playHud('again');
   applyMicMode();
   setTimeout(function () {
     if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
@@ -3407,6 +3529,7 @@ function paintGate() {
     if (em) em.textContent = name + (fill >= 100 ? ' ✓' : '');
   });
   var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
+  noteStageSounds(bars, ready);
   [['gauge-load', bars.load], ['gauge-prep', bars.prep], ['gauge-open', bars.open]].forEach(function (pair) {
     var arc = document.getElementById(pair[0]);
     var sweep = gaugeSweep(pair[1]);
@@ -3729,6 +3852,8 @@ function boot() {
     }
   }
   document.addEventListener('keydown', onKey);
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
 }
 
 boot();
