@@ -41,9 +41,13 @@ Class 9 Social Science has 3 lessons × 5 questions. Class 3 EVS, Class 6 Scienc
 
 ## Browser support
 
-Use **Chrome** (desktop or a cheap Android phone). `speechSynthesis` prefers a `ta-IN` voice and still shows the words if that voice is missing. Hold-to-talk uses `SpeechRecognition` in `ta-IN` or `en-IN`. Chrome sends that audio to Google’s speech service, so the mic needs a network. Silence, noise, a timeout, or a denied mic gets a Tamil prompt and the keyboard.
+Use **Chrome** on a phone or a computer. The question is spoken with `speechSynthesis`, preferring a `ta-IN` voice. If that voice is missing, the English line is spoken and the words stay on screen.
 
-Edge also exposes these APIs. Safari’s recognition is limited; use **Type instead**.
+Listening is on-device **Whisper** (`Xenova/whisper-base`, quantized, loaded from the browser and cached). Audio is recorded in the page and transcribed locally. It is not uploaded, and there is no Whisper API key and no cost. The first visit downloads about 80 MB (the quantized encoder and decoder). Later visits use the browser cache.
+
+While Whisper is loading, or if WebGPU and WASM both fail, Chrome’s Web Speech API is the instant fallback. That fallback does send audio to Google’s speech service. On iPhone Safari, which has no Web Speech recognition, Whisper is the primary ear. The typed answer box is always there.
+
+The screen shows “Powered by Whisper (on-device)” once the model is ready, and which engine heard the answer. Add `?debug=1` to see both transcripts.
 
 ## Layout
 
@@ -55,6 +59,6 @@ index.html, css/, js/, data/content.json, fonts/
 server.js  (Node, no npm packages; Docker image node:20-alpine)
 ```
 
-`node --test test/grade.test.js` checks the published answers and that an empty key stays offline.
+`npm test` checks the published answers, the empty-answer guard, and which speech engine is used. An empty key stays offline.
 
 GitHub Pages, when enabled on `main`, serves the same static app at [https://jenishtilak.github.io/tamil-voice-tutor/](https://jenishtilak.github.io/tamil-voice-tutor/). That host has no key, so grading stays offline. The mic still needs Chrome.

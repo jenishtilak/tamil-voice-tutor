@@ -298,6 +298,14 @@ button:disabled { cursor: default; }
 }
 .mic.is-pulse { animation: pulse-grey 1.15s ease-out infinite; }
 .mic:disabled { opacity: 1; }
+.whisper-load, .whisper-badge, .engine-used, .engine-debug {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #0f766e;
+}
+.engine-debug { color: #6b7280; font-weight: 700; }
 .turn-banner.is-on {
   background: #ecfdf3;
   color: #14532d;
