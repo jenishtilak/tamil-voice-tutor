@@ -17,7 +17,7 @@
     var n = normalize(text);
     if (!n) return true;
     var core = n.replace(/[^\p{L}\p{N}]/gu, '');
-    return core.length < 3;
+    return core.length < 2;
   }
 
   function isDontKnow(text) {

@@ -63,11 +63,27 @@ test('a single nomatch stays on Chrome; Whisper is only a real failure', functio
     android: true,
     webSpeech: true,
     preferWhisper: true,
+    whisperReady: false,
     whisperFailed: false
-  }), 'whisper');
+  }), 'webspeech');
 });
 
-test('a Web Speech error stays on Chrome and does not load Whisper', function () {
+test('a saved Whisper flag does not take the ear while Chrome can hear', function () {
+  assert.equal(engine.applyStoredEar(
+    { useWhisper: true, whisperPref: true },
+    { webSpeech: true, forceWhisper: false, whisperReady: false }
+  ), 'webspeech');
+  assert.equal(engine.applyStoredEar(
+    { useWhisper: true },
+    { webSpeech: true, forceWhisper: true }
+  ), 'whisper');
+  assert.equal(engine.applyStoredEar(
+    { useWhisper: true },
+    { webSpeech: true, webSpeechFailed: true, whisperFailed: false }
+  ), 'whisper');
+});
+
+test('Chrome stays the ear until a hard speech error', function () {
   assert.equal(engine.chooseEngine({
     webSpeech: true,
     whisperReady: true,
@@ -77,8 +93,9 @@ test('a Web Speech error stays on Chrome and does not load Whisper', function ()
     android: true,
     webSpeech: true,
     webSpeechFailed: true,
-    whisperReady: false
-  }), 'webspeech');
+    whisperReady: false,
+    whisperFailed: false
+  }), 'whisper');
 });
 
 test('a second opinion never runs on Android or while the mic is open', function () {

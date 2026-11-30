@@ -629,7 +629,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130r';
+    tag.src = 'js/whisper.js?v=20261130s';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -745,6 +745,20 @@ function onWhisperProgress(pct, status, errText) {
   else paintEar();
 }
 
+function hudLine() {
+  var chrome = TVTSpeech.recognitionSupported() && !state.webSpeechFailed && !state.forceWhisper;
+  var ear = chrome ? 'CHROME' : 'WHISPER';
+  var lang = state.lang === 'en' ? 'EN-IN' : 'TA-IN';
+  var model = 'MODEL —';
+  var lib = whisperLib();
+  if (lib && lib.isReady && lib.isReady()) model = 'MODEL 100%';
+  else if (lib && lib.bytes) model = 'MODEL ' + (lib.bytes().pct || 0) + '%';
+  var step = '';
+  if (state.view === 'tutor' && state.tutor) step = '   Q ' + (state.tutor.index + 1);
+  else if (state.view === 'quiz' && state.quiz) step = '   QUIZ';
+  return 'EAR: ' + ear + '   LANG: ' + lang + '   ' + model + step;
+}
+
 function paintEar() {
   var ear = currentEar();
   var badge = document.getElementById('whisper-badge');
@@ -760,9 +774,15 @@ function paintEar() {
   }
   if (load) {
     var lib = whisperLib();
-    var loading = ear === 'whisper' && lib && !lib.isReady() && !lib.hasFailed();
-    if (!loading && !state.whisperStatus) load.hidden = true;
+    var loading = lib && !lib.isReady() && !lib.hasFailed();
+    if (loading && ear !== 'whisper') {
+      load.hidden = false;
+      var pct = lib.bytes ? lib.bytes().pct : 0;
+      load.textContent = 'Whisper ' + pct + '%';
+    } else if (!loading && !state.whisperStatus) load.hidden = true;
   }
+  var hud = document.getElementById('hud-read');
+  if (hud) hud.textContent = hudLine();
   if (!used) return;
   used.hidden = false;
   if (state.engineUsed === 'whisper') {
@@ -1344,7 +1364,9 @@ function startRecognizer(opts) {
   state.hadNomatch = false;
   state.suppressCommit = false;
   setListeningUI(true, heardText());
+  noteStt('ear=chrome');
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
+  if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
   rec.onaudiostart = function () { noteStt('audiostart'); };
   rec.onsoundstart = function () { noteStt('soundstart'); };
   rec.onspeechstart = function () {
@@ -1363,7 +1385,9 @@ function startRecognizer(opts) {
     state.interimOnly = '';
     state.bank = [];
     var live = folded.text;
-    noteStt('heard "' + live + '"');
+    readResults(event).forEach(function (row) {
+      noteStt((row.isFinal ? 'final' : 'interim') + ' "' + (row.alternatives[0] || '') + '" alts="' + row.alternatives.join(' | ') + '"');
+    });
     if (rejectEcho(live)) return;
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
@@ -1612,6 +1636,7 @@ function finishStop() {
 function switchToWhisper(reason) {
   if (!TVTEngine.shouldSwitchToWhisper(reason, !!state.gotResult)) return;
   var already = !!state.sessionWhisper || !!state.useWhisper;
+  state.webSpeechFailed = true;
   state.sessionWhisper = true;
   state.switchedNotice = true;
   noteStt('engine whisper (' + reason + ')');
@@ -1829,6 +1854,7 @@ function startWhisperTurn(opts) {
   state.finalizing = false;
   state.showPulse = false;
   setListeningUI(true, heardText());
+  noteStt('ear=whisper');
   TVTWhisper.warmUp(onWhisperProgress);
   ensureMic().then(function (stream) {
     if (state.tutorSpeaking || state.userDone) {
@@ -1962,6 +1988,10 @@ async function submitAnswer(text, alts) {
     var best = TVTGrade.gradeAnswer(question, text);
     best.raw = String(text || '').trim();
     logGrade(best);
+    if (!state.benchmarkedAfterAnswer && whisperLib() && whisperLib().runDeferredBenchmark) {
+      state.benchmarkedAfterAnswer = true;
+      whisperLib().runDeferredBenchmark();
+    }
     (alts || []).forEach(function (alt) {
       if (!alt || alt === text) return;
       var graded = TVTGrade.gradeAnswer(question, alt);
@@ -2713,6 +2743,7 @@ function tutorHtml() {
     '<p id="engine-used" class="engine-used" hidden></p>' +
     '<p id="engine-debug" class="engine-debug" hidden></p>' +
     '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
+    '<p class="hud-read" id="hud-read"></p>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     chatHtml(session) + hint +
@@ -2842,7 +2873,10 @@ function gateHtml() {
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
     '<p class="gate-brand" id="gate-title">குரல் ஆசிரியர்</p>' +
     '<p class="gate-en">Tamil Voice Tutor</p>' +
+    '<p class="hud-read" id="hud-read">' + esc(hudLine()) + '</p>' +
+    '<div class="sweep" aria-hidden="true"></div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Voice engine loading">' +
+    '<div class="reactor-core" aria-hidden="true"></div>' +
     '<svg class="ring" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="90" fill="none" stroke="#f6d7a8" stroke-width="10" stroke-dasharray="8 10"/>' +
     '<circle id="gate-arc" cx="100" cy="100" r="78" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="' + offset + '" transform="rotate(-90 100 100)"/></svg>' +
     '<svg class="ring ring-b" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="#f97316" stroke-width="4" stroke-dasharray="18 14"/></svg>' +
@@ -2872,6 +2906,7 @@ function gateHtml() {
 }
 
 function paintGate() {
+  if (window.__holdGate) return;
   if (state.view !== 'gate') return;
   var gate = document.getElementById('gate');
   if (!gate) return;
@@ -2907,6 +2942,8 @@ function paintGate() {
   if (start) start.disabled = !ready;
   var typing = document.getElementById('gate-type');
   if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
+  var hud = document.getElementById('hud-read');
+  if (hud) hud.textContent = hudLine();
   var tip = document.getElementById('gate-tip');
   if (tip) {
     var item = GATE_TIPS[state.tipIndex || 0];
@@ -2929,6 +2966,7 @@ function gateStart() {
 
 function gateType() {
   state.typingUntilVoice = true;
+  if (whisperLib() && whisperLib().deferBenchmark) whisperLib().deferBenchmark();
   greetThen(function () {
     state.view = 'home';
     startLesson();
@@ -3143,9 +3181,18 @@ function boot() {
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
   state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
-  state.useWhisper = !!state.progress.whisperPref;
+  if (!state.forceWhisper) {
+    state.useWhisper = false;
+    state.sessionWhisper = false;
+    persist(function (data) {
+      data.useWhisper = false;
+      data.whisperPref = false;
+    });
+  } else {
+    state.useWhisper = true;
+  }
   state.gateOptimistic = !!state.progress.whisperCached;
-  if (needsWhisperNow()) {
+  if (needsWhisperNow() || TVTSpeech.recognitionSupported()) {
     state.view = 'gate';
     state.tipIndex = 0;
     state.tipTimer = setInterval(function () {

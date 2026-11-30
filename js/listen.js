@@ -19,7 +19,11 @@
 
   function isEcho(heard, spoken) {
     var heardWords = wordsOf(heard).map(wordKey).filter(Boolean);
-    if (heardWords.length < 2) return false;
+    var spokenWords = wordsOf(spoken).map(wordKey).filter(Boolean);
+    if (heardWords.length < 2) {
+      if (!heardWords.length || !spokenWords.length) return false;
+      return heardWords.join(' ') === spokenWords.join(' ');
+    }
     var tutor = {};
     wordsOf(spoken).forEach(function (word) {
       var key = wordKey(word);

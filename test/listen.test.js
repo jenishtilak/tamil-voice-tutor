@@ -90,6 +90,8 @@ test('the tutor\'s own words are echo and a nomatch keeps the turn open', functi
   assert.equal(listen.isEcho('can you tell me', 'Can you tell me?'), true);
   assert.equal(listen.isEcho('can you tell me', 'What is the capital? Can you tell me?'), true);
   assert.equal(listen.isEcho('chennai', 'What is the capital of Tamil Nadu? Can you tell me?'), false);
+  assert.equal(listen.isEcho('moon', "What is Earth's natural satellite?"), false);
+  assert.equal(listen.isEcho('moon', 'moon'), true);
   assert.equal(listen.isEcho('can you tell me chennai', 'Can you tell me?'), false);
   assert.equal(listen.shouldRestart({
     userDone: false,

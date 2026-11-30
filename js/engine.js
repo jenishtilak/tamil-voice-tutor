@@ -10,10 +10,24 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (grade) {
   function chooseEngine(options) {
     var opts = options || {};
-    if ((opts.forceWhisper || opts.preferWhisper) && !opts.whisperFailed) return 'whisper';
-    if (opts.webSpeech) return 'webspeech';
+    if (opts.forceWhisper && !opts.whisperFailed) return 'whisper';
+    if (opts.webSpeech && !opts.webSpeechFailed) return 'webspeech';
     if (!opts.whisperFailed) return 'whisper';
     return 'type';
+  }
+
+  function applyStoredEar(stored, options) {
+    var opts = options || {};
+    var force = !!opts.forceWhisper;
+    var remembered = !!(stored && (stored.useWhisper || stored.whisperPref));
+    return chooseEngine({
+      webSpeech: opts.webSpeech,
+      webSpeechFailed: opts.webSpeechFailed,
+      forceWhisper: force,
+      preferWhisper: force && remembered,
+      whisperFailed: opts.whisperFailed,
+      whisperReady: opts.whisperReady
+    });
   }
 
   function shouldSwitchToWhisper(reason, gotResult) {
@@ -108,6 +122,7 @@
 
   return {
     chooseEngine: chooseEngine,
+    applyStoredEar: applyStoredEar,
     shouldSwitchToWhisper: shouldSwitchToWhisper,
     shouldCapture: shouldCapture,
     allowSecondOpinion: allowSecondOpinion,

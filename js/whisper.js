@@ -10,6 +10,8 @@
   var pipelinePromise = null;
   var modelPicked = false;
   var switchedForSpeed = false;
+  var deferBenchmark = false;
+  var benchmarkLater = false;
   var ready = false;
   var failed = false;
   var failMessage = '';
@@ -276,6 +278,17 @@
       }
     })().then(function (pipe) {
       if (gen !== loadGen) return pipe;
+      if (deferBenchmark) {
+        benchmarkLater = true;
+        ready = true;
+        failed = false;
+        failMessage = '';
+        progress = 100;
+        log('model ready, benchmark deferred');
+        emit('ready');
+        flushQueue(pipe);
+        return pipe;
+      }
       return benchmark(pipe).then(function (ms) {
         if (gen !== loadGen) return pipe;
         var expected = Math.max(1, Math.round(ms * 6 / 1000));
@@ -848,6 +861,17 @@
     transcribe: transcribe,
     startPcmCapture: startPcmCapture,
     closeAudio: closeAudio,
+    deferBenchmark: function () { deferBenchmark = true; },
+    runDeferredBenchmark: function () {
+      if (!benchmarkLater) return Promise.resolve();
+      benchmarkLater = false;
+      deferBenchmark = false;
+      return loadPipeline().then(function (pipe) { return benchmark(pipe); }).then(function (ms) {
+        log('benchmark no mic');
+        log('benchmark 1s took ' + ms + 'ms');
+        return ms;
+      });
+    },
     retryLoad: function () {
       failed = false;
       failMessage = '';

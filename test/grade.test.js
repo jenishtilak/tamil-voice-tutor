@@ -131,6 +131,22 @@ test('wrong answers and the question read back score zero', function () {
   assert.ok(hit.detail[0].score >= 0.88);
 });
 
+test('a one-word moon answer scores and a wrong word does not', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var moon = question('c5-sci-l1-q2');
+  ['moon', 'mon', 'moon.', 'the moon', 'நிலா', 'நிலவு', 'சந்திரன்'].forEach(function (text) {
+    var result = grade.gradeAnswer(moon, text);
+    assert.ok(result.stars >= 2, text + ' -> ' + result.stars);
+  });
+  ['banana', 'sun', 'earth', 'tiger'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(moon, text).stars, 0, text);
+  });
+});
+
 test('placeholder keys stay offline', function () {
   assert.equal(server.keyIsReal(''), false);
   assert.equal(server.keyIsReal('sk-your-key-here'), false);

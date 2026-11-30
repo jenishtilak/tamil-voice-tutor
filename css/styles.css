@@ -28,21 +28,21 @@
 }
 
 :root {
-  --ink: #3b2300;
-  --muted: #8a5a2b;
+  --ink: #fff4d6;
+  --muted: #e7c98a;
   --orange: #f59e0b;
   --orange-deep: #f97316;
   --teal: #fbbf24;
-  --teal-ink: #c2410c;
+  --teal-ink: #fbbf24;
   --yellow: #fbbf24;
   --green: #16a34a;
   --green-btn: #22c55e;
-  --star: #f59e0b;
-  --line: #f6d7a8;
-  --card: #fff7e6;
-  --bg: #fff7e6;
-  --shell: #fef3c7;
-  color-scheme: light;
+  --star: #fbbf24;
+  --line: rgba(245, 158, 11, 0.45);
+  --card: #241404;
+  --bg: #140b02;
+  --shell: #140b02;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -51,7 +51,12 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Baloo 2", "Baloo Thambi 2", "Nunito", "Noto Sans Tamil", "Nirmala UI", "Latha", sans-serif;
+  font-family: "Baloo Thambi 2", "Baloo 2", "Nunito", "Noto Sans Tamil", "Nirmala UI", "Latha", sans-serif;
+  background-image:
+    linear-gradient(rgba(245, 158, 11, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 158, 11, 0.07) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-color: #140b02;
   font-weight: 700;
   line-height: 1.35;
   -webkit-tap-highlight-color: transparent;
@@ -761,6 +766,84 @@ details.summary-text p {
 .btn-ghost.wide { margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mic.is-hot, .mic.is-pulse, .wave.is-on i { animation: none; }
+  .mic.is-hot, .mic.is-pulse, .wave.is-on i, .sweep, .ring { animation: none; }
   .mic.is-hot { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.45); }
 }
+
+.app-shell { background: transparent; color: #fff4d6; }
+.hud-read {
+  margin: 8px 0 10px;
+  text-align: center;
+  font-family: "Share Tech Mono", ui-monospace, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  font-weight: 400;
+}
+.q-card, .bubble, .choice-quiz, .type-box, .note, .warn, .sheet, .banner {
+  background: rgba(36, 20, 4, 0.92);
+  color: #fff4d6;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  box-shadow: none;
+}
+.q-card, .bubble {
+  border-radius: 18px;
+  background-image:
+    linear-gradient(#f59e0b, #f59e0b) left top / 16px 3px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) left top / 3px 16px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) right top / 16px 3px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) right top / 3px 16px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) left bottom / 16px 3px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) left bottom / 3px 16px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) right bottom / 16px 3px no-repeat,
+    linear-gradient(#f59e0b, #f59e0b) right bottom / 3px 16px no-repeat;
+}
+.bubble.tutor { background-color: #241404; color: #fff4d6; }
+.bubble.student { background-color: #3a2208; color: #fff4d6; border-color: #f59e0b; }
+.q-text, .title, .bar-title, .choice strong, .fine, .hold, .step { color: #fff4d6; }
+.bar-title.teal, .title { color: #fbbf24; }
+.lang { background: #241404; border-color: #f59e0b; }
+.lang button { color: #fff4d6; }
+.lang button[aria-pressed="true"] { background: #f97316; color: #140b02; }
+input, .type-box input {
+  background: #140b02;
+  color: #fff4d6;
+  border: 2px solid #f59e0b;
+  border-radius: 14px;
+}
+.gate {
+  color: #fff4d6;
+  background:
+    linear-gradient(rgba(245, 158, 11, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(245, 158, 11, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 50% 42%, #3a2208 0%, #140b02 68%);
+  background-size: 22px 22px, 22px 22px, auto;
+}
+.gate-brand, .gate-pct, .gate-hello { color: #fbbf24; }
+.gate-en, .gate-bytes, .gate-line, .gate-note, .gate-tip { color: #fff4d6; }
+.gate .btn-ghost { color: #fff4d6; background: transparent; border-color: #f59e0b; }
+.reactor { position: relative; }
+.reactor-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  height: 46%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.55) 0%, rgba(249, 115, 22, 0.18) 55%, transparent 72%);
+  box-shadow: 0 0 28px rgba(245, 158, 11, 0.35);
+}
+.sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.85), transparent);
+  animation: sweep 3.6s linear infinite;
+  pointer-events: none;
+}
+@keyframes sweep { from { top: 8%; } to { top: 88%; } }
+.mic.is-hot { background: #16a34a; color: #fff; border-color: #86efac; }
+.icon-btn { background: #241404; color: #fbbf24; border: 1px solid #f59e0b; }
+.speak { background: #3a2208; color: #fbbf24; border-color: #f59e0b; }

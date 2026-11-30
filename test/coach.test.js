@@ -109,7 +109,7 @@ test('the spoken answer is a student bubble before the tutor replies', function 
 
 test('empty or tiny transcripts are never graded or answered with ok', function () {
   var q = question('c9-ss-l1-q1');
-  ['', ' ', '?', 'a', 'ok', '..'].forEach(function (text) {
+  ['', ' ', '?', 'a', '..'].forEach(function (text) {
     assert.equal(coach.isBlankAnswer(text), true, JSON.stringify(text));
     var plan = coach.planReply({
       question: q,
@@ -123,6 +123,8 @@ test('empty or tiny transcripts are never graded or answered with ok', function 
     assert.equal(plan.advance, false);
     assert.equal(plan.speech, null);
   });
+  assert.equal(coach.isBlankAnswer('moon'), false);
+  assert.equal(coach.isBlankAnswer('ok'), false);
 });
 
 test('a second miss reveals the answer and the repeat earns 1 star', function () {
