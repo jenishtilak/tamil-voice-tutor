@@ -9,41 +9,89 @@ const engine = require('../js/engine.js');
 const content = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/content.json'), 'utf8'));
 const capital = content.classes.find(function (cls) { return cls.id === 'c9'; }).subjects[0].lessons[0].questions[0];
 
-test('Whisper grades once it is loaded, even if Chrome speech exists', function () {
+test('Android Chrome keeps Web Speech even when Whisper is ready', function () {
   assert.equal(engine.chooseEngine({
+    android: true,
+    webSpeech: true,
     whisperReady: true,
-    whisperFailed: false,
-    webSpeech: true
-  }), 'whisper');
-});
-
-test('Chrome speech is the instant fallback while Whisper is still loading', function () {
-  assert.equal(engine.chooseEngine({
-    whisperReady: false,
-    whisperFailed: false,
-    webSpeech: true
+    whisperFailed: false
   }), 'webspeech');
+  assert.equal(engine.shouldCapture({
+    android: true,
+    webSpeech: true,
+    whisperReady: true
+  }), false);
 });
 
-test('a failed model falls back to Chrome speech', function () {
+test('iPhone and Firefox, with no Web Speech, use Whisper', function () {
   assert.equal(engine.chooseEngine({
+    android: false,
+    webSpeech: false,
     whisperReady: false,
-    whisperFailed: true,
-    webSpeech: true
-  }), 'webspeech');
-});
-
-test('Safari without Web Speech keeps Whisper as the primary ear', function () {
-  assert.equal(engine.chooseEngine({
-    whisperReady: false,
-    whisperFailed: false,
-    webSpeech: false
+    whisperFailed: false
   }), 'whisper');
   assert.equal(engine.chooseEngine({
+    android: false,
+    webSpeech: false,
     whisperReady: true,
-    whisperFailed: false,
-    webSpeech: false
+    whisperFailed: false
   }), 'whisper');
+  assert.equal(engine.shouldCapture({ webSpeech: false, whisperFailed: false }), true);
+});
+
+test('?whisper=1 forces Whisper even on Android Chrome', function () {
+  assert.equal(engine.chooseEngine({
+    android: true,
+    webSpeech: true,
+    whisperReady: true,
+    forceWhisper: true
+  }), 'whisper');
+});
+
+test('Chrome speech stays primary on desktop until it errors', function () {
+  assert.equal(engine.chooseEngine({
+    webSpeech: true,
+    whisperReady: true,
+    whisperFailed: false
+  }), 'webspeech');
+  assert.equal(engine.chooseEngine({
+    android: true,
+    webSpeech: true,
+    webSpeechFailed: true,
+    whisperFailed: false
+  }), 'whisper');
+});
+
+test('a second opinion never runs on Android or while the mic is open', function () {
+  assert.equal(engine.allowSecondOpinion({
+    android: true,
+    webSpeech: true,
+    whisperReady: true,
+    micReleased: true
+  }), false);
+  assert.equal(engine.allowSecondOpinion({
+    android: false,
+    webSpeech: true,
+    whisperReady: true,
+    micOpen: true,
+    micReleased: true
+  }), false);
+  assert.equal(engine.allowSecondOpinion({
+    android: false,
+    webSpeech: true,
+    whisperReady: true,
+    micReleased: true
+  }), true);
+});
+
+test('an empty Whisper result keeps the Chrome transcript, or listens again', function () {
+  var kept = engine.pickHeard({ engine: 'whisper', whisperText: 'ok', webText: 'Chennai' });
+  assert.equal(kept.text, 'Chennai');
+  assert.equal(kept.used, 'webspeech');
+  assert.equal(kept.relisten, false);
+  var again = engine.pickHeard({ engine: 'whisper', whisperText: '', webText: '' });
+  assert.equal(again.relisten, true);
+  assert.equal(again.text, '');
 });
 
 test('typing is the last resort when both ears fail', function () {

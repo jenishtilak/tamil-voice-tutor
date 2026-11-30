@@ -335,19 +335,20 @@ function beep(ok) {
   try {
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    if (!state.audioCtx) state.audioCtx = new Ctx();
-    var ctx = state.audioCtx;
-    if (ctx.state === 'suspended') ctx.resume();
+    closeChime();
+    var ctx = new Ctx();
+    state.audioCtx = ctx;
     var osc = ctx.createOscillator();
     var gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.value = ok ? 880 : 196;
-    gain.gain.setValueAtTime(0.05, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.02, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.18);
+    osc.stop(ctx.currentTime + 0.16);
+    setTimeout(closeChime, 220);
   } catch (err) { /* a missing beep should not stop the lesson */ }
 }
 
@@ -393,6 +394,7 @@ function applyMicMode() {
 
 function say(parts, opts) {
   stopListening();
+  silenceForSpeech();
   state.tutorSpeaking = true;
   applyMicMode();
   var token = state.speakGen;
@@ -522,27 +524,101 @@ function beginCapture() {
   };
 }
 
-function primeMic() {
-  if (state.micStream || state.micDenied || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-    .then(function (stream) { state.micStream = stream; })
-    .catch(function () { state.micDenied = true; });
+function isAndroid() {
+  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
+}
+
+function forceWhisper() {
+  if (state.forceWhisper) return true;
+  return typeof location !== 'undefined' && /(?:^|[?&])whisper=1(?:&|$)/.test(location.search || '');
+}
+
+function earOptions() {
+  return {
+    webSpeech: TVTSpeech.recognitionSupported(),
+    webSpeechFailed: !!state.webSpeechFailed,
+    whisperReady: TVTWhisper.isReady(),
+    whisperFailed: TVTWhisper.hasFailed(),
+    android: isAndroid(),
+    forceWhisper: forceWhisper(),
+    captureActive: !!(state.capture || state.micStream),
+    micOpen: !!state.micStream
+  };
+}
+
+function currentEar() {
+  return TVTEngine.chooseEngine(earOptions());
+}
+
+function ensureMic() {
+  if (state.micStream) return Promise.resolve(state.micStream);
+  if (state.tutorSpeaking) return Promise.resolve(null);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    .then(function (stream) {
+      if (state.tutorSpeaking) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return null;
+      }
+      state.micStream = stream;
+      return stream;
+    })
+    .catch(function () {
+      state.micDenied = true;
+      return null;
+    });
 }
 
 function onWhisperProgress(pct, status) {
   state.whisperPct = pct || 0;
   var el = document.getElementById('whisper-load');
-  if (status === 'ready' || TVTWhisper.isReady()) {
-    if (el) el.hidden = true;
-    var badge = document.getElementById('whisper-badge');
-    if (badge) badge.hidden = false;
-    return;
+  if (el && currentEar() === 'whisper' && status !== 'ready' && status !== 'failed' && !TVTWhisper.isReady()) {
+    el.hidden = false;
+    var label = state.lang === 'en' ? 'Loading Whisper… ' : 'விஸ்பர் ஏறுகிறது… ';
+    el.textContent = label + (state.whisperPct || 0) + '%';
   }
-  if (!el) return;
-  el.hidden = status === 'failed';
-  if (status === 'failed') return;
-  var label = state.lang === 'en' ? 'Loading Whisper… ' : 'விஸ்பர் ஏறுகிறது… ';
-  el.textContent = label + (state.whisperPct || 0) + '%';
+  paintEar();
+}
+
+function paintEar() {
+  var ear = currentEar();
+  var badge = document.getElementById('whisper-badge');
+  var used = document.getElementById('engine-used');
+  var load = document.getElementById('whisper-load');
+  if (badge) {
+    badge.hidden = ear !== 'whisper';
+    if (ear === 'whisper') badge.textContent = 'Powered by Whisper (on-device)';
+  }
+  if (load) {
+    var loading = ear === 'whisper' && !TVTWhisper.isReady() && !TVTWhisper.hasFailed();
+    if (!loading) load.hidden = true;
+  }
+  if (!used) return;
+  used.hidden = false;
+  if (state.engineUsed === 'whisper') {
+    used.textContent = state.lang === 'en' ? 'Heard by Whisper' : 'விஸ்பர் கேட்டது';
+  } else if (state.engineUsed === 'webspeech') {
+    used.textContent = state.lang === 'en' ? 'Heard by Chrome' : 'குரோம் கேட்டது';
+  } else if (ear === 'whisper') {
+    used.textContent = state.lang === 'en' ? 'Listening with Whisper' : 'விஸ்பர் கேட்கிறது';
+  } else if (ear === 'webspeech') {
+    used.textContent = state.lang === 'en' ? 'Listening with Chrome' : 'குரோம் கேட்கிறது';
+  } else {
+    used.textContent = state.lang === 'en' ? 'Type your answer' : 'தட்டச்சு செய்யுங்கள்';
+  }
+}
+
+function closeChime() {
+  var ctx = state.audioCtx;
+  state.audioCtx = null;
+  if (!ctx) return;
+  try { ctx.close(); } catch (err) { /* already closed */ }
+}
+
+function silenceForSpeech() {
+  releaseMic();
+  closeChime();
+  if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
 }
 
 function releaseMic() {
@@ -572,6 +648,7 @@ function stopListening() {
     } catch (err) { /* already stopped */ }
   }
   discardCapture();
+  releaseMic();
   setListeningUI(false, '');
 }
 
@@ -679,10 +756,17 @@ function finalizeAnswer() {
   setListeningUI(false, '');
   var capture = state.capture;
   state.capture = null;
-  var blobPromise = capture ? capture.stop() : Promise.resolve(null);
+  var blobPromise = capture ? capture.stop().then(function (blob) {
+    releaseMic();
+    return blob;
+  }) : Promise.resolve(null);
+  if (!capture) releaseMic();
   setTimeout(function () {
     state.finalizing = false;
     if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture' || err === 'network' || err === 'language-not-supported') {
+      state.webSpeechFailed = true;
+    }
+    if (err && TVTCoach.isBlankAnswer(text) && currentEar() !== 'whisper') {
       showVoiceNote(err);
       highlightType();
       return;
@@ -695,62 +779,68 @@ function finalizeAnswer() {
   }, 600);
 }
 
+function relisten() {
+  state.userDone = false;
+  state.finalizing = false;
+  state.heard = false;
+  state.bank = [];
+  state.finals = [];
+  state.interimOnly = '';
+  state.listenError = '';
+  if (state.view !== 'tutor' && state.view !== 'quiz') return;
+  if (currentEar() === 'whisper') startWhisperTurn({ restart: true });
+  else if (currentEar() === 'webspeech') startRecognizer({ restart: true });
+  else showTypeFallback();
+}
+
+function deliverHeard(whisperText, webText, alts) {
+  var picked = TVTEngine.pickHeard({
+    engine: currentEar(),
+    whisperText: whisperText,
+    webText: webText
+  });
+  state.whisperTranscript = whisperText || '';
+  state.webTranscript = webText || '';
+  if (state.debug) paintDebug(picked.used, whisperText, webText);
+  if (picked.relisten || TVTCoach.isBlankAnswer(picked.text)) {
+    if (currentEar() === 'type') showTypeFallback();
+    else relisten();
+    return;
+  }
+  state.engineUsed = picked.used;
+  paintEar();
+  submitAnswer(picked.text, alts || []);
+}
+
 function gradeTurn(webText, alts, blob) {
   var question = activeQuestion();
-  var engine = TVTEngine.chooseEngine({
-    whisperReady: TVTWhisper.isReady(),
-    whisperFailed: TVTWhisper.hasFailed(),
-    webSpeech: TVTSpeech.recognitionSupported()
-  });
-  function useText(text, used) {
-    state.engineUsed = used;
-    state.webTranscript = webText || '';
-    state.whisperTranscript = used === 'whisper' ? text : (state.whisperTranscript || '');
-    paintEngine(used);
-    if (state.debug) paintDebug(used, state.whisperTranscript, webText);
-    if (TVTCoach.isBlankAnswer(text)) {
-      state.userDone = false;
-      if (state.view === 'tutor' || state.view === 'quiz') startRecognizer({ restart: true });
-      return;
-    }
-    submitAnswer(text, alts || []);
-  }
+  var engine = currentEar();
   if (engine === 'whisper' && blob && blob.size) {
     var interim = document.getElementById('interim');
     if (interim) {
       interim.hidden = false;
       interim.textContent = state.lang === 'en' ? 'Hearing that…' : 'கேட்டுக்கொண்டிருக்கிறேன்…';
     }
-    TVTWhisper.transcribe(blob, {
-      language: state.lang === 'en' ? 'english' : 'tamil',
-      prompt: TVTEngine.questionVocab(question)
-    }).then(function (raw) {
-      var text = TVTEngine.postCorrect(raw, question);
-      if (TVTCoach.isBlankAnswer(text) && !TVTCoach.isBlankAnswer(webText)) useText(webText, 'webspeech');
-      else useText(text, 'whisper');
+    var ready = TVTWhisper.isReady() ? Promise.resolve() : TVTWhisper.warmUp(onWhisperProgress);
+    ready.then(function () {
+      if (!TVTWhisper.isReady()) {
+        deliverHeard('', webText, alts);
+        return null;
+      }
+      return TVTWhisper.transcribe(blob, {
+        language: state.lang === 'en' ? 'english' : 'tamil',
+        prompt: TVTEngine.questionVocab(question)
+      }).then(function (raw) {
+        silenceForSpeech();
+        deliverHeard(TVTEngine.postCorrect(raw, question), webText, alts);
+      });
     }).catch(function () {
-      if (!TVTCoach.isBlankAnswer(webText)) useText(webText, 'webspeech');
-      else useText('', 'webspeech');
+      silenceForSpeech();
+      deliverHeard('', webText, alts);
     });
     return;
   }
-  if (!TVTWhisper.isReady() && !TVTWhisper.hasFailed() && !TVTSpeech.recognitionSupported() && blob && blob.size) {
-    TVTWhisper.warmUp(onWhisperProgress).then(function () {
-      if (TVTWhisper.isReady()) gradeTurn(webText, alts, blob);
-      else useText(webText, 'webspeech');
-    });
-    return;
-  }
-  useText(webText, 'webspeech');
-}
-
-function paintEngine(used) {
-  var el = document.getElementById('engine-used');
-  if (!el) return;
-  el.hidden = false;
-  el.textContent = used === 'whisper'
-    ? (state.lang === 'en' ? 'Heard by Whisper' : 'விஸ்பர் கேட்டது')
-    : (state.lang === 'en' ? 'Heard by Chrome' : 'குரோம் கேட்டது');
+  deliverHeard('', webText, alts);
 }
 
 function paintDebug(used, whisperText, webText) {
@@ -891,6 +981,13 @@ function startRecognizer(opts) {
       return;
     }
     if (state.listenError) {
+      if (state.listenError === 'not-allowed' || state.listenError === 'service-not-allowed' || state.listenError === 'audio-capture' || state.listenError === 'network' || state.listenError === 'language-not-supported') {
+        state.webSpeechFailed = true;
+      }
+      if (state.heard && !TVTCoach.isBlankAnswer(heardText())) {
+        finalizeAnswer();
+        return;
+      }
       showVoiceNote(state.listenError);
       highlightType();
       setListeningUI(false, heardText());
@@ -921,7 +1018,6 @@ function startRecognizer(opts) {
     return false;
   }
   if (!opts.restart && !state.heard) armPatience();
-  beginCapture();
   return true;
 }
 
@@ -962,9 +1058,9 @@ function chime() {
   try {
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    if (!state.audioCtx) state.audioCtx = new Ctx();
-    var ctx = state.audioCtx;
-    if (ctx.state === 'suspended') ctx.resume();
+    closeChime();
+    var ctx = new Ctx();
+    state.audioCtx = ctx;
     [523, 659].forEach(function (freq, index) {
       var osc = ctx.createOscillator();
       var gain = ctx.createGain();
@@ -972,14 +1068,48 @@ function chime() {
       osc.type = 'sine';
       osc.frequency.value = freq;
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.028, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.008, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.2);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.24);
+      osc.stop(start + 0.22);
     });
+    setTimeout(closeChime, 360);
   } catch (err) { /* the cue is optional */ }
+}
+
+function startWhisperTurn(opts) {
+  opts = opts || {};
+  if (state.tutorSpeaking) return;
+  if (!opts.restart) {
+    state.finals = [];
+    state.interimOnly = '';
+    state.bank = [];
+    state.heard = false;
+  }
+  state.holding = true;
+  state.userDone = false;
+  state.listenDone = false;
+  state.finalizing = false;
+  state.showPulse = false;
+  setListeningUI(true, heardText());
+  TVTWhisper.warmUp(onWhisperProgress);
+  ensureMic().then(function (stream) {
+    if (state.tutorSpeaking || state.userDone) {
+      releaseMic();
+      return;
+    }
+    if (!stream) {
+      state.holding = false;
+      showVoiceNote('not-allowed');
+      highlightType();
+      showTapPrompt();
+      return;
+    }
+    beginCapture();
+    if (!state.heard) armPatience();
+  });
 }
 
 function openMicOrPulse(opts) {
@@ -999,7 +1129,13 @@ function openMicOrPulse(opts) {
     state.restarts = 0;
     chime();
   }
-  if (!TVTSpeech.recognitionSupported()) {
+  var ear = currentEar();
+  paintEar();
+  if (ear === 'whisper') {
+    startWhisperTurn(opts);
+    return;
+  }
+  if (ear !== 'webspeech') {
     showVoiceNote('chrome');
     highlightType();
     showTapPrompt();
@@ -1535,8 +1671,8 @@ function freshAskSession(showType) {
 function startLesson() {
   state.speakGen += 1;
   TVTSpeech.prime();
-  primeMic();
-  TVTWhisper.warmUp(onWhisperProgress);
+  silenceForSpeech();
+  if (currentEar() === 'whisper') TVTWhisper.warmUp(onWhisperProgress);
   stopListening();
   TVTSpeech.cancel();
   cleanupQuizTimers();
@@ -1555,8 +1691,8 @@ function startLesson() {
 function startQuiz() {
   state.speakGen += 1;
   TVTSpeech.prime();
-  primeMic();
-  TVTWhisper.warmUp(onWhisperProgress);
+  silenceForSpeech();
+  if (currentEar() === 'whisper') TVTWhisper.warmUp(onWhisperProgress);
   stopListening();
   TVTSpeech.cancel();
   cleanupQuizTimers();
@@ -1694,7 +1830,7 @@ function chatHtml(session) {
 }
 
 function chromeNoteHtml() {
-  if (TVTSpeech.recognitionSupported()) return '';
+  if (currentEar() !== 'type') return '';
   return '<p class="note">' + esc(promptLine('chrome')) + '</p>';
 }
 
@@ -1911,6 +2047,7 @@ function render() {
 
 function afterRender() {
   paintTimer();
+  paintEar();
   var note = document.getElementById('ai-note');
   if (note) note.textContent = state.ai ? 'AI grading is on' : 'AI key not set – using offline grading';
 }
@@ -2060,6 +2197,7 @@ function boot() {
     state.lessonId = state.progress.lastSelection.lessonId || state.lessonId;
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
+  state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
   render();
   loadContent();
   refreshAi();

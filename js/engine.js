@@ -10,11 +10,47 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (grade) {
   function chooseEngine(options) {
     var opts = options || {};
-    if (opts.whisperReady && !opts.whisperFailed) return 'whisper';
-    if (opts.webSpeech && !opts.whisperReady) return 'webspeech';
-    if (!opts.webSpeech && !opts.whisperFailed) return 'whisper';
+    var webOk = !!opts.webSpeech && !opts.webSpeechFailed;
+    if (opts.forceWhisper && !opts.whisperFailed) return 'whisper';
+    // Android Chrome already hears the child. Do not switch just because
+    // Whisper has finished downloading.
+    if (opts.android && webOk) return 'webspeech';
+    if (webOk) return 'webspeech';
+    if (!opts.whisperFailed) return 'whisper';
     if (opts.webSpeech) return 'webspeech';
     return 'type';
+  }
+
+  function shouldCapture(options) {
+    return chooseEngine(options) === 'whisper';
+  }
+
+  function allowSecondOpinion(options) {
+    var opts = options || {};
+    if (opts.android || opts.forceWhisper) return false;
+    if (opts.captureActive || opts.micOpen) return false;
+    if (chooseEngine(opts) !== 'webspeech') return false;
+    if (!opts.whisperReady || opts.whisperFailed) return false;
+    return !!opts.micReleased;
+  }
+
+  function isShort(text) {
+    return String(text || '').replace(/[^\p{L}\p{N}]/gu, '').length < 3;
+  }
+
+  function pickHeard(options) {
+    var opts = options || {};
+    var whisperText = String(opts.whisperText || '').trim();
+    var webText = String(opts.webText || '').trim();
+    var engine = opts.engine === 'whisper' ? 'whisper' : 'webspeech';
+    if (engine === 'whisper') {
+      if (!isShort(whisperText)) return { text: whisperText, used: 'whisper', relisten: false };
+      if (!isShort(webText)) return { text: webText, used: 'webspeech', relisten: false };
+      return { text: '', used: 'whisper', relisten: true };
+    }
+    if (!isShort(webText)) return { text: webText, used: 'webspeech', relisten: false };
+    if (!isShort(whisperText)) return { text: whisperText, used: 'whisper', relisten: false };
+    return { text: '', used: 'webspeech', relisten: true };
   }
 
   function questionVocab(question) {
@@ -52,6 +88,9 @@
 
   return {
     chooseEngine: chooseEngine,
+    shouldCapture: shouldCapture,
+    allowSecondOpinion: allowSecondOpinion,
+    pickHeard: pickHeard,
     questionVocab: questionVocab,
     postCorrect: postCorrect
   };

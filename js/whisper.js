@@ -9,6 +9,19 @@
   var failed = false;
   var progress = 0;
   var listeners = [];
+  var liveContexts = [];
+
+  function trackContext(ctx) {
+    if (ctx) liveContexts.push(ctx);
+    return ctx;
+  }
+
+  function closeAudio() {
+    var list = liveContexts.splice(0);
+    list.forEach(function (ctx) {
+      try { ctx.close(); } catch (err) { /* already closed */ }
+    });
+  }
 
   function emit(status) {
     listeners.slice().forEach(function (fn) {
@@ -60,7 +73,7 @@
 
   function decodeTo16k(blob) {
     var AC = window.AudioContext || window.webkitAudioContext;
-    var ctx = new AC();
+    var ctx = trackContext(new AC());
     return blob.arrayBuffer().then(function (buffer) {
       return new Promise(function (resolve, reject) {
         var result = ctx.decodeAudioData(buffer, resolve, reject);
@@ -105,7 +118,7 @@
   function watchLevel(stream, onSpeech) {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return { stop: function () {} };
-    var ctx = new AC();
+    var ctx = trackContext(new AC());
     var source = ctx.createMediaStreamSource(stream);
     var analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
@@ -116,7 +129,7 @@
       var sum = 0;
       var i;
       for (i = 0; i < data.length; i++) sum += data[i] * data[i];
-      if (Math.sqrt(sum / data.length) >= 0.02) onSpeech();
+      if (Math.sqrt(sum / data.length) >= 0.035) onSpeech();
     }, 100);
     return {
       stop: function () {
@@ -134,6 +147,7 @@
     hasFailed: function () { return failed; },
     progress: function () { return progress; },
     transcribe: transcribe,
-    watchLevel: watchLevel
+    watchLevel: watchLevel,
+    closeAudio: closeAudio
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

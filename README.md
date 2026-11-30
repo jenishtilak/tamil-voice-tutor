@@ -43,11 +43,9 @@ Class 9 Social Science has 3 lessons × 5 questions. Class 3 EVS, Class 6 Scienc
 
 Use **Chrome** on a phone or a computer. The question is spoken with `speechSynthesis`, preferring a `ta-IN` voice. If that voice is missing, the English line is spoken and the words stay on screen.
 
-Listening is on-device **Whisper** (`Xenova/whisper-base`, quantized, loaded from the browser and cached). Audio is recorded in the page and transcribed locally. It is not uploaded, and there is no Whisper API key and no cost. The first visit downloads about 80 MB (the quantized encoder and decoder). Later visits use the browser cache.
+On Android Chrome, and anywhere else `SpeechRecognition` exists, that is the ear. It was already working, and opening a second microphone stream ducks the tutor’s voice. The app does not call `getUserMedia` on those devices, and it closes any audio context before `speechSynthesis` speaks. Spoken lines use full volume.
 
-While Whisper is loading, or if WebGPU and WASM both fail, Chrome’s Web Speech API is the instant fallback. That fallback does send audio to Google’s speech service. On iPhone Safari, which has no Web Speech recognition, Whisper is the primary ear. The typed answer box is always there.
-
-The screen shows “Powered by Whisper (on-device)” once the model is ready, and which engine heard the answer. Add `?debug=1` to see both transcripts.
+On-device **Whisper** (`Xenova/whisper-base`, about 80 MB, cached in the browser) is the ear only where Web Speech is missing (iPhone Safari, Firefox) or after Web Speech reports an error. Audio stays on the device. There is no Whisper key and no cost. Add `?whisper=1` to force Whisper on a desktop for a demo. The “Powered by Whisper (on-device)” line appears only while Whisper is the ear. Otherwise the screen says it is listening with Chrome. `?debug=1` shows both transcripts when both exist. An empty Whisper result falls back to the Chrome transcript, or listens again. It does not move on.
 
 ## Layout
 
