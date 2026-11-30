@@ -22,7 +22,7 @@
   };
 
   function normalize(raw) {
-    var text = String(raw || '').toLowerCase().normalize('NFC');
+    var text = String(raw || '').toLowerCase().normalize('NFKC');
     text = text.replace(/[௦-௯]/g, function (ch) {
       return String('௦௧௨௩௪௫௬௭௮௯'.indexOf(ch));
     });
@@ -195,7 +195,8 @@
   }
 
   var WORD_NUM = {
-    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, fife: 5, fiv: 5, fyve: 5,
+    six: 6, seven: 7, eight: 8, nine: 9,
     ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
     seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
     sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
@@ -490,6 +491,22 @@
     var live = text ? liveTokens(tokens, question, text) : [];
     var detail = points.map(function (point) {
       var found = text ? pointScore(tokens, live, point, asked) : { score: 0, token: '', alias: '' };
+      if (text && found.score < HIT) {
+        var aliases = aliasesOf(point);
+        var ti;
+        for (ti = 0; ti < tokens.length && found.score < HIT; ti++) {
+          var heardNum = numberValue(tokens[ti]);
+          if (heardNum == null) continue;
+          var ai;
+          for (ai = 0; ai < aliases.length; ai++) {
+            var wantNum = numberValue(aliases[ai].split(' ')[0]);
+            if (wantNum != null && wantNum === heardNum) {
+              found = { score: 1, token: tokens[ti], alias: aliases[ai] };
+              break;
+            }
+          }
+        }
+      }
       return {
         id: point.id,
         score: found.score,

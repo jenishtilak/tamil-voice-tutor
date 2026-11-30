@@ -62,6 +62,14 @@ test('a Tamil voice keeps the Tamil sentence without the question mark', functio
   assert.equal(plan.text, 'எது');
 });
 
+test('long speech is split into short chunks', function () {
+  var text = 'Try again. The answer is five. ' + new Array(20).join('Please listen carefully to the next part of this hint. ');
+  var parts = speech.splitForSpeech(text);
+  assert.ok(parts.length > 1);
+  parts.forEach(function (part) { assert.ok(part.length <= 150, part.length); });
+  assert.equal(speech.splitForSpeech('Correct!').join(' '), 'Correct!');
+});
+
 test('english mode does not speak Tamil', function () {
   var plan = speech.planSpeech({
     lang: 'en',

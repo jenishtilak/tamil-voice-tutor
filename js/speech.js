@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130z10';
+  var BUILD = 'voicefix-20261130z11';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
@@ -161,13 +161,39 @@
   }
 
   var keepAlive = null;
+  var queueToken = 0;
+  var queueBusy = false;
 
   function cancel() {
+    if (queueBusy) return;
+    queueToken += 1;
     if (keepAlive) clearInterval(keepAlive);
     keepAlive = null;
     var engine = synth();
     if (!engine) return;
     try { engine.cancel(); } catch (err) { /* already idle */ }
+    try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+  }
+
+  function splitForSpeech(text) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    var parts = [];
+    try { parts = clean.split(/(?<=[.!?।])\s+/); }
+    catch (err) { parts = [clean]; }
+    var out = [];
+    var i;
+    for (i = 0; i < parts.length; i++) {
+      var rest = parts[i].trim();
+      while (rest.length > 150) {
+        var cut = rest.lastIndexOf(' ', 150);
+        if (cut < 40) cut = 150;
+        out.push(rest.slice(0, cut).trim());
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) out.push(rest);
+    }
+    return out;
   }
 
   function isMobileClient() {
@@ -258,59 +284,72 @@
   function speakNow(plan, rate) {
     return new Promise(function (resolve) {
       var engine = synth();
-      if (!engine || !plan || !plan.speak || !plan.text) {
+      var pieces = plan && plan.text ? splitForSpeech(plan.text) : [];
+      if (!engine || !plan || !plan.speak || !pieces.length) {
         resolve({ spoken: false, fallback: !!(plan && plan.fallback), reason: 'empty' });
         return;
       }
-      var utterance = new SpeechSynthesisUtterance(plan.text);
-      utterance.lang = plan.lang || 'ta-IN';
-      if (!isMobileClient() && plan.voice && plan.voice.lang) utterance.lang = plan.voice.lang;
-      if (plan.voice) utterance.voice = plan.voice;
-      utterance.rate = rate || 0.92;
-      utterance.pitch = 1;
-      utterance.volume = 1;
+      var token = ++queueToken;
+      var index = 0;
+      var spoke = false;
       var done = false;
       function finish(info) {
         if (done) return;
         done = true;
+        if (token === queueToken) queueBusy = false;
         if (keepAlive) clearInterval(keepAlive);
         keepAlive = null;
         resolve(info);
       }
+      function payload(reason) {
+        return {
+          spoken: spoke,
+          fallback: !!plan.fallback,
+          voice: plan.voice ? plan.voice.lang : '',
+          lang: plan.lang || 'ta-IN',
+          reason: reason || ''
+        };
+      }
       function arm() {
+        if (keepAlive) clearInterval(keepAlive);
         keepAlive = setInterval(function () {
-          if (engine.speaking) {
-            try { engine.resume(); } catch (err) { /* ignore */ }
-          }
-        }, 4000);
-        utterance.onend = function () {
-          finish({
-            spoken: true,
-            fallback: !!plan.fallback,
-            voice: plan.voice ? plan.voice.lang : '',
-            lang: utterance.lang
-          });
-        };
-        utterance.onerror = function () {
-          finish({ spoken: false, fallback: !!plan.fallback, reason: 'error', lang: utterance.lang });
-        };
+          if (token !== queueToken || !engine.speaking) return;
+          try { engine.pause(); } catch (err) { /* ignore */ }
+          try { engine.resume(); } catch (err) { /* ignore */ }
+        }, 10000);
       }
-      if (isMobileClient()) {
-        cancel();
-        arm();
+      function step() {
+        if (done || token !== queueToken) return;
+        if (index >= pieces.length) {
+          finish(payload(spoke ? '' : 'error'));
+          return;
+        }
+        var utterance = new SpeechSynthesisUtterance(pieces[index]);
+        index += 1;
+        utterance.lang = plan.lang || 'ta-IN';
+        if (!isMobileClient() && plan.voice && plan.voice.lang) utterance.lang = plan.voice.lang;
+        if (plan.voice) utterance.voice = plan.voice;
+        utterance.rate = rate || 0.92;
+        utterance.pitch = 1;
+        utterance.volume = 1;
+        utterance.onend = function () { spoke = true; step(); };
+        utterance.onerror = function () { step(); };
+        queueBusy = true;
+        try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
         try { engine.speak(utterance); }
-        catch (err) { finish({ spoken: false, fallback: !!plan.fallback, reason: 'error' }); }
-        return;
+        catch (err) { step(); return; }
+        try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
       }
-      cancel();
-      setTimeout(function () {
-        if (done) return;
+      function start() {
+        if (done || token !== queueToken) return;
         arm();
-        try { engine.resume(); } catch (err) { /* chrome starts paused */ }
-        try { engine.speak(utterance); }
-        catch (err) { finish({ spoken: false, fallback: !!plan.fallback, reason: 'error' }); return; }
-        try { engine.resume(); } catch (err) { /* chrome starts paused */ }
-      }, 50);
+        queueBusy = true;
+        try { engine.cancel(); } catch (err) { /* clear the previous line only */ }
+        try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+        step();
+      }
+      if (isMobileClient()) start();
+      else setTimeout(start, 50);
     });
   }
 
@@ -340,6 +379,7 @@
     sanitizeForSpeech: sanitizeForSpeech,
     pickVoiceFrom: pickVoiceFrom,
     planSpeech: planSpeech,
+    splitForSpeech: splitForSpeech,
     speak: speak,
     cancel: cancel,
     prime: prime,

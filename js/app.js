@@ -716,6 +716,7 @@ function beginFreshListen() {
   state.userDone = fresh.userDone;
   state.suppressCommit = fresh.suppressCommit;
   clearHeard();
+  paintHeard('', 'clear');
 }
 
 function sayThenListen(parts, opts) {
@@ -730,7 +731,7 @@ function sayThenListen(parts, opts) {
       var engine = window.speechSynthesis;
       if (engine && engine.speaking) return info;
       beginFreshListen();
-      openMicOrPulse({ keepPatience: keepPatience });
+      openMicOrPulse({ keepPatience: keepPatience, forceFresh: true });
       return info;
     });
   });
@@ -880,7 +881,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z10';
+    tag.src = 'js/whisper.js?v=20261130z11';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1847,7 +1848,15 @@ function scheduleListen(opts) {
 
 function startRecognizer(opts) {
   opts = opts || {};
-  if (hearingNow()) {
+  if (opts.forceFresh && state.rec) {
+    var stale = state.rec;
+    state.recStopWanted = stale;
+    try { stale.onresult = null; stale.onend = null; stale.onerror = null; stale.onnomatch = null; } catch (err) { /* already gone */ }
+    try { stale.stop(); } catch (err) { /* already stopped */ }
+    state.rec = null;
+    state.recRunning = false;
+    state.holding = false;
+  } else if (hearingNow()) {
     noteStt('start skipped, hearing');
     return true;
   }
@@ -1899,7 +1908,7 @@ function startRecognizer(opts) {
     noteStt('start blocked');
     return true;
   }
-  if (state.holding && state.rec && !opts.restart) return true;
+  if (state.holding && state.rec && !opts.restart && !opts.forceFresh) return true;
   var epoch = state.turnEpoch || 0;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
@@ -1969,6 +1978,7 @@ function startRecognizer(opts) {
     noteStt('nomatch');
   };
   rec.onresult = function (event) {
+    if ((state.turnEpoch || 0) !== epoch) return;
     var instant = '';
     if (event && event.results) {
       var ri;
@@ -2573,7 +2583,7 @@ function openMicOrPulse(opts) {
     showTapPrompt();
     return;
   }
-  if (!startRecognizer({ restart: !!opts.restart })) showTapPrompt();
+  if (!startRecognizer({ restart: !!opts.restart, forceFresh: !!opts.forceFresh })) showTapPrompt();
   else if (!state.heard) armPatience();
 }
 
@@ -2733,12 +2743,24 @@ function handleTutorAnswer(best) {
     plan.speech = { ta: 'மீண்டும் முயலுங்கள். பதில் ' + againTa + '.', en: 'Try again. The answer is ' + againEn + '.' };
   }
   noteStt('feedback=' + kind);
-  if (!state.saidText) state.saidText = transcript;
-  state.saidMode = 'final';
   state.saidAnswer = '';
+  if (kind === 'try-again' || kind === 'sayitwithme') {
+    state.saidText = '';
+    state.saidMode = '';
+    state.saidAt = 0;
+    state.lastInterim = '';
+    state.draftAnswer = '';
+    state.accumulated = '';
+    state.finals = [];
+    state.interimOnly = '';
+  } else {
+    if (!state.saidText) state.saidText = transcript;
+    state.saidMode = 'final';
+  }
   if ((kind === 'try-again' || kind === 'sayitwithme') && question.answer) {
     var expect = state.lang === 'en' ? (question.answer.en || question.answer.ta) : (question.answer.ta || question.answer.en);
     if (expect) state.saidAnswer = (state.lang === 'en' ? 'Answer' : 'பதில்') + ': ' + expect;
+    paintHeard('', 'clear');
   }
   state.busy = false;
   state.hearFlash = kind === 'correct' ? 'yes' : 'again';
@@ -3920,6 +3942,7 @@ function afterRender() {
     if (String(state.typedAnswer).trim()) input.dataset.userEdit = '1';
   }
   if (state.saidMode) paintHeard(state.saidText, state.saidMode);
+  else if (!state.saidText) paintHeard('', 'clear');
   var note = document.getElementById('ai-note');
   if (note) note.textContent = state.ai ? 'AI grading is on' : 'AI key not set – using offline grading';
 }
