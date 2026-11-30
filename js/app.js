@@ -881,7 +881,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z12';
+    tag.src = 'js/whisper.js?v=20261130z13';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1961,17 +1961,33 @@ function startRecognizer(opts) {
   state.sessionHasFinal = false;
   state.lastInterim = '';
   setListeningUI(true, heardText());
+  applyMicMode();
   noteStt('ear=chrome');
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
   if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
-  rec.onaudiostart = function () {
+  var audioWait = null;
+  function markEarReady(reason) {
+    if (audioWait) clearTimeout(audioWait);
+    audioWait = null;
+    if (state.rec !== rec || state.micLive || !state.holding) return;
     state.micLive = true;
-    noteStt('audiostart');
+    noteStt(reason || 'audiostart');
     if (!state.beeped) {
       state.beeped = true;
+      chime();
       try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* haptic only */ }
     }
     applyMicMode();
+  }
+  rec.onstart = function () {
+    if (audioWait) clearTimeout(audioWait);
+    audioWait = setTimeout(function () {
+      audioWait = null;
+      if (!state.micLive) markEarReady('onstart');
+    }, 700);
+  };
+  rec.onaudiostart = function () {
+    markEarReady('audiostart');
   };
   rec.onsoundstart = function () { noteStt('soundstart'); };
   rec.onspeechstart = function () {
@@ -2557,6 +2573,10 @@ function startWhisperTurn(opts) {
     }
     beginCapture();
     state.micLive = true;
+    if (!state.beeped) {
+      state.beeped = true;
+      chime();
+    }
     applyMicMode();
     if (!state.heard) armPatience();
   });
@@ -2578,7 +2598,6 @@ function openMicOrPulse(opts) {
       state.repromptAt = Date.now();
     }
     state.restarts = 0;
-    chime();
   }
   var ear = currentEar();
   paintEar();
