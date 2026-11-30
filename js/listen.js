@@ -99,6 +99,70 @@
     return list;
   }
 
+  function keysOf(text) {
+    var out = [];
+    wordsOf(text).forEach(function (word) {
+      var key = wordKey(word);
+      if (key) out.push(key);
+    });
+    return out;
+  }
+
+  function sameKeys(a, b) {
+    if (a.length !== b.length) return false;
+    var i;
+    for (i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
+  function containedKeys(needle, hay) {
+    if (!needle.length || needle.length > hay.length) return false;
+    var i, j, ok;
+    for (i = 0; i + needle.length <= hay.length; i++) {
+      ok = true;
+      for (j = 0; j < needle.length; j++) {
+        if (hay[i + j] !== needle[j]) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  function collapseRepeats(text) {
+    var words = wordsOf(text);
+    var changed = true;
+    var n, i, j, same;
+    while (changed && words.length > 1) {
+      changed = false;
+      for (n = Math.min(6, Math.floor(words.length / 2)); n >= 1; n--) {
+        for (i = 0; i + n * 2 <= words.length; i++) {
+          same = true;
+          for (j = 0; j < n; j++) {
+            if (wordKey(words[i + j]) !== wordKey(words[i + n + j])) { same = false; break; }
+          }
+          if (same) {
+            words.splice(i + n, n);
+            changed = true;
+            break;
+          }
+        }
+        if (changed) break;
+      }
+    }
+    return words.join(' ');
+  }
+
+  function joinSession(accumulated, sessionText) {
+    var acc = keysOf(accumulated);
+    var ses = keysOf(sessionText);
+    if (!ses.length) return collapseRepeats(wordsOf(accumulated).join(' '));
+    if (!acc.length) return collapseRepeats(sessionText);
+    if (sameKeys(acc, ses) || containedKeys(ses, acc)) return collapseRepeats(wordsOf(accumulated).join(' '));
+    var list = wordsOf(accumulated).slice();
+    mergeWords(list, sessionText);
+    return collapseRepeats(list.join(' '));
+  }
+
   function foldResults(results, accumulated) {
     var fin = [[], [], []];
     var tail = [[], [], []];
@@ -111,17 +175,31 @@
         mergeWords(result.isFinal ? fin[index] : tail[index], text);
       });
     });
-    function whole(index) {
-      return mergeWords(mergeWords(wordsOf(accumulated), fin[index].join(' ')), tail[index].join(' ')).join(' ');
+    function sessionText(index) {
+      var list = [];
+      mergeWords(list, fin[index].join(' '));
+      mergeWords(list, tail[index].join(' '));
+      return list.join(' ');
     }
-    var alternatives = [whole(0), whole(1), whole(2)].filter(Boolean);
+    var alternatives = [0, 1, 2].map(function (index) {
+      return joinSession(accumulated, sessionText(index));
+    }).filter(Boolean);
+    var seen = {};
+    alternatives = alternatives.filter(function (text) {
+      var key = keysOf(text).join(' ');
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
     return { text: alternatives[0] || '', alternatives: alternatives };
   }
 
   function recognitionMode(options) {
-    var ios = !!(options && options.ios);
+    var opts = options || {};
+    var ios = !!opts.ios;
+    var android = !!opts.android;
     return {
-      continuous: !ios,
+      continuous: !ios && !android,
       interimResults: true,
       maxAlternatives: ios ? 1 : 3
     };
@@ -166,6 +244,8 @@
     wordsOf: wordsOf,
     isEcho: isEcho,
     mergeWords: mergeWords,
+    collapseRepeats: collapseRepeats,
+    joinSession: joinSession,
     foldResults: foldResults,
     shouldIgnoreError: shouldIgnoreError,
     shouldFallback: shouldFallback,

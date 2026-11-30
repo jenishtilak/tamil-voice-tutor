@@ -369,15 +369,32 @@ function applyMicMode() {
   var label = document.getElementById('hold-label');
   var banner = document.getElementById('turn-banner');
   var mode = 'idle';
-  if (state.finishing) mode = 'finish';
-  else if (state.holding) mode = 'listen';
-  else if (state.tutorSpeaking) mode = 'speak';
+  if (state.hearFlash === 'yes' || state.hearFlash === 'again') mode = state.hearFlash;
+  else if (state.busy || state.finishing) mode = 'think';
+  else if (state.tutorSpeaking || (state.holding && !state.micLive)) mode = 'wait';
+  else if (state.holding && state.micLive && state.heardSpeech) mode = 'hear';
+  else if (state.holding && state.micLive) mode = 'listen';
   else if (state.showPulse) mode = 'tap';
+  var wrap = document.getElementById('mic-wrap');
+  var tag = document.getElementById('hear-tag');
+  if (wrap) wrap.setAttribute('data-hear', mode);
+  if (tag) {
+    var tagText = {
+      wait: 'Wait… / காத்திருங்கள்',
+      listen: 'SPEAK NOW / பேசுங்கள்',
+      hear: "I'm hearing you… / கேட்கிறேன்",
+      think: 'THINKING…',
+      yes: 'CORRECT',
+      again: 'TRY AGAIN'
+    };
+    tag.textContent = tagText[mode] || '';
+    tag.hidden = !tagText[mode];
+  }
   if (mic) {
-    mic.classList.toggle('is-hot', mode === 'listen' || mode === 'finish');
+    mic.classList.toggle('is-hot', mode === 'listen' || mode === 'hear');
     mic.classList.toggle('is-speaking', mode === 'speak');
     mic.classList.toggle('is-pulse', mode === 'tap');
-    mic.disabled = mode === 'speak';
+    mic.disabled = mode === 'wait' || mode === 'think' || mode === 'speak';
     mic.setAttribute('aria-pressed', mode === 'listen' ? 'true' : 'false');
     var aria = mode === 'finish'
       ? (state.lang === 'en' ? 'Finishing' : 'முடிக்கிறேன்')
@@ -395,7 +412,8 @@ function applyMicMode() {
   }
   if (label) {
     label.textContent = mode === 'finish' ? (state.lang === 'en' ? 'Finishing…' : 'முடிக்கிறேன்…')
-      : mode === 'listen' ? ui('listening')
+      : mode === 'listen' ? (state.lang === 'en' ? 'Speak now' : 'இப்போது பேசுங்கள்')
+      : mode === 'arming' ? (state.lang === 'en' ? 'Mic is starting' : 'ஒலிவாங்கி தொடங்குகிறது')
       : mode === 'speak' ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
       : mode === 'tap' ? ui('tapSpeak') : ui('hold');
   }
@@ -629,7 +647,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130u';
+    tag.src = 'js/whisper.js?v=20261130v';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1349,7 +1367,7 @@ function startRecognizer(opts) {
   var epoch = state.turnEpoch || 0;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
-  var mode = TVTListen.recognitionMode({ ios: isIOS() });
+  var mode = TVTListen.recognitionMode({ ios: isIOS(), android: isAndroid() });
   rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
   if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
   rec.continuous = mode.continuous;
@@ -1382,15 +1400,29 @@ function startRecognizer(opts) {
   state.finishStopped = false;
   state.hadNomatch = false;
   state.suppressCommit = false;
+  state.micLive = false;
+  state.beeped = false;
+  state.sessionHasFinal = false;
+  state.lastInterim = '';
   setListeningUI(true, heardText());
   noteStt('ear=chrome');
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
   if (window.TVTWhisper && TVTWhisper.closeAudio) TVTWhisper.closeAudio();
-  rec.onaudiostart = function () { noteStt('audiostart'); };
+  rec.onaudiostart = function () {
+    state.micLive = true;
+    noteStt('audiostart');
+    if (!state.beeped) {
+      state.beeped = true;
+      try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* haptic only */ }
+      chime();
+    }
+    applyMicMode();
+  };
   rec.onsoundstart = function () { noteStt('soundstart'); };
   rec.onspeechstart = function () {
     state.heardSpeech = true;
     noteStt('speechstart');
+    applyMicMode();
   };
   rec.onnomatch = function () {
     state.hadNomatch = true;
@@ -1403,10 +1435,15 @@ function startRecognizer(opts) {
     state.finals = folded.text ? [folded.text] : [];
     state.interimOnly = '';
     state.bank = [];
-    var live = folded.text;
-    readResults(event).forEach(function (row) {
+    var rows = readResults(event);
+    var interim = '';
+    rows.forEach(function (row) {
       noteStt((row.isFinal ? 'final' : 'interim') + ' "' + (row.alternatives[0] || '') + '" alts="' + row.alternatives.join(' | ') + '"');
+      if (row.isFinal) state.sessionHasFinal = true;
+      else interim = row.alternatives[0] || interim;
     });
+    if (interim) state.lastInterim = interim;
+    var live = folded.text;
     if (rejectEcho(live)) return;
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
@@ -1440,6 +1477,16 @@ function startRecognizer(opts) {
         state.recRunning = false;
       }
       return;
+    }
+    if (!state.sessionHasFinal && state.lastInterim && !TVTCoach.isBlankAnswer(state.lastInterim)) {
+      var promoted = TVTListen.joinSession(state.accumulated || '', state.lastInterim);
+      noteStt('interim->final "' + state.lastInterim + '"');
+      state.draftAnswer = promoted;
+      state.finals = promoted ? [promoted] : [];
+      state.heard = true;
+      state.gotResult = true;
+      state.sessionHasFinal = true;
+      paintAnswerBox(promoted);
     }
     var mine = state.rec === rec;
     if (state.finishing || state.doneWait) {
@@ -1895,6 +1942,8 @@ function startWhisperTurn(opts) {
       return;
     }
     beginCapture();
+    state.micLive = true;
+    applyMicMode();
     if (!state.heard) armPatience();
   });
 }
@@ -2008,6 +2057,8 @@ async function submitAnswer(text, alts) {
   var session = liveSession();
   if (!question || !session) return;
   state.busy = true;
+  state.hearFlash = '';
+  applyMicMode();
   stopListening();
   clearHeard();
   TVTSpeech.cancel();
@@ -2085,6 +2136,13 @@ function handleTutorAnswer(best) {
     previousMatched: session.matchedIds || [],
     explained: !!session.explained
   });
+  state.busy = false;
+  state.hearFlash = (plan.action === 'pass' || plan.action === 'credit') ? 'yes' : 'again';
+  applyMicMode();
+  setTimeout(function () {
+    if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
+    applyMicMode();
+  }, 700);
   session.matchedIds = plan.matchedIds || [];
   session.note = (!transcript && plan.action === 'guide') ? 'no-speech' : '';
   session.chat = TVTCoach.appendHeard(session.chat, transcript, state.lang, bubbleText(plan.speech));
@@ -2781,7 +2839,7 @@ function tutorHtml() {
     chromeNoteHtml() + noteHtml(session) +
     typeHtml() +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap"><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -2852,7 +2910,7 @@ function quizHtml() {
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     chromeNoteHtml() + noteHtml(quiz) + (quiz.phase === 'ask' ? typeHtml() : '') + banner +
     '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap"><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
@@ -2931,7 +2989,7 @@ function gateHtml() {
     '<div class="hud-left" aria-hidden="true">' +
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 20, 200) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 0, 120) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
-    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/><text x="32" y="36" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">100%</text></svg>' +
+    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/><text id="gate-dial-label" x="32" y="36" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">' + pct + '%</text></svg>' +
     '</div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
     '<div class="reactor-core" aria-hidden="true"></div>' +
@@ -3005,6 +3063,8 @@ function paintGate() {
   if (tempLabel) tempLabel.textContent = pct + '%';
   var dial = document.getElementById('gate-dial');
   if (dial) dial.setAttribute('d', hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)));
+  var dialLabel = document.getElementById('gate-dial-label');
+  if (dialLabel) dialLabel.textContent = pct + '%';
   var start = document.getElementById('gate-start');
   if (start) start.hidden = !ready;
   var typing = document.getElementById('gate-type');

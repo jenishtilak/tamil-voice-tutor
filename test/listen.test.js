@@ -23,11 +23,12 @@ test('a done tap keeps interim text when Android never sent a final', function (
 });
 
 test('Android keeps listening and iOS uses one alternative', function () {
-  assert.deepEqual(listen.recognitionMode({ ios: false }), {
-    continuous: true,
+  assert.deepEqual(listen.recognitionMode({ ios: false, android: true }), {
+    continuous: false,
     interimResults: true,
     maxAlternatives: 3
   });
+  assert.equal(listen.recognitionMode({ ios: false, android: false }).continuous, true);
   assert.deepEqual(listen.recognitionMode({ ios: true }), {
     continuous: false,
     interimResults: true,
@@ -76,7 +77,7 @@ test('no-speech is ignored and one miss does not start Whisper', function () {
 });
 
 test('recognition matches the setup that heard the phone, and will not start twice', function () {
-  assert.deepEqual(listen.recognitionMode({ ios: false }), {
+  assert.deepEqual(listen.recognitionMode({ ios: false, android: false }), {
     continuous: true,
     interimResults: true,
     maxAlternatives: 3
@@ -106,6 +107,23 @@ test('the tutor\'s own words are echo and a nomatch keeps the turn open', functi
     userDone: false,
     speechStarted: true
   }, listen.PATIENCE_MS + 5), 'wait');
+});
+
+test('replayed Android results do not double the answer', function () {
+  assert.equal(listen.collapseRepeats('moon moon'), 'moon');
+  assert.equal(listen.collapseRepeats('chennai chennai'), 'chennai');
+  assert.equal(listen.collapseRepeats('the capital is the capital is'), 'the capital is');
+  var replay = listen.foldResults([
+    { isFinal: true, alternatives: ['moon'] },
+    { isFinal: true, alternatives: ['moon'] }
+  ], 'moon');
+  assert.equal(replay.text, 'moon');
+  var contained = listen.foldResults([
+    { isFinal: true, alternatives: ['chennai'] }
+  ], 'I think chennai');
+  assert.equal(contained.text, 'I think chennai');
+  var kept = listen.joinSession('', 'moon moon');
+  assert.equal(kept, 'moon');
 });
 
 test('a new turn drops the previous answer from the recogniser', function () {
