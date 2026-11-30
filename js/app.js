@@ -805,6 +805,10 @@ function isIOS() {
   return /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
+function isDesktop() {
+  return !isAndroid() && !isIOS();
+}
+
 function forceWhisper() {
   if (state.forceWhisper || state.useWhisper) return true;
   return typeof location !== 'undefined' && /(?:^|[?&])whisper=1(?:&|$)/.test(location.search || '');
@@ -834,7 +838,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z7';
+    tag.src = 'js/whisper.js?v=20261130z8';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -896,6 +900,62 @@ function ensureMic() {
       state.micDenied = true;
       return null;
     });
+}
+
+function showMicMessage(kind) {
+  if (!isDesktop()) return;
+  var text = kind === 'no-device'
+    ? 'No microphone found. Plug in a mic, or type your answer.'
+    : 'Microphone is blocked. Allow the mic in Chrome, or type your answer.';
+  var node = document.getElementById('mic-problem');
+  if (!node) {
+    node = document.createElement('p');
+    node.id = 'mic-problem';
+    node.className = 'mic-problem';
+    node.setAttribute('role', 'alert');
+    var host = document.getElementById('app');
+    if (!host) return;
+    host.insertBefore(node, host.firstChild);
+  }
+  node.hidden = false;
+  node.textContent = text;
+}
+
+function requestMicPermission() {
+  if (!isDesktop()) return Promise.resolve(true);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showMicMessage('no-device');
+    return Promise.resolve(false);
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+    stream.getTracks().forEach(function (track) { track.stop(); });
+    if (!tracks.length) {
+      showMicMessage('no-device');
+      return false;
+    }
+    state.micDenied = false;
+    var node = document.getElementById('mic-problem');
+    if (node) node.hidden = true;
+    return true;
+  }).catch(function (err) {
+    var name = err && err.name ? err.name : '';
+    state.micDenied = true;
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') showMicMessage('no-device');
+    else showMicMessage('denied');
+    return false;
+  });
+}
+
+function prepareDesktopVoice() {
+  unlockAudio();
+  if (state.uiAudio && state.uiAudio.state === 'suspended') {
+    try { state.uiAudio.resume(); } catch (err) { /* still locked */ }
+  }
+  if (window.TVTSpeech && TVTSpeech.prime) TVTSpeech.prime();
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.resume(); } catch (err) { /* ignore */ }
+  }
 }
 
 function attachWhisperLog(api) {
@@ -1652,9 +1712,6 @@ function paintHeard(text, mode) {
     el.hidden = !shown;
     el.textContent = shown;
     el.classList.toggle('is-final', kind === 'final' || state.saidMode === 'final');
-    if (shown) {
-      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (err) { /* keep going */ }
-    }
   }
   var interim = document.getElementById('interim');
   if (interim && shown) {
@@ -1770,8 +1827,13 @@ function startRecognizer(opts) {
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
   var mode = TVTListen.recognitionMode({ ios: isIOS(), android: isAndroid() });
-  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
-  if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
+  if (isDesktop()) {
+    rec.lang = state.lang === 'en' ? 'en-US' : 'ta-IN';
+    if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-US';
+  } else {
+    rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+    if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
+  }
   rec.continuous = mode.continuous;
   rec.interimResults = mode.interimResults;
   rec.maxAlternatives = mode.maxAlternatives;
@@ -1830,6 +1892,16 @@ function startRecognizer(opts) {
     noteStt('nomatch');
   };
   rec.onresult = function (event) {
+    var instant = '';
+    if (event && event.results) {
+      var ri;
+      for (ri = 0; ri < event.results.length; ri++) {
+        var piece = event.results[ri] && event.results[ri][0] && event.results[ri][0].transcript;
+        if (piece) instant += (instant ? ' ' : '') + piece;
+      }
+      instant = instant.replace(/\s+/g, ' ').trim();
+    }
+    if (instant) paintHeard(instant, 'live');
     var folded = TVTListen.foldResults(readResults(event), state.accumulated || '');
     state.draftAnswer = folded.text;
     state.alternatives = folded.alternatives || [];
@@ -1845,7 +1917,7 @@ function startRecognizer(opts) {
     });
     if (interim) state.lastInterim = interim;
     var live = folded.text;
-    if (live) paintHeard(live, rows.some(function (row) { return row.isFinal; }) ? 'final' : 'live');
+    if (live && rows.some(function (row) { return row.isFinal; })) paintHeard(live, 'final');
     if (rejectEcho(live)) return;
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
@@ -1865,6 +1937,8 @@ function startRecognizer(opts) {
     var code = event && event.error ? event.error : '';
     noteStt('error ' + (code || 'unknown'));
     if (!code || TVTListen.shouldIgnoreError(code)) return;
+    if (code === 'not-allowed' || code === 'service-not-allowed') showMicMessage('denied');
+    if (code === 'audio-capture') showMicMessage('no-device');
     if (TVTListen.shouldFallback(code, !!state.gotResult)) {
       state.listenError = code;
       switchToWhisper(code);
@@ -1976,6 +2050,7 @@ function startRecognizer(opts) {
     state.showPulse = true;
     noteStt('start failed');
     setListeningUI(false, heardText());
+    showMicMessage('denied');
     switchToWhisper('start-failed');
     return false;
   }
@@ -3388,8 +3463,9 @@ function tutorHtml() {
     '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
-    saidHtml() + hint +
+    hint +
     '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    saidHtml() +
     typeHtml() +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -3446,8 +3522,9 @@ function quizHtml() {
     '<div class="hud-gauge"><b>' + quiz.score + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
     '<div class="tag-row">' + marks + '</div>' +
-    saidHtml() + (quiz.phase === 'ask' ? typeHtml() : banner) +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div></section>';
+    (quiz.phase === 'ask' ? typeHtml() : banner) +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    saidHtml() + '</section>';
 }
 
 function quizEndHtml() {
@@ -3672,6 +3749,7 @@ function paintGate() {
 }
 
 function gateStart() {
+  prepareDesktopVoice();
   if (!(whisperLib() && whisperLib().isReady()) && !(state.gateOptimistic && !state.gateSawDownload)) return;
   var go = function () {
     state.view = 'home';
@@ -3681,16 +3759,19 @@ function gateStart() {
       startLesson();
     }
   };
-  greetThen(go);
+  state.greeted = true;
+  if (isDesktop()) requestMicPermission();
+  go();
 }
 
 function gateType() {
+  prepareDesktopVoice();
   state.typingUntilVoice = true;
   if (whisperLib() && whisperLib().deferBenchmark) whisperLib().deferBenchmark();
-  greetThen(function () {
-    state.view = 'home';
-    startLesson();
-  });
+  state.greeted = true;
+  if (isDesktop()) requestMicPermission();
+  state.view = 'home';
+  startLesson();
 }
 
 function greetThen(next) {
