@@ -44,6 +44,7 @@ var COPY = {
     copied: 'Summary copied.',
     copyLabel: 'Copy summary',
     copyLog: 'Copy log',
+    playRec: 'Play back last recording',
     loading: 'Getting the lesson ready…',
     loadFail: 'The lessons did not load. Refresh and try again.',
     hintCap: 'Hint used · maximum 2 stars',
@@ -99,6 +100,7 @@ var COPY = {
     copied: 'சுருக்கம் நகலெடுக்கப்பட்டது.',
     copyLabel: 'சுருக்கத்தை நகலெடு',
     copyLog: 'பதிவை நகலெடு',
+    playRec: 'கடைசி பதிவைக் கேள்',
     loading: 'பாடம் தயாராகிறது…',
     loadFail: 'பாடங்கள் ஏறவில்லை. மீண்டும் திறந்து பாருங்கள்.',
     hintCap: 'குறிப்பு பார்த்தாய் · அதிகபட்சம் 2 நட்சத்திரம்',
@@ -556,7 +558,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130n';
+    tag.src = 'js/whisper.js?v=20261130o';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -579,7 +581,15 @@ function ensureMic() {
   if (currentEar() !== 'whisper') return Promise.resolve(null);
   if (state.micStream) return Promise.resolve(state.micStream);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
-  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+  var audio = {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: true,
+    channelCount: 1
+  };
+  return navigator.mediaDevices.getUserMedia({ audio: audio }).catch(function () {
+    return navigator.mediaDevices.getUserMedia({ audio: true });
+  })
     .then(function (stream) {
       if (state.tutorSpeaking) {
         stream.getTracks().forEach(function (track) { track.stop(); });
@@ -752,6 +762,54 @@ function noteStt(message) {
   if (!el) return;
   el.hidden = false;
   el.textContent = state.sttLog.join('\n');
+}
+
+function rememberRecording(audio) {
+  var samples = audio && audio.samples;
+  var rate = audio && audio.sampleRate ? audio.sampleRate : 16000;
+  if (!samples || !samples.length) return;
+  var wav = encodeWav(samples, rate);
+  if (state.lastWavUrl) URL.revokeObjectURL(state.lastWavUrl);
+  state.lastWavUrl = URL.createObjectURL(wav);
+  var btn = document.getElementById('play-rec');
+  if (btn) btn.hidden = !state.debug;
+}
+
+function encodeWav(samples, rate) {
+  var length = samples.length;
+  var buffer = new ArrayBuffer(44 + length * 2);
+  var view = new DataView(buffer);
+  function write(offset, text) {
+    var i;
+    for (i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  }
+  write(0, 'RIFF');
+  view.setUint32(4, 36 + length * 2, true);
+  write(8, 'WAVE');
+  write(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  write(36, 'data');
+  view.setUint32(40, length * 2, true);
+  var i;
+  for (i = 0; i < length; i++) {
+    var value = samples[i];
+    if (value > 1) value = 1;
+    if (value < -1) value = -1;
+    view.setInt16(44 + i * 2, value < 0 ? value * 0x8000 : value * 0x7FFF, true);
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function playLastRecording() {
+  if (!state.lastWavUrl) return;
+  var audio = new Audio(state.lastWavUrl);
+  audio.play();
 }
 
 function copyLog() {
@@ -1440,18 +1498,22 @@ function finishWhisperTurn() {
       interim.hidden = false;
       interim.textContent = state.lang === 'en' ? 'Hearing that…' : 'கேட்டுக்கொண்டிருக்கிறேன்…';
     }
+    rememberRecording(audio);
     return lib.transcribe(audio, {
       language: state.lang === 'en' ? 'english' : 'tamil',
       prompt: TVTEngine.questionVocab(activeQuestion())
     }).then(function (raw) {
-      var text = TVTEngine.postCorrect(raw, activeQuestion());
-      noteStt('whisper "' + text + '"');
-      state.whisperStatus = '';
+      var meta = lib.lastMeta ? lib.lastMeta() : {};
+      if (meta && meta.peak < 0.02) showWhisperStatus('Mic is very quiet', true);
+      var text = raw && !lib.isHallucination(raw) ? TVTEngine.postCorrect(raw, activeQuestion()) : '';
+      noteStt('whisper "' + (raw || '') + '"');
       silenceForSpeech();
-      if (TVTCoach.isBlankAnswer(text)) {
-        hearUnclear();
+      if (meta && meta.quiet) showWhisperStatus('Mic is very quiet', true);
+      if (TVTCoach.isBlankAnswer(text) || (lib.isHallucination && lib.isHallucination(raw))) {
+        hearNothing();
         return null;
       }
+      state.whisperStatus = '';
       state.engineUsed = 'whisper';
       paintEar();
       submitAnswer(text, []);
@@ -2441,6 +2503,7 @@ function tutorHtml() {
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
+    '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint"><span class="bulb">' + icon('bulb') + '</span>' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -2508,6 +2571,7 @@ function quizHtml() {
     '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
     '<p id="interim" class="interim" hidden></p>' +
     '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
+    '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
     '<pre id="stt-log" class="stt-log" hidden></pre>' +
     (quiz.phase === 'ask' ? typeHtml() : '') +
     '<p class="fine">' + esc(ui('today')) + ': ' + dailyBest() + '</p>' + footer();
@@ -2618,6 +2682,7 @@ function onClick(event) {
   if (action === 'send-parent') { event.preventDefault(); shareSummary(); return; }
   if (action === 'copy-summary') { copySummary(); return; }
   if (action === 'copy-log') { copyLog(); return; }
+  if (action === 'play-rec') { playLastRecording(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
   if (action === 'play-summary') { event.preventDefault(); playSummary(); return; }
   if (action === 'play-again') { playAgain(); return; }

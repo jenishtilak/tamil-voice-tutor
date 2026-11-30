@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>mic harness</title>
+</head>
+<body>
+  <button id="go" type="button">Start</button>
+  <pre id="log"></pre>
+  <pre id="out">waiting</pre>
+  <script src="../js/whisper.js"></script>
+  <script>
+    var logEl = document.getElementById('log');
+    var outEl = document.getElementById('out');
+    function add(line) { logEl.textContent += line + '\n'; }
+    TVTWhisper.setLogger(add);
+    document.getElementById('go').addEventListener('click', function () {
+      navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: true,
+          channelCount: 1
+        }
+      }).then(function (stream) {
+        add('got stream tracks=' + stream.getAudioTracks().length);
+        var cap = TVTWhisper.startPcmCapture(stream, function () {});
+        setTimeout(function () {
+          cap.stop().then(function (audio) {
+            add('captured samples=' + (audio.samples ? audio.samples.length : 0) + ' rate=' + audio.sampleRate);
+            return TVTWhisper.transcribe(audio, { language: 'english' });
+          }).then(function (text) {
+            outEl.textContent = text || '(empty)';
+            document.title = 'DONE';
+            stream.getTracks().forEach(function (track) { track.stop(); });
+          }).catch(function (err) {
+            outEl.textContent = 'ERROR ' + (err && err.message ? err.message : err);
+            document.title = 'ERROR';
+          });
+        }, 4500);
+      }).catch(function (err) {
+        outEl.textContent = 'MIC ' + (err && err.message ? err.message : err);
+        document.title = 'ERROR';
+      });
+    });
+  </script>
+</body>
+</html>

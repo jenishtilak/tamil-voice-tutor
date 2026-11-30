@@ -5,6 +5,7 @@
    phones never finish decoding one. */
 (function (root) {
   var MODEL = 'Xenova/whisper-base';
+  var TINY = 'Xenova/whisper-tiny';
   var TRANSCRIBE_MS = 30000;
   var pipelinePromise = null;
   var ready = false;
@@ -186,8 +187,10 @@
       var samples = decoded.getChannelData(0);
       log('decode ok samples=' + samples.length + ' sampleRate=' + rate);
       try { ctx.close(); } catch (err) { /* already closed */ }
+      logStats('audio before', samples);
       var out = resampleLinear(samples, rate, 16000);
       log('resample ok samples=' + out.length + ' sampleRate=16000');
+      logStats('audio after', out);
       return out;
     }).catch(function (err) {
       try { ctx.close(); } catch (closeErr) { /* already closed */ }
@@ -196,26 +199,155 @@
     });
   }
 
+  function audioStats(samples) {
+    var n = samples ? samples.length : 0;
+    var peak = 0;
+    var sum = 0;
+    var nonzero = 0;
+    var i;
+    var value;
+    for (i = 0; i < n; i++) {
+      value = samples[i];
+      if (value < 0) value = -value;
+      if (value > peak) peak = value;
+      if (value > 0.00001) nonzero += 1;
+      sum += samples[i] * samples[i];
+    }
+    var rms = n ? Math.sqrt(sum / n) : 0;
+    return {
+      peak: peak,
+      rms: rms,
+      dbfs: rms > 0 ? 20 * Math.log(rms) / Math.LN10 : -100,
+      nonzero: nonzero,
+      fraction: n ? nonzero / n : 0,
+      length: n
+    };
+  }
+
+  function logStats(label, samples) {
+    var stats = audioStats(samples);
+    log(label + ' peak=' + stats.peak.toFixed(4) + ' rms=' + stats.dbfs.toFixed(1) + 'dBFS nonzero=' + (100 * stats.fraction).toFixed(1) + '% n=' + stats.length);
+    return stats;
+  }
+
+  function frameRms(samples, start, end) {
+    var sum = 0;
+    var i;
+    for (i = start; i < end; i++) sum += samples[i] * samples[i];
+    return Math.sqrt(sum / Math.max(1, end - start));
+  }
+
+  function trimSilence(samples, rate) {
+    var frame = Math.max(1, Math.round((rate || 16000) * 0.02));
+    var first = 0;
+    var last = samples.length;
+    var i;
+    var found = false;
+    for (i = 0; i + frame <= samples.length; i += frame) {
+      if (frameRms(samples, i, i + frame) >= 0.015) {
+        first = i;
+        found = true;
+        break;
+      }
+    }
+    if (!found) return new Float32Array(0);
+    for (i = Math.max(0, samples.length - frame); i >= 0; i -= frame) {
+      if (frameRms(samples, i, Math.min(samples.length, i + frame)) >= 0.015) {
+        last = Math.min(samples.length, i + frame);
+        break;
+      }
+    }
+    if (last <= first) return new Float32Array(0);
+    return samples.slice(first, last);
+  }
+
+  function peakNormalize(samples) {
+    var stats = audioStats(samples);
+    if (!samples.length || stats.peak < 0.000001) return samples;
+    var gain = Math.min(20, 0.9 / stats.peak);
+    if (gain === 1) return samples;
+    var out = new Float32Array(samples.length);
+    var i;
+    for (i = 0; i < samples.length; i++) {
+      var value = samples[i] * gain;
+      if (value > 1) value = 1;
+      if (value < -1) value = -1;
+      out[i] = value;
+    }
+    return out;
+  }
+
+  function conditionClip(samples, rate) {
+    var clipped = trimSilence(samples, rate || 16000);
+    var max = Math.floor((rate || 16000) * 8);
+    if (clipped.length > max) clipped = clipped.slice(0, max);
+    return peakNormalize(clipped);
+  }
+
+  function isHallucination(text) {
+    var cleaned = String(text || '').toLowerCase();
+    cleaned = cleaned.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
+    cleaned = cleaned.replace(/[.!?,:'"]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return /\[[^\]]+\]|\([^)]+\)/.test(String(text || ''));
+    var bad = {
+      'thank you': true,
+      'thank you for watching': true,
+      'thanks for watching': true,
+      'thanks for listening': true,
+      'you': true,
+      'blank audio': true,
+      'inaudible': true,
+      'music': true,
+      'silence': true,
+      'bye': true,
+      'goodbye': true,
+      'subtitles by': true
+    };
+    return !!bad[cleaned];
+  }
+
+  var lastMeta = { quiet: false, peak: 0 };
+
   function prepare16k(audio) {
     var samples = audio && audio.samples;
     if (samples && samples.length) {
       var rate = audio.sampleRate || 16000;
       log('pcm start samples=' + samples.length + ' sampleRate=' + rate);
+      logStats('audio before', samples);
       var out = resampleLinear(samples, rate, 16000);
       log('resample ok samples=' + out.length + ' sampleRate=16000');
-      return Promise.resolve(out);
+      logStats('audio after', out);
+      return Promise.resolve(finishClip(out));
     }
     var blob = audio && audio.blob ? audio.blob : audio;
     if (!blob || !blob.size) return Promise.reject(new Error('no audio samples'));
-    return withTimeout(decodeBlob(blob), 8000, 'decode');
+    return withTimeout(decodeBlob(blob), 8000, 'decode').then(finishClip);
+  }
+
+  function finishClip(samples) {
+    var before = audioStats(samples);
+    if (before.peak < 0.02) {
+      log('Mic is very quiet');
+      lastMeta = { quiet: true, peak: before.peak };
+      return new Float32Array(0);
+    }
+    var ready = conditionClip(samples, 16000);
+    logStats('audio trimmed', ready);
+    if (!ready.length || ready.length < 1600) {
+      lastMeta = { quiet: true, peak: before.peak };
+      return new Float32Array(0);
+    }
+    lastMeta = { quiet: false, peak: before.peak };
+    return ready;
   }
 
   function runTranscribe(pipe, audio, options) {
     var started = Date.now();
     var opts = options || {};
     return prepare16k(audio).then(function (samples) {
-      if (!samples || samples.length < 1600) {
-        throw new Error('audio too short (' + (samples ? samples.length : 0) + ' samples)');
+      if (lastMeta.quiet || !samples || samples.length < 1600) {
+        log('skip transcribe no speech energy');
+        return '';
       }
       var call = {
         language: opts.language || 'tamil',
@@ -225,7 +357,20 @@
       log('transcribe start samples=' + samples.length + ' lang=' + call.language);
       return withTimeout(pipe(samples, call), TRANSCRIBE_MS, 'transcribe').then(function (result) {
         var text = String(result && result.text || '').trim();
-        log('transcribe ok ' + (Date.now() - started) + 'ms "' + text + '"');
+        var elapsed = Date.now() - started;
+        log('transcribe ok ' + elapsed + 'ms "' + text + '"');
+        if (elapsed > 8000 && MODEL === 'Xenova/whisper-base') {
+          log('model slow ' + elapsed + 'ms, switching to whisper-tiny');
+          MODEL = TINY;
+          pipelinePromise = null;
+          ready = false;
+          warmUp();
+        }
+        if (isHallucination(text)) {
+          log('hallucination ignored "' + text + '"');
+          lastMeta.hallucination = true;
+          return '';
+        }
         return text;
       });
     }).catch(function (err) {
@@ -348,25 +493,43 @@
       };
     }
     ctx = new AC();
-    source = ctx.createMediaStreamSource(stream);
     var sampleRate = ctx.sampleRate || 48000;
-    log('pcm capture start sampleRate=' + sampleRate);
+    log('pcm capture start sampleRate=' + sampleRate + ' ctx.state=' + ctx.state);
     var workletReady = false;
     var usingScript = false;
     function armProcessor() {
-      if (workletReady || usingScript) return;
+      if (workletReady || usingScript || !source) return;
       usingScript = true;
       stopProcessor = startScriptProcessor(ctx, source, chunks, onSpeech);
-      log('pcm script processor');
+      log('pcm script processor connected source->processor->mute->destination');
     }
-    if (ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function') {
+    function connectGraph() {
+      log('pcm ctx.state=' + ctx.state);
+      source = ctx.createMediaStreamSource(stream);
+      if (!(ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function')) {
+        armProcessor();
+        return;
+      }
       var code = [
         'class PcmProcessor extends AudioWorkletProcessor {',
         '  process(inputs) {',
-        '    var ch = inputs[0] && inputs[0][0];',
-        '    if (ch && ch.length) {',
-        '      var copy = new Float32Array(ch.length);',
-        '      copy.set(ch);',
+        '    var channels = inputs[0] || [];',
+        '    var best = null;',
+        '    var bestPeak = 0;',
+        '    var c, i, a, peak, ch;',
+        '    for (c = 0; c < channels.length; c++) {',
+        '      ch = channels[c];',
+        '      if (!ch || !ch.length) continue;',
+        '      peak = 0;',
+        '      for (i = 0; i < ch.length; i++) {',
+        '        a = ch[i] < 0 ? -ch[i] : ch[i];',
+        '        if (a > peak) peak = a;',
+        '      }',
+        '      if (!best || peak > bestPeak) { best = ch; bestPeak = peak; }',
+        '    }',
+        '    if (best && best.length) {',
+        '      var copy = new Float32Array(best.length);',
+        '      copy.set(best);',
         '      this.port.postMessage(copy);',
         '    }',
         '    return true;',
@@ -376,16 +539,19 @@
       ].join('\n');
       var url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
       ctx.audioWorklet.addModule(url).then(function () {
-        if (workletReady) return;
+        if (workletReady || !source) return;
         if (usingScript) {
           stopProcessor();
           usingScript = false;
         }
         var node = new AudioWorkletNode(ctx, 'pcm-processor');
         node.port.onmessage = function (event) {
-          if (!(event.data && event.data.length)) return;
-          chunks.push(event.data);
-          if (onSpeech && rmsOf(event.data) >= 0.02) onSpeech();
+          var incoming = event.data;
+          if (!(incoming && incoming.length)) return;
+          var copy = new Float32Array(incoming.length);
+          copy.set(incoming);
+          chunks.push(copy);
+          if (onSpeech && rmsOf(copy) >= 0.02) onSpeech();
         };
         var mute = ctx.createGain();
         mute.gain.value = 0;
@@ -394,10 +560,11 @@
         mute.connect(ctx.destination);
         workletReady = true;
         stopProcessor = function () {
+          try { node.port.onmessage = null; } catch (err) { /* already stopped */ }
           try { node.disconnect(); } catch (err) { /* already stopped */ }
           try { mute.disconnect(); } catch (err) { /* already stopped */ }
         };
-        log('pcm worklet');
+        log('pcm worklet connected source->node->mute->destination ctx.state=' + ctx.state);
         URL.revokeObjectURL(url);
       }).catch(function (err) {
         log('pcm worklet error ' + messageOf(err));
@@ -406,9 +573,12 @@
       setTimeout(function () {
         if (!workletReady) armProcessor();
       }, 700);
-    } else {
-      armProcessor();
     }
+    var resume = ctx.resume ? ctx.resume() : Promise.resolve();
+    Promise.resolve(resume).then(connectGraph, function (err) {
+      log('pcm resume error ' + messageOf(err));
+      connectGraph();
+    });
     return {
       stop: function () {
         stopProcessor();
@@ -434,6 +604,10 @@
     lastError: function () { return failMessage; },
     setLogger: function (fn) { logger = typeof fn === 'function' ? fn : function () {}; },
     resampleTo16k: function (samples, fromRate) { return resampleLinear(samples, fromRate, 16000); },
+    audioStats: audioStats,
+    conditionClip: function (samples, rate) { return conditionClip(samples, rate || 16000); },
+    isHallucination: isHallucination,
+    lastMeta: function () { return lastMeta; },
     transcribe: transcribe,
     startPcmCapture: startPcmCapture,
     closeAudio: function () {}
