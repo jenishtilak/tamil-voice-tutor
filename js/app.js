@@ -23,6 +23,7 @@ var COPY = {
     revise: 'Revise',
     home: 'Home',
     soon: 'Soon',
+    emptyClass: 'No lessons in this class yet.',
     today: "Today's best",
     streak: 'Streak',
     score: 'Score',
@@ -80,6 +81,7 @@ var COPY = {
     revise: 'திருத்து',
     home: 'முகப்பு',
     soon: 'விரைவில்',
+    emptyClass: 'இந்த வகுப்பில் பாடம் இல்லை.',
     today: 'இன்றைய அதிகபட்சம்',
     streak: 'தொடர்ச்சி',
     score: 'மதிப்பெண்',
@@ -647,7 +649,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130v';
+    tag.src = 'js/whisper.js?v=20261130w';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -835,6 +837,63 @@ function releaseMic() {
     state.micStream.getTracks().forEach(function (track) { track.stop(); });
     state.micStream = null;
   }
+}
+
+function releaseRecognizer() {
+  return new Promise(function (resolve) {
+    state.speakGen = (state.speakGen || 0) + 1;
+    try { TVTSpeech.cancel(); } catch (err) { /* nothing speaking */ }
+    clearListenTimers();
+    if (state.restartTimer) clearTimeout(state.restartTimer);
+    state.restartTimer = null;
+    state.queuedStart = null;
+    var rec = state.rec;
+    var running = !!(rec && state.recRunning);
+    function done() {
+      var reset = TVTListen.resetListenFlags({
+        recRunning: running,
+        holding: state.holding
+      });
+      state.rec = null;
+      state.recRunning = reset.recRunning;
+      state.holding = reset.holding;
+      state.userDone = reset.userDone;
+      state.suppressCommit = reset.suppressCommit;
+      state.suppressRec = null;
+      state.doneCommitted = false;
+      state.finalizing = false;
+      state.finishing = false;
+      state.busy = false;
+      state.tutorSpeaking = false;
+      state.hearFlash = '';
+      state.lastTutorLine = reset.lastTutorLine;
+      state.micLive = reset.micLive;
+      state.heardSpeech = reset.heardSpeech;
+      state.lastInterim = '';
+      state.sessionHasFinal = false;
+      state.beeped = false;
+      clearHeard();
+      state.userDone = false;
+      resolve(reset);
+    }
+    if (!running) {
+      done();
+      return;
+    }
+    var finished = false;
+    function finish() {
+      if (finished) return;
+      finished = true;
+      try { rec.onend = null; rec.onresult = null; rec.onerror = null; rec.onnomatch = null; } catch (err) { /* already gone */ }
+      done();
+    }
+    rec.onend = finish;
+    try { rec.stop(); } catch (err) {
+      try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* already stopped */ }
+      finish();
+    }
+    setTimeout(finish, 450);
+  });
 }
 
 function stopListening() {
@@ -2490,19 +2549,29 @@ function rememberSelection() {
   });
 }
 
+function classHasLessons(cls) {
+  return !!(cls && cls.subjects && cls.subjects.length && cls.subjects[0].lessons && cls.subjects[0].lessons.length);
+}
+
 function pickClass(id) {
   var cls = null;
   var i;
   for (i = 0; i < state.content.classes.length; i++) {
     if (state.content.classes[i].id === id) cls = state.content.classes[i];
   }
-  if (!cls || !cls.subjects || !cls.subjects.length) return;
+  if (!classHasLessons(cls)) {
+    state.emptyClass = id || state.classId;
+    state.sheet = null;
+    render();
+    return;
+  }
+  state.emptyClass = '';
   state.classId = cls.id;
   state.subjectId = cls.subjects[0].id;
   state.lessonId = cls.subjects[0].lessons[0].id;
   state.sheet = null;
   rememberSelection();
-  render();
+  startLesson();
 }
 
 function pickSubject(id) {
@@ -2513,12 +2582,18 @@ function pickSubject(id) {
   for (i = 0; i < loc.cls.subjects.length; i++) {
     if (loc.cls.subjects[i].id === id) sub = loc.cls.subjects[i];
   }
-  if (!sub) return;
+  if (!sub || !sub.lessons || !sub.lessons.length) {
+    state.emptyClass = state.classId;
+    state.sheet = null;
+    render();
+    return;
+  }
+  state.emptyClass = '';
   state.subjectId = sub.id;
   state.lessonId = sub.lessons[0].id;
   state.sheet = null;
   rememberSelection();
-  render();
+  startLesson();
 }
 
 function pickLesson(id) {
@@ -2526,10 +2601,11 @@ function pickLesson(id) {
   if (!found) return;
   state.classId = found.cls.id;
   state.subjectId = found.sub.id;
+  state.emptyClass = '';
   state.lessonId = found.lesson.id;
   state.sheet = null;
   rememberSelection();
-  render();
+  startLesson();
 }
 
 function freshAskSession(showType) {
@@ -2549,25 +2625,33 @@ function freshAskSession(showType) {
 }
 
 function startLesson() {
-  state.speakGen += 1;
   TVTSpeech.prime();
-  silenceForSpeech();
-  if (currentEar() === 'whisper') {
-    loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
+  var bundle = currentBundle();
+  var lesson = bundle && bundle.lesson;
+  if (!lesson || !lesson.questions || !lesson.questions.length) {
+    state.emptyClass = state.classId;
+    state.view = 'home';
+    state.sheet = null;
+    render();
+    return;
   }
-  stopListening();
-  TVTSpeech.cancel();
-  cleanupQuizTimers();
-  state.quiz = null;
-  var lesson = currentBundle().lesson;
-  state.tutor = freshAskSession(!TVTSpeech.recognitionSupported());
-  state.tutor.lessonId = lesson.id;
-  state.tutor.index = 0;
-  state.tutor.results = [];
-  state.view = 'tutor';
-  state.sheet = null;
-  rememberSelection();
-  askCurrentQuestion();
+  state.emptyClass = '';
+  releaseRecognizer().then(function () {
+    if (currentEar() === 'whisper') {
+      loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
+    }
+    cleanupQuizTimers();
+    state.quiz = null;
+    state.tutor = freshAskSession(!TVTSpeech.recognitionSupported());
+    state.tutor.lessonId = lesson.id;
+    state.tutor.index = 0;
+    state.tutor.results = [];
+    state.tutor.chat = [];
+    state.view = 'tutor';
+    state.sheet = null;
+    rememberSelection();
+    askCurrentQuestion();
+  });
 }
 
 function startQuiz() {
@@ -2741,6 +2825,33 @@ function errorHtml() {
     '<button class="go" type="button" data-action="reload">' + esc(ui('retry')) + '</button>' + footer();
 }
 
+function pickerHtml() {
+  if (!state.content) return '';
+  var classOpts = classesSorted().map(function (cls) {
+    var open = classHasLessons(cls);
+    return '<option value="' + esc(cls.id) + '"' + (cls.id === state.classId ? ' selected' : '') + '>' +
+      esc(t(cls.label)) + (open ? '' : ' · ' + esc(ui('soon'))) + '</option>';
+  }).join('');
+  var loc = currentBundle();
+  var subjectOpts = '';
+  var lessonOpts = '';
+  if (loc && loc.cls && loc.cls.subjects) {
+    subjectOpts = loc.cls.subjects.map(function (sub) {
+      return '<option value="' + esc(sub.id) + '"' + (sub.id === state.subjectId ? ' selected' : '') + '>' + esc(t(sub.label)) + '</option>';
+    }).join('');
+    lessonOpts = (loc.sub.lessons || []).map(function (lesson) {
+      var name = (state.lang === 'en' ? 'Lesson ' : 'பாடம் ') + lesson.number;
+      return '<option value="' + esc(lesson.id) + '"' + (lesson.id === state.lessonId ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+  }
+  return '<div class="picks">' +
+    '<label>' + esc(ui('classes')) + '<select id="class-select">' + classOpts + '</select></label>' +
+    (subjectOpts ? '<label>' + esc(ui('subjects')) + '<select id="subject-select">' + subjectOpts + '</select></label>' : '') +
+    (lessonOpts ? '<label>' + esc(ui('lessons')) + '<select id="lesson-select">' + lessonOpts + '</select></label>' : '') +
+    (state.emptyClass ? '<p class="note" id="empty-class">' + esc(ui('emptyClass')) + '</p>' : '') +
+    '</div>';
+}
+
 function homeHtml() {
   var loc = currentBundle();
   var cls = loc.cls;
@@ -2761,6 +2872,7 @@ function homeHtml() {
     esc(state.useWhisper ? (state.lang === 'en' ? 'Using Whisper' : 'விஸ்பர் இயக்கத்தில்') : (state.lang === 'en' ? 'Use Whisper' : 'விஸ்பர் பயன்படுத்து')) +
     '</button></header>' +
     '<h1 class="title">' + esc(ui('pick')) + '<span class="spark">' + icon('spark') + '</span></h1>' +
+    pickerHtml() +
     '<button type="button" class="choice choice-class" data-action="sheet" data-sheet="class">' +
     '<span class="choice-ico">' + icon('book') + '</span><span class="choice-copy"><strong>' + esc(t(cls.label)) + '</strong></span></button>' +
     '<button type="button" class="choice choice-subject" data-action="sheet" data-sheet="subject">' +
@@ -2832,6 +2944,7 @@ function tutorHtml() {
     '<p id="engine-used" class="engine-used" hidden></p>' +
     '<p id="engine-debug" class="engine-debug" hidden></p>' +
     '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
+    pickerHtml() +
     '<p class="hud-read" id="hud-read"></p>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
@@ -3241,6 +3354,17 @@ function bind() {
   }
   var form = document.getElementById('type-form');
   if (form) form.addEventListener('submit', onTypeSubmit);
+  ['class-select', 'subject-select', 'lesson-select'].forEach(function (id) {
+    var select = document.getElementById(id);
+    if (!select) return;
+    function onPick() {
+      if (id === 'class-select') pickClass(select.value);
+      else if (id === 'subject-select') pickSubject(select.value);
+      else pickLesson(select.value);
+    }
+    select.addEventListener('change', onPick);
+    select.addEventListener('input', onPick);
+  });
   var typed = document.getElementById('type-input');
   if (typed) {
     typed.addEventListener('input', function () {

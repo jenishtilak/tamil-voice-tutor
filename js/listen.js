@@ -214,6 +214,25 @@
     return error === 'not-allowed' || error === 'service-not-allowed' || error === 'network' || error === 'audio-capture' || error === 'language-not-supported' || error === 'start-failed';
   }
 
+  function resetListenFlags(session) {
+    var live = !!(session && (session.recRunning || session.holding));
+    return {
+      abort: live,
+      recRunning: false,
+      holding: false,
+      userDone: false,
+      suppressCommit: false,
+      restartTimer: null,
+      submitted: false,
+      lastTutorLine: '',
+      accumulated: '',
+      draftAnswer: '',
+      micLive: false,
+      heardSpeech: false,
+      then: 'speak-and-listen'
+    };
+  }
+
   function canStart(session) {
     return !(session && session.recRunning);
   }
@@ -253,6 +272,7 @@
     decide: decide,
     shouldRestart: shouldRestart,
     recognitionMode: recognitionMode,
+    resetListenFlags: resetListenFlags,
     canStart: canStart
   };
 });

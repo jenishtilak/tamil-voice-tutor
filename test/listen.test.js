@@ -126,6 +126,35 @@ test('replayed Android results do not double the answer', function () {
   assert.equal(kept, 'moon');
 });
 
+test('a class change mid-listen resets the ear and listens again', function () {
+  var live = {
+    recRunning: true,
+    holding: true,
+    userDone: false,
+    suppressCommit: true,
+    submitted: true,
+    lastTutorLine: 'What is the capital?',
+    accumulated: 'moon',
+    draftAnswer: 'moon',
+    micLive: true,
+    heardSpeech: true
+  };
+  var next = listen.resetListenFlags(live);
+  assert.equal(next.abort, true);
+  assert.equal(next.recRunning, false);
+  assert.equal(next.holding, false);
+  assert.equal(next.userDone, false);
+  assert.equal(next.suppressCommit, false);
+  assert.equal(next.restartTimer, null);
+  assert.equal(next.submitted, false);
+  assert.equal(next.lastTutorLine, '');
+  assert.equal(next.accumulated, '');
+  assert.equal(next.micLive, false);
+  assert.equal(next.heardSpeech, false);
+  assert.equal(next.then, 'speak-and-listen');
+  assert.equal(listen.canStart({ recRunning: next.recRunning }), true);
+});
+
 test('a new turn drops the previous answer from the recogniser', function () {
   var fresh = listen.blankTranscript();
   assert.equal(fresh.draftAnswer, '');
