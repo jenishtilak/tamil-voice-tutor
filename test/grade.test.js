@@ -138,12 +138,39 @@ test('a one-word moon answer scores and a wrong word does not', function () {
     return found;
   }
   var moon = question('c5-sci-l1-q2');
-  ['moon', 'mon', 'moon.', 'the moon', 'நிலா', 'நிலவு', 'சந்திரன்'].forEach(function (text) {
+  ['moon', 'moon.', 'the moon', 'நிலா', 'நிலவு', 'சந்திரன்'].forEach(function (text) {
     var result = grade.gradeAnswer(moon, text);
     assert.ok(result.stars >= 2, text + ' -> ' + result.stars);
   });
+  assert.equal(grade.gradeAnswer(moon, 'mon').stars, 0, 'mon');
   ['banana', 'sun', 'earth', 'tiger'].forEach(function (text) {
     assert.equal(grade.gradeAnswer(moon, text).stars, 0, text);
+  });
+});
+
+test('every Class 1 question accepts its answer and rejects hint words and other numbers', function () {
+  var coach = require('../js/coach.js');
+  var wrong = {
+    'c1-evs-l1-q1': ['3', '4', 'three', 'four', 'eyes, ears', 'Eyes, ears, nose, tongue and skin', 'கண், காது, மூக்கு, நாக்கு, தோல்'],
+    'c1-evs-l1-q2': ['ears', 'nose', 'five', '3', 'cow', 'two'],
+    'c1-evs-l1-q3': ['moo', 'bee', '3', 'eyes', 'farm'],
+    'c1-evs-l1-q4': ['5', 'five', '4', 'saffron', 'white', 'green', 'காவி, வெள்ளை, பச்சை']
+  };
+  eachQuestion(function (question) {
+    if (question.id.indexOf('c1-') !== 0) return;
+    ['ta', 'en'].forEach(function (lang) {
+      var ok = grade.gradeAnswer(question, question.answer[lang]);
+      assert.ok(ok.stars >= 2, question.id + ' ' + lang);
+      var plan = coach.planReply({ question: question, transcript: question.answer.en, attempt: 0, previousMatched: [] });
+      assert.equal(plan.feedback, 'correct', question.id);
+    });
+    (wrong[question.id] || []).forEach(function (text) {
+      var result = grade.gradeAnswer(question, text);
+      assert.ok(result.stars < 2, question.id + ' wrong "' + text + '" -> ' + result.stars);
+      var plan = coach.planReply({ question: question, transcript: text, attempt: 0, previousMatched: [] });
+      assert.notEqual(plan.feedback, 'correct', question.id + ' ' + text);
+      assert.equal(plan.feedback, 'try-again', question.id + ' ' + text + ' ' + plan.feedback);
+    });
   });
 });
 

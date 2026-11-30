@@ -12,7 +12,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTGrade = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var HIT = 0.88;
+  var HIT = 0.92;
   var STOP = {
     a: 1, an: 1, the: 1, is: 1, are: 1, was: 1, were: 1, be: 1, of: 1, to: 1, in: 1,
     on: 1, for: 1, and: 1, or: 1, what: 1, which: 1, who: 1, how: 1, many: 1, there: 1,
@@ -266,25 +266,20 @@
     if (!token || !alias) return 0;
     var tokenNum = numberValue(token);
     var aliasNum = numberValue(alias);
-    if (tokenNum != null) token = tokenNum;
-    if (aliasNum != null) alias = aliasNum;
-    if (/^\d+$/.test(token) || /^\d+$/.test(alias)) return token === alias ? 1 : 0;
-    if (token === alias) return 1;
-    if (token.indexOf(alias) === 0 && token.length >= alias.length + 2) return 0;
-    if (alias.indexOf(token) === 0 && alias.length >= token.length + 2) return 0;
-    var dist = levenshtein(token, alias);
-    var allowed = Math.max(token.length, alias.length) <= 6 ? 1 : 2;
-    if (dist > 0 && dist <= allowed) {
-      return Math.max(HIT, 1 - dist / Math.max(token.length, alias.length));
+    if (tokenNum != null || aliasNum != null) {
+      return tokenNum != null && aliasNum != null && tokenNum === aliasNum ? 1 : 0;
     }
-    if (latin(token) && latin(alias) && token.length >= 4 && alias.length >= 4) {
-      var jw = jaroWinkler(token, alias);
-      if (jw >= HIT) return jw;
-      if (proper) {
-        var left = skeleton(token);
-        var right = skeleton(alias);
-        if (left && left === right && left.length >= 4 && Math.abs(token.length - alias.length) <= 2) return 0.9;
-      }
+    if (token === alias) return 1;
+    if (token.length <= 4 || alias.length <= 4) return 0;
+    if (token.indexOf(alias) === 0 || alias.indexOf(token) === 0) return 0;
+    if (!(latin(token) && latin(alias))) return 0;
+    var jw = jaroWinkler(token, alias);
+    var need = Math.max(token.length, alias.length) >= 8 ? HIT : 0.94;
+    if (jw >= need) return jw;
+    if (proper) {
+      var left = skeleton(token);
+      var right = skeleton(alias);
+      if (left && left === right && left.length >= 5 && Math.abs(token.length - alias.length) <= 1 && jw >= 0.9) return jw;
     }
     return 0;
   }
@@ -316,7 +311,7 @@
     return list;
   }
 
-  function scoreAlias(tokens, live, alias, proper) {
+  function scoreAlias(tokens, live, alias, proper, asked) {
     var parts = alias.split(' ').filter(Boolean);
     var usable = live && live.length ? live : [];
     if (!parts.length) return { score: 0, token: '' };
@@ -339,7 +334,7 @@
       var names = [];
       var ok = true;
       parts.forEach(function (part) {
-        if (STOP[part] || tooShort(part)) return;
+        if (STOP[part]) return;
         var partBest = 0;
         var partToken = '';
         usable.forEach(function (tok) {
@@ -349,9 +344,12 @@
             partToken = tok;
           }
         });
-        if (partBest < HIT) ok = false;
-        scores.push(partBest);
-        if (partToken) names.push(partToken);
+        if (partBest < HIT) {
+          if (!(asked && asked[part])) ok = false;
+        } else {
+          scores.push(partBest);
+          if (partToken) names.push(partToken);
+        }
       });
       if (ok && scores.length) {
         var low = scores[0];
@@ -361,15 +359,15 @@
     }
 
     var target = parts.join('');
-    if (target.length >= 4 && tokens && tokens.length) {
+    if (target.length >= 5 && usable.length) {
       var widths = [parts.length];
       if (parts.length === 1) widths.push(2);
       widths.forEach(function (need) {
         var start;
-        if (need > tokens.length) return;
-        for (start = 0; start + need <= tokens.length; start++) {
-          var joined = tokens.slice(start, start + need).join('');
-          if (joined === target) keep(0.95, joined);
+        if (need > usable.length) return;
+        for (start = 0; start + need <= usable.length; start++) {
+          var joined = usable.slice(start, start + need).join('');
+          if (joined === target) keep(1, joined);
           else if (Math.abs(joined.length - target.length) <= 1) {
             var squash = tokenSimilarity(joined, target, proper);
             if (squash >= HIT) keep(squash, joined);
@@ -380,12 +378,12 @@
     return { score: best, token: bestToken };
   }
 
-  function pointScore(tokens, live, point) {
+  function pointScore(tokens, live, point, asked) {
     var aliases = aliasesOf(point);
     var proper = isProperPoint(point);
     var best = { score: 0, token: '', alias: '' };
     for (var i = 0; i < aliases.length; i++) {
-      var found = scoreAlias(tokens, live, aliases[i], proper);
+      var found = scoreAlias(tokens, live, aliases[i], proper, asked);
       if (found.score > best.score) {
         best = { score: found.score, token: found.token, alias: aliases[i] };
       }
@@ -406,7 +404,9 @@
     var set = {};
     ((question && question.keyPoints) || []).forEach(function (point) {
       aliasesOf(point).forEach(function (alias) {
-        if (alias.indexOf(' ') === -1) set[alias] = true;
+        alias.split(' ').forEach(function (part) {
+          if (part && !STOP[part]) set[part] = true;
+        });
       });
     });
     return set;
@@ -416,8 +416,9 @@
     var asked = questionWordSet(question);
     var aliases = aliasWordSet(question);
     return tokens.filter(function (token) {
+      if (asked[token]) return false;
       if (aliases[token]) return true;
-      if (tooShort(token) || STOP[token] || asked[token]) return false;
+      if (tooShort(token) || STOP[token]) return false;
       return true;
     });
   }
@@ -432,11 +433,11 @@
       if (item.hit && item.score < minHit) minHit = item.score;
     });
     if (detail.length === 1) {
-      if (best >= 0.9) return 3;
+      if (best >= 0.96) return 3;
       if (best >= HIT) return 2;
       return 0;
     }
-    if (hits.length === detail.length && minHit >= 0.88) return 3;
+    if (hits.length === detail.length && minHit >= 0.96) return 3;
     if (hits.length === detail.length) return 2;
     if (hits.length > 0) return 1;
     return 0;
@@ -462,9 +463,10 @@
     var text = normalize(transcript);
     var tokens = withNumberForms(tokensOf(text));
     var points = (question && question.keyPoints) || [];
+    var asked = questionWordSet(question);
     var live = text ? liveTokens(tokens, question) : [];
     var detail = points.map(function (point) {
-      var found = text ? pointScore(tokens, live, point) : { score: 0, token: '', alias: '' };
+      var found = text ? pointScore(tokens, live, point, asked) : { score: 0, token: '', alias: '' };
       return {
         id: point.id,
         score: found.score,

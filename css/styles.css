@@ -1023,3 +1023,60 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
 @media (prefers-reduced-motion: reduce) {
   .spin-a, .spin-b, .spin-c, .sweep, .gate.is-loading .eye, .gate.is-ready .bot { animation: none; }
 }
+html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
+.app-shell.fit-screen {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+}
+.lesson, .pick {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  gap: 6px;
+}
+.lesson .bar, .lesson .step, .lesson .dots, .lesson .q-card, .lesson .said-live, .lesson .said-answer, .lesson .mic-wrap, .lesson .type-box, .lesson .actions { width: 100%; }
+.lesson .q-card { min-height: 0; padding: 12px 44px 12px 12px; flex: 0 1 auto; }
+.lesson .q-text { font-size: clamp(1.25rem, 5vw, 1.6rem); line-height: 1.25; }
+.lesson .said-live, .lesson .said-answer { margin: 0; padding: 8px 10px; font-size: 1.05rem; }
+.lesson .mic-wrap { margin: 0; }
+.lesson .hear-tag { margin: 0 0 8px; font-size: 0.95rem; }
+.lesson .bot-slot { margin: 0 0 6px; }
+.lesson .bot-slot .face { width: 48px; height: 48px; }
+.lesson .mic { width: 72px; height: 72px; }
+.lesson .mic::before { width: 92px; height: 92px; border-width: 5px; }
+.lesson .mic::after { width: 108px; height: 108px; }
+.lesson .type-box { margin-top: auto; }
+.lesson .type-box label { margin: 0 0 2px; font-size: 0.75rem; }
+.lesson .type-box input, .lesson .type-box button { min-height: 40px; }
+.lesson .actions { margin: 0; }
+.lesson .hint-btn, .lesson .linkish { padding: 6px 12px; font-size: 0.9rem; }
+.tag.stage { position: relative; overflow: hidden; min-width: 168px; background: #2a2a2a; color: #eee; }
+.tag.stage .stage-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f26522; }
+.tag.stage em { position: relative; z-index: 1; font-style: normal; }
+.tag.stage.is-done { background: #f26522; color: #1a0a00; }
+.pick { justify-content: center; gap: 8px; color: #fff; }
+.pick-hero { position: relative; width: 120px; height: 120px; }
+.pick-ring { width: 120px; height: 120px; }
+.pick-bot { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); }
+.pick-bot .face { width: 64px; height: 64px; }
+.pick-kicker { margin: 0; color: #fbbf24; font-weight: 800; }
+.pick-nums { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.hud-round {
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid #fff; background: #000; color: #fff;
+  font-weight: 800; font-size: 0.95rem;
+}
+.hud-round.is-on { background: #f26522; color: #1a0a00; border-color: #f26522; }
+.pick-lessons { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
+.lesson-tag { background: #2a2a2a; color: #fff; }
+.lesson-tag.is-on, .pick .tag.go { background: #f26522; color: #1a0a00; }
+.debug-log { width: 100%; color: #aaa; font-size: 0.75rem; }
+.debug-log summary { cursor: pointer; }

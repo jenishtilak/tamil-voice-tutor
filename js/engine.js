@@ -129,7 +129,7 @@
     (graded.detail || []).forEach(function (item) {
       if (!best || item.score > best.score) best = item;
     });
-    if (!best || best.score < 0.88 || best.score >= 0.9 || !best.label) return text;
+    if (!best || best.score < 0.92 || best.score >= 1 || !best.label) return text;
     var words = text.split(/\s+/).filter(Boolean);
     if (words.length > 6) return text;
     return best.label.en || best.label.ta || text;

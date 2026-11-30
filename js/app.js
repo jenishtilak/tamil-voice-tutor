@@ -262,8 +262,14 @@ function persist(mutator) {
   TVTStore.save(data);
 }
 
+function showAllClasses() {
+  return !!(state.showAll || state.debug);
+}
+
 function classesSorted() {
-  return state.content.classes.slice().sort(function (a, b) { return a.level - b.level; });
+  var list = state.content.classes.slice().sort(function (a, b) { return a.level - b.level; });
+  if (!showAllClasses()) list = list.filter(function (cls) { return cls.level === 1; });
+  return list;
 }
 
 function locateLesson(id) {
@@ -291,7 +297,10 @@ function ensureSelection() {
       cls = state.content.classes[i];
     }
   }
-  if (!cls) cls = classes.filter(function (item) { return item.id === 'c9'; })[0] || classes[0];
+  if (!cls) cls = classes.filter(function (item) { return item.id === 'c1'; })[0] || classes[0];
+  if (!showAllClasses() && cls.level !== 1) {
+    cls = classes.filter(function (item) { return item.level === 1; })[0] || cls;
+  }
   state.classId = cls.id;
   var sub = null;
   for (i = 0; i < cls.subjects.length; i++) {
@@ -422,10 +431,8 @@ function applyMicMode() {
       : mode === 'speak' ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
       : mode === 'tap' ? ui('tapSpeak') : ui('hold');
   }
-  if (banner) {
-    banner.hidden = mode !== 'listen';
-    banner.classList.toggle('is-on', mode === 'listen');
-  }
+  if (label) label.hidden = !!(tagText && tagText[mode]);
+  if (banner) banner.hidden = true;
 }
 
 function waitMs(ms) {
@@ -652,7 +659,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z2';
+    tag.src = 'js/whisper.js?v=20261130z3';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -763,7 +770,11 @@ function onWhisperProgress(pct, status, errText) {
     state.gateRetry = true;
     state.allowTypingStart = true;
     showWhisperStatus('Slow network… retrying', true);
+  } else if ((bytes && bytes.pct >= 99) && status !== 'ready') {
+    if (!state.prepStarted) state.prepStarted = Date.now();
+    state.prepPct = Math.min(90, Math.round((Date.now() - state.prepStarted) / 80));
   } else if (status === 'ready') {
+    state.prepPct = 100;
     state.gateReady = true;
     persist(function (data) { data.whisperCached = true; });
     if (state.typingUntilVoice && (state.view === 'tutor' || state.view === 'quiz') && !state.tutorSpeaking && !state.holding) {
@@ -2236,7 +2247,9 @@ async function submitAnswer(text, alts) {
 
 function logGrade(result) {
   (result && result.detail || []).forEach(function (item) {
-    noteStt((item.hit ? 'match ' : 'miss ') + item.id + ' token=' + (item.token || '-') + ' score=' + Number(item.score || 0).toFixed(2));
+    var heard = item.token || '-';
+    var key = item.alias || '-';
+    noteStt((item.hit ? 'grade reason=matched:' : 'grade reason=miss:') + key + '~' + heard + ' score=' + Number(item.score || 0).toFixed(2));
   });
 }
 
@@ -2657,6 +2670,39 @@ function classHasLessons(cls) {
   return !!(cls && cls.subjects && cls.subjects.length && cls.subjects[0].lessons && cls.subjects[0].lessons.length);
 }
 
+function chooseClass(id) {
+  var cls = null;
+  var i;
+  var list = state.content.classes;
+  for (i = 0; i < list.length; i++) {
+    if (list[i].id === id) cls = list[i];
+  }
+  if (!cls || (!showAllClasses() && cls.level !== 1)) return;
+  if (!classHasLessons(cls)) {
+    state.emptyClass = id;
+    render();
+    return;
+  }
+  state.emptyClass = '';
+  state.classId = cls.id;
+  state.subjectId = cls.subjects[0].id;
+  state.lessonId = cls.subjects[0].lessons[0].id;
+  rememberSelection();
+  render();
+}
+
+function chooseLesson(id) {
+  var found = locateLesson(id);
+  if (!found) return;
+  if (!showAllClasses() && found.cls.level !== 1) return;
+  state.classId = found.cls.id;
+  state.subjectId = found.sub.id;
+  state.emptyClass = '';
+  state.lessonId = found.lesson.id;
+  rememberSelection();
+  render();
+}
+
 function pickClass(id) {
   var cls = null;
   var i;
@@ -2963,38 +3009,42 @@ function pickerHtml() {
 }
 
 function homeHtml() {
+  var rounds = classesSorted().map(function (cls) {
+    var n = cls.level < 10 ? '0' + cls.level : String(cls.level);
+    var on = cls.id === state.classId ? ' is-on' : '';
+    return '<button type="button" class="hud-round' + on + '" data-action="choose-class" data-id="' + esc(cls.id) + '">' + n + '</button>';
+  }).join('');
+  var lessons = '';
   var loc = currentBundle();
-  var cls = loc.cls;
-  var sub = loc.sub;
-  var lesson = loc.lesson;
-  var saved = state.progress && state.progress.lessons && state.progress.lessons[lesson.id];
-  var lessonSmall = t(lesson.title);
-  if (saved && saved.lastTotal) lessonSmall += ' · ' + saved.lastCorrect + '/' + saved.lastTotal;
-  var quizSmall = ui('quizMin');
-  var best = dailyBest();
-  if (best) quizSmall += ' · ' + ui('today') + ' ' + best;
-  return '<header class="top"><div class="lang" role="group" aria-label="Language">' +
+  if (loc && loc.cls) {
+    (loc.cls.subjects || []).forEach(function (sub) {
+      (sub.lessons || []).forEach(function (lesson) {
+        var on = lesson.id === state.lessonId ? ' is-on' : '';
+        var name = (state.lang === 'en' ? 'Lesson ' : 'பாடம் ') + lesson.number + ' · ' + t(lesson.title);
+        lessons += '<button type="button" class="tag lesson-tag' + on + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '">' + esc(name) + '</button>';
+      });
+    });
+  }
+  var whisper = state.debug
+    ? '<button type="button" class="whisper-toggle" data-action="whisper-toggle" aria-pressed="' + (state.useWhisper ? 'true' : 'false') + '">' +
+      esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
+    : '';
+  return '<section class="pick"><div class="pick-hero" aria-hidden="true">' +
+    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
+    '<path d="M80 18 A62 62 0 0 1 142 80" fill="none" stroke="#f26522" stroke-width="8"/>' +
+    '<path d="M142 96 A62 62 0 0 1 40 132" fill="none" stroke="#fff" stroke-width="6"/>' +
+    '</svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
+    '<h1 class="gate-title">Tamil Voice Tutor</h1>' +
+    '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
+    '<div class="lang" role="group" aria-label="Language">' +
     '<button type="button" data-action="lang" data-lang="ta" aria-pressed="' + (state.lang === 'ta') + '">தமிழ்</button>' +
-    '<span class="lang-gap">|</span>' +
-    '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button>' +
-    '</div>' +
-    '<button type="button" class="whisper-toggle" data-action="whisper-toggle" aria-pressed="' + (state.useWhisper ? 'true' : 'false') + '">' +
-    esc(state.useWhisper ? (state.lang === 'en' ? 'Using Whisper' : 'விஸ்பர் இயக்கத்தில்') : (state.lang === 'en' ? 'Use Whisper' : 'விஸ்பர் பயன்படுத்து')) +
-    '</button></header>' +
-    '<h1 class="title">' + esc(ui('pick')) + '<span class="spark">' + icon('spark') + '</span></h1>' +
-    pickerHtml() +
-    '<button type="button" class="choice choice-class" data-action="sheet" data-sheet="class">' +
-    '<span class="choice-ico">' + icon('book') + '</span><span class="choice-copy"><strong>' + esc(t(cls.label)) + '</strong></span></button>' +
-    '<button type="button" class="choice choice-subject" data-action="sheet" data-sheet="subject">' +
-    '<span class="choice-ico">' + icon(sub.icon || 'globe') + '</span><span class="choice-copy"><strong>' + esc(t(sub.label)) + '</strong></span></button>' +
-    '<button type="button" class="choice choice-lesson" data-action="sheet" data-sheet="lesson">' +
-    '<span class="choice-ico">' + icon('flag') + '</span><span class="choice-copy"><strong>' +
-    esc(state.lang === 'en' ? 'Lesson ' + lesson.number : 'பாடம் ' + lesson.number) +
-    '</strong><small>' + esc(lessonSmall) + '</small></span></button>' +
-    '<button type="button" class="go" data-action="start">' + esc(ui('start')) + '</button>' +
-    '<button type="button" class="choice choice-quiz" data-action="quiz">' +
-    '<span class="choice-ico">' + icon('mic') + '</span><span class="choice-copy"><strong>' + esc(ui('quiz')) + '</strong><small>' + esc(quizSmall) + '</small></span></button>' +
-    footer();
+    '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button></div>' +
+    '<div class="pick-nums">' + rounds + '</div>' +
+    '<div class="pick-lessons">' + lessons + '</div>' +
+    (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
+    '<button type="button" class="tag go" data-action="start">' + esc(ui('start')) + '</button>' +
+    '<button type="button" class="tag lesson-tag" data-action="quiz">' + esc(ui('quiz')) + '</button>' +
+    whisper + '</section>';
 }
 
 function sheetHtml() {
@@ -3046,33 +3096,20 @@ function tutorHtml() {
     hint = '<div class="hint-pop" id="hint-pop">' + esc(t(question.hint)) + '</div>';
   }
   var nextLabel = session.index + 1 >= total ? ui('recap') : ui('next');
-  return '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
-    '<h1 class="bar-title teal"><span class="spark">' + icon('spark') + '</span>' + esc(ui('tutor')) + '</h1><span></span></header>' +
-    voiceBannerHtml() +
-    '<p id="whisper-load" class="whisper-load" hidden>Loading Whisper… 0%</p>' +
-    '<p id="whisper-badge" class="whisper-badge" hidden>Powered by Whisper (on-device)</p>' +
-    '<p id="engine-used" class="engine-used" hidden></p>' +
-    '<p id="engine-debug" class="engine-debug" hidden></p>' +
+  var debug = state.debug
+    ? '<details class="debug-log"><summary>Debug</summary><pre id="stt-log" class="stt-log"></pre></details>'
+    : '';
+  return '<section class="lesson"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1><span></span></header>' +
     '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
-    pickerHtml() +
-    '<p class="hud-read" id="hud-read"></p>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
-    chatHtml(session) + hint +
-    chromeNoteHtml() + noteHtml(session) +
+    saidHtml() + hint +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div>' +
     typeHtml() +
-    saidHtml() +
-    '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag">Wait… / காத்திருங்கள்</p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
-    '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
-    '<p id="interim" class="interim" hidden></p>' +
-    '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
-    '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
-    '<button type="button" class="btn-ghost" id="retry-rec" data-action="retry-rec" hidden>' + esc(ui('retryRec')) + '</button>' +
-    '<pre id="stt-log" class="stt-log" hidden></pre>' +
-    '<div class="actions"><button type="button" class="hint-btn" data-action="hint"><span class="bulb">' + icon('bulb') + '</span>' + esc(ui('hint')) + '</button>' +
+    '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
-    footer();
+    debug + '</section>';
 }
 
 function recapHtml() {
@@ -3191,7 +3228,7 @@ function faceMarkup() {
 
 function faceInRing(pct) {
   return '<svg class="core-layer" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-    '<svg class="face" x="140" y="140" width="120" height="120" viewBox="0 0 120 120">' +
+    '<svg class="face" x="150" y="96" width="100" height="100" viewBox="0 0 120 120">' +
     '<g class="think-gear"><circle cx="60" cy="16" r="8" fill="none" stroke="#f26522" stroke-width="3"/>' +
     '<circle class="dot" cx="44" cy="18" r="3" fill="#fff"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
     '<circle class="dot" cx="76" cy="18" r="3" fill="#fff"/></g>' +
@@ -3208,7 +3245,7 @@ function faceInRing(pct) {
     '<path class="smile happy" d="M40 76 Q60 96 80 76" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
     '<path class="smile soft" d="M46 80 Q60 88 74 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
     '</svg>' +
-    '<text id="gate-pct" x="200" y="292" text-anchor="middle" fill="#fff" font-size="40" font-weight="800" font-family="sans-serif">' + pct + '%</text>' +
+    '<text id="gate-pct" x="200" y="228" text-anchor="middle" fill="#fff" font-size="22" font-weight="800" font-family="sans-serif">' + pct + '%</text>' +
     '</svg>';
 }
 
@@ -3221,6 +3258,20 @@ function hudArc(cx, cy, r, a0, a1) {
   var y2 = (cy + Math.sin(e) * r).toFixed(1);
   var large = (a1 - a0) > 180 ? 1 : 0;
   return 'M ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2;
+}
+
+function stageFill(pct, ready) {
+  var load = ready ? 100 : Math.max(0, Math.min(100, pct || 0));
+  if (ready) return { load: 100, prep: 100, open: 100 };
+  if (load < 99) return { load: load, prep: 0, open: 0 };
+  return { load: 100, prep: Math.max(0, Math.min(99, state.prepPct || 0)), open: 0 };
+}
+
+function stageTag(id, label, fill) {
+  var done = fill >= 100;
+  return '<span class="tag stage' + (done ? ' is-done' : '') + '" data-phase="' + id + '">' +
+    '<i class="stage-fill" data-fill="' + id + '" style="width:' + fill + '%"></i>' +
+    '<em>' + label + (done ? ' ✓' : '') + '</em></span>';
 }
 
 function gateHtml() {
@@ -3256,7 +3307,7 @@ function gateHtml() {
     '<div class="hud-left" aria-hidden="true">' +
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 20, 200) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
     '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path d="' + hudArc(32, 32, 22, 0, 120) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
-    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/><text id="gate-dial-label" x="32" y="36" text-anchor="middle" fill="#fff" font-size="11" font-family="sans-serif">' + pct + '%</text></svg>' +
+    '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/><path id="gate-dial" d="' + hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)) + '" fill="none" stroke="#f26522" stroke-width="6"/></svg>' +
     '</div>' +
     '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
     '<svg class="ring spin-a" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + ticks + '</svg>' +
@@ -3268,12 +3319,11 @@ function gateHtml() {
     '</svg>' +
     faceInRing(pct) + '</div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
-    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/>' +
-    '<text id="gate-temp-label" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-family="sans-serif">' + pct + '%</text></svg>' +
+    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)) + '" fill="none" stroke="#f26522" stroke-width="7"/></svg>' +
     '<div class="hud-tags">' +
-    '<span class="tag' + (phase === 'load' ? ' is-on' : '') + '" data-phase="load">LOADING VOICE</span>' +
-    '<span class="tag' + (phase === 'prep' ? ' is-on' : '') + '" data-phase="prep">PREPARING LESSON</span>' +
-    '<span class="tag' + (phase === 'ready' ? ' is-on' : '') + '" data-phase="ready">READY</span>' +
+    stageTag('load', 'LOADING VOICE', stageFill(pct, ready).load) +
+    stageTag('prep', 'PREPARING LESSON', stageFill(pct, ready).prep) +
+    stageTag('ready', 'READY', stageFill(pct, ready).open) +
     '</div></div>' +
     '<div class="hud-icons" aria-hidden="true">' +
     '<span></span><span></span><span></span><span></span><span></span><span class="desk"></span><span class="desk"></span><span class="desk"></span><span class="desk"></span>' +
@@ -3307,17 +3357,21 @@ function paintGate() {
     node.setAttribute('stroke', on ? '#f26522' : '#fff');
   });
   var phase = ready ? 'ready' : (pct >= 45 ? 'prep' : 'load');
-  gate.querySelectorAll('.tag[data-phase]').forEach(function (node) {
-    node.classList.toggle('is-on', node.getAttribute('data-phase') === phase);
+  var bars = stageFill(pct, ready);
+  gate.querySelectorAll('.tag.stage').forEach(function (node) {
+    var key = node.getAttribute('data-phase');
+    var fill = key === 'load' ? bars.load : key === 'prep' ? bars.prep : bars.open;
+    var ink = node.querySelector('.stage-fill');
+    var name = key === 'load' ? 'LOADING VOICE' : key === 'prep' ? 'PREPARING LESSON' : 'READY';
+    if (ink) ink.style.width = fill + '%';
+    node.classList.toggle('is-done', fill >= 100);
+    var em = node.querySelector('em');
+    if (em) em.textContent = name + (fill >= 100 ? ' ✓' : '');
   });
   var temp = document.getElementById('gate-temp');
   if (temp) temp.setAttribute('d', hudArc(43, 43, 28, 0, Math.max(8, pct * 3.4)));
-  var tempLabel = document.getElementById('gate-temp-label');
-  if (tempLabel) tempLabel.textContent = pct + '%';
   var dial = document.getElementById('gate-dial');
   if (dial) dial.setAttribute('d', hudArc(32, 32, 22, 0, Math.max(8, pct * 3.2)));
-  var dialLabel = document.getElementById('gate-dial-label');
-  if (dialLabel) dialLabel.textContent = pct + '%';
   var start = document.getElementById('gate-start');
   if (start) start.hidden = !ready;
   var typing = document.getElementById('gate-type');
@@ -3377,6 +3431,10 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
+    var fit = state.view === 'tutor' || state.view === 'home';
+    document.documentElement.classList.toggle('fit-screen', fit);
+    document.body.classList.toggle('fit-screen', fit);
+    root.classList.toggle('fit-screen', fit);
     root.innerHTML = viewHtml() + sheet;
     bind();
     afterRender();
@@ -3444,6 +3502,8 @@ function onClick(event) {
     render();
     return;
   }
+  if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
+  if (action === 'choose-lesson') { chooseLesson(el.getAttribute('data-id')); return; }
   if (action === 'pick-class') { pickClass(el.getAttribute('data-id')); return; }
   if (action === 'pick-subject') { pickSubject(el.getAttribute('data-id')); return; }
   if (action === 'pick-lesson') { pickLesson(el.getAttribute('data-id')); return; }
@@ -3565,6 +3625,7 @@ function boot() {
     state.lessonId = state.progress.lastSelection.lessonId || state.lessonId;
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
+  state.showAll = state.debug || /(?:^|[?&])all=1(?:&|$)/.test(location.search);
   state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
   if (!state.forceWhisper) {
     state.useWhisper = false;
