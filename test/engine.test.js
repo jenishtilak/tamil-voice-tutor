@@ -83,6 +83,19 @@ test('a saved Whisper flag does not take the ear while Chrome can hear', functio
   ), 'whisper');
 });
 
+test('a new question tries Chrome again and English does not bias Whisper', function () {
+  assert.equal(engine.freshQuestionEar({
+    webSpeech: true,
+    forceWhisper: false,
+    whisperFailed: false
+  }), 'webspeech');
+  assert.equal(engine.shouldSwitchToWhisper('unknown', false), false);
+  assert.equal(engine.shouldSwitchToWhisper('', false), false);
+  assert.equal(engine.shouldSwitchToWhisper('start-failed', false), true);
+  assert.equal(engine.biasPrompt('en', 'Chennai, cow'), '');
+  assert.equal(engine.biasPrompt('ta', 'cow'), 'cow');
+});
+
 test('Chrome stays the ear until a hard speech error', function () {
   assert.equal(engine.chooseEngine({
     webSpeech: true,

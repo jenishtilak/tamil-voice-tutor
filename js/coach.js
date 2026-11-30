@@ -76,8 +76,13 @@
     return lines('சரி!', 'Correct!');
   }
 
-  function tryAgainSpeech() {
-    return lines('மீண்டும் முயலுங்கள்.', 'Try again.');
+  function tryAgainSpeech(question) {
+    var answerTa = question && question.answer && (question.answer.ta || question.answer.en) || '';
+    var answerEn = question && question.answer && (question.answer.en || question.answer.ta) || '';
+    return lines(
+      'மீண்டும் முயலுங்கள். பதில் ' + answerTa + '.',
+      'Try again. The answer is ' + answerEn + '.'
+    );
   }
 
   function withFeedback(plan, kind) {
@@ -132,7 +137,7 @@
       return withFeedback({
         action: 'retry',
         stars: 0,
-        speech: tryAgainSpeech(),
+        speech: tryAgainSpeech(question),
         matchedIds: matched,
         missedIds: missed,
         advance: false
@@ -162,7 +167,7 @@
       return withFeedback({
         action: 'retry',
         stars: 0,
-        speech: tryAgainSpeech(),
+        speech: tryAgainSpeech(question),
         matchedIds: matched,
         missedIds: missed,
         advance: false

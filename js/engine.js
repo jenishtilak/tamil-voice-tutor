@@ -35,6 +35,21 @@
     return reason === 'not-allowed' || reason === 'service-not-allowed' || reason === 'network' || reason === 'audio-capture' || reason === 'language-not-supported' || reason === 'start-failed';
   }
 
+  function freshQuestionEar(options) {
+    var opts = options || {};
+    return chooseEngine({
+      webSpeech: opts.webSpeech,
+      webSpeechFailed: false,
+      forceWhisper: !!opts.forceWhisper,
+      whisperFailed: opts.whisperFailed
+    });
+  }
+
+  function biasPrompt(lang, vocab) {
+    if (lang === 'en') return '';
+    return String(vocab || '');
+  }
+
   function shouldCapture(options) {
     return chooseEngine(options) === 'whisper';
   }
@@ -124,6 +139,8 @@
     chooseEngine: chooseEngine,
     applyStoredEar: applyStoredEar,
     shouldSwitchToWhisper: shouldSwitchToWhisper,
+    freshQuestionEar: freshQuestionEar,
+    biasPrompt: biasPrompt,
     shouldCapture: shouldCapture,
     allowSecondOpinion: allowSecondOpinion,
     pickHeard: pickHeard,

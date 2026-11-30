@@ -875,21 +875,8 @@ body, .app-shell { background: #000; color: #fff; }
 .spin-b { animation: spin 16s linear infinite reverse; }
 .spin-c { animation: spin 22s linear infinite; }
 .reactor-core { width: 34%; height: 34%; background: radial-gradient(circle, rgba(255,179,71,0.85) 0%, rgba(242,101,34,0.25) 48%, transparent 70%); box-shadow: 0 0 36px rgba(255,179,71,0.45); }
-.core-face {
-  position: absolute;
-  left: 50%;
-  top: 40%;
-  width: 32%;
-  height: 32%;
-  transform: translate(-50%, -50%);
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.core-face .face { width: 100%; height: 100%; }
-.gate-pct { position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%); margin: 0; font-size: clamp(1.45rem, 5vw, 2.4rem); color: #fff; z-index: 4; text-shadow: 0 0 12px rgba(255,179,71,0.8); }
+.reactor .core-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; }
+.reactor .ring { overflow: visible; }
 .hud-left { position: absolute; left: 2%; top: 8%; display: flex; flex-direction: column; gap: 8px; }
 .gauge { width: 64px; height: 64px; }
 .temp { position: absolute; right: 6%; bottom: 4%; width: 78px; height: 78px; }
@@ -916,17 +903,39 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
 .hud-icons .desk { display: none; }
 @media (min-width: 800px) {
   .gauge { width: 78px; height: 78px; }
-  .core-face { width: 28%; height: 28%; }
   .temp { width: 96px; height: 96px; }
   .hud-icons .desk { display: block; }
   .tag { font-size: 0.85rem; }
 }
+.said-live, .said-answer {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #fff;
+  background: #1a1208;
+  border: 2px solid #f26522;
+  border-radius: 16px;
+  overflow: visible;
+  word-break: break-word;
+}
+.said-live.is-final { border-color: #fff; }
+.said-answer { font-size: 1.2rem; border-color: #f59e0b; color: #ffb347; margin-top: 8px; }
 .mic-wrap {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin: 46px 0 10px;
+  justify-content: flex-start;
+  width: 100%;
+  margin: 16px 0 10px;
 }
 .mic {
   position: relative;
@@ -976,8 +985,9 @@ button.tag { border: 0; font-size: 1.05rem; padding: 12px 22px 12px 28px; margin
 .mic-wrap[data-hear="again"] .hear-tag { background: #f59e0b; color: #1a0a00; }
 .mic-wrap[data-hear="again"] .mic::before { border-color: #f59e0b; }
 .mic-wrap[data-hear="wait"] .mic { opacity: 0.7; }
-.bot-slot { display: flex; justify-content: center; width: 100%; margin: 0 0 36px; position: relative; z-index: 2; }
-.bot-slot .face { width: 64px; height: 64px; display: block; }
+.bot-slot { display: flex; justify-content: center; align-items: center; width: 100%; margin: 0 auto 36px; position: relative; z-index: 2; }
+.bot-slot .face { width: 64px; height: 64px; display: block; margin: 0 auto; }
+.mic-wrap.is-live .level { display: flex; gap: 4px; height: 22px; align-items: flex-end; margin-bottom: 8px; }
 .think-gear { transform-origin: 60px 16px; }
 .smile.happy, .smile.soft, .arc { display: none; }
 .gate.is-loading .think-gear, .mic-wrap[data-hear="think"] .think-gear { animation: spin 2.4s linear infinite; }

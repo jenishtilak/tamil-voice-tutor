@@ -61,9 +61,9 @@ test('wrong then right is the second attempt and scores 2, not 3', function () {
     previousMatched: []
   });
   assert.equal(first.feedback, 'try-again');
-  assert.equal(first.speech.en, 'Try again.');
+  assert.match(first.speech.en, /Try again/);
+  assert.match(first.speech.en, /Chennai/);
   assert.equal(first.speech.en.indexOf('Correct'), -1);
-  assert.equal(first.speech.en.indexOf('Chennai'), -1);
 
   var second = coach.planReply({
     question: q,
@@ -186,7 +186,8 @@ test('q1 answer 3 is try-again and 4 is correct', function () {
       previousMatched: []
     });
     assert.equal(plan.feedback, 'try-again', text);
-    assert.equal(plan.speech.en, 'Try again.');
+    assert.match(plan.speech.en, /Try again/);
+    assert.match(plan.speech.en, /Four/);
     assert.equal(plan.speech.en.indexOf('Correct'), -1);
     assert.equal(plan.advance, false);
     assert.ok(plan.stars < 2);
