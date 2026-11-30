@@ -91,6 +91,22 @@ test('I do not know goes to a guiding question', function () {
   });
 });
 
+test('the spoken answer is a student bubble before the tutor replies', function () {
+  var chat = coach.appendHeard(
+    [{ role: 'tutor', text: 'What is the national bird of India?' }],
+    'banana',
+    'en',
+    "That's okay."
+  );
+  assert.equal(chat[1].role, 'student');
+  assert.equal(chat[1].text, 'You said: banana');
+  assert.equal(chat[2].role, 'tutor');
+  var html = chat.map(coach.bubbleMarkup).join('');
+  assert.match(html, /class="bubble student"/);
+  assert.ok(html.indexOf('bubble student') < html.lastIndexOf('bubble tutor'));
+  assert.equal(coach.youSaid('மயில்', 'ta'), 'நீங்கள் சொன்னது: மயில்');
+});
+
 test('empty or tiny transcripts are never graded or answered with ok', function () {
   var q = question('c9-ss-l1-q1');
   ['', ' ', '?', 'a', 'ok', '..'].forEach(function (text) {

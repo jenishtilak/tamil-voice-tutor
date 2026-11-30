@@ -48,12 +48,17 @@ test('?whisper=1 forces Whisper even on Android Chrome', function () {
   }), 'whisper');
 });
 
-test('one Chrome miss switches the device to Whisper', function () {
-  assert.equal(engine.shouldSwitchToWhisper('nomatch'), true);
-  assert.equal(engine.shouldSwitchToWhisper('empty-speech'), true);
-  assert.equal(engine.shouldSwitchToWhisper('network'), true);
-  assert.equal(engine.shouldSwitchToWhisper('service-not-allowed'), true);
-  assert.equal(engine.shouldSwitchToWhisper('no-speech'), false);
+test('a single nomatch stays on Chrome; Whisper is only a real failure', function () {
+  assert.equal(engine.shouldSwitchToWhisper('nomatch', false), false);
+  assert.equal(engine.shouldSwitchToWhisper('empty-speech', false), false);
+  assert.equal(engine.shouldSwitchToWhisper('no-speech', false), false);
+  assert.equal(engine.shouldSwitchToWhisper('network', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('service-not-allowed', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('not-allowed', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('audio-capture', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('language-not-supported', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('start-failed', false), true);
+  assert.equal(engine.shouldSwitchToWhisper('network', true), false);
   assert.equal(engine.chooseEngine({
     android: true,
     webSpeech: true,
@@ -125,8 +130,11 @@ test('a clear answer is not rewritten', function () {
   assert.equal(engine.postCorrect('Chennai', capital), 'Chennai');
 });
 
-test('question vocab includes accepted answers', function () {
-  var vocab = engine.questionVocab(capital);
-  assert.match(vocab, /chennai/i);
-  assert.ok(vocab.length < 230);
+test('the Whisper prompt does not contain this question\'s answer', function () {
+  var lesson = content.classes.find(function (cls) { return cls.id === 'c9'; }).subjects[0].lessons[0];
+  var vocab = engine.questionVocab(capital, lesson);
+  assert.doesNotMatch(vocab, /chennai/i);
+  assert.doesNotMatch(vocab, /சென்னை/);
+  assert.equal(engine.questionVocab(capital), '');
+  assert.ok(vocab.length < 200);
 });

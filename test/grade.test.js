@@ -111,6 +111,26 @@ test('noisy Whisper transcripts still hit the key point', function () {
   });
 });
 
+test('wrong answers and the question read back score zero', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var bird = question('c3-evs-l1-q1');
+  ['banana', "I don't know", 'tiger', 'parrot', 'தெரியலை', 'the cat sat on the mat yesterday afternoon'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(bird, text).stars, 0, text);
+  });
+  assert.equal(grade.gradeAnswer(bird, bird.prompt.en).stars, 0);
+  assert.equal(grade.gradeAnswer(bird, bird.prompt.ta).stars, 0);
+  var capital = question('c9-ss-l1-q1');
+  assert.equal(grade.gradeAnswer(capital, capital.prompt.en).stars, 0);
+  assert.equal(grade.gradeAnswer(capital, 'What is the capital of Tamil Nadu').stars, 0);
+  var hit = grade.gradeAnswer(bird, 'peacock');
+  assert.equal(hit.detail[0].token, 'peacock');
+  assert.ok(hit.detail[0].score >= 0.88);
+});
+
 test('placeholder keys stay offline', function () {
   assert.equal(server.keyIsReal(''), false);
   assert.equal(server.keyIsReal('sk-your-key-here'), false);

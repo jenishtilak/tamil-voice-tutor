@@ -186,6 +186,9 @@ button:disabled { cursor: default; }
   line-height: 1.4;
 }
 .loading { text-align: center; margin-top: 30vh; color: var(--orange-deep); font-size: 1.2rem; }
+.kw { margin: 6px 0 0; line-height: 1.5; }
+.kw-hit { color: #15803d; font-weight: 800; margin-right: 8px; }
+.kw-miss { color: #9ca3af; font-weight: 700; margin-right: 8px; }
 
 .gate {
   margin: -22px -18px calc(-28px - env(safe-area-inset-bottom));

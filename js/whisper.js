@@ -279,6 +279,7 @@
       return benchmark(pipe).then(function (ms) {
         if (gen !== loadGen) return pipe;
         var expected = Math.max(1, Math.round(ms * 6 / 1000));
+        log('benchmark no mic');
         log('benchmark 1s took ' + ms + 'ms, expected about ' + expected + 's for 6s speech');
         if (!switchedForSpeed && MODEL.indexOf('whisper-base') !== -1 && ms > 2000) {
           switchedForSpeed = true;
@@ -637,13 +638,56 @@
       chunks.push(copy);
       if (onSpeech && rmsOf(copy) >= 0.02) onSpeech();
     };
-    source.connect(processor);
+        source.connect(processor);
     processor.connect(mute);
     mute.connect(ctx.destination);
+    if (liveCapture) {
+      liveCapture.mute = mute;
+      liveCapture.node = processor;
+    }
     return function () {
       try { processor.disconnect(); } catch (err) { /* already stopped */ }
       try { mute.disconnect(); } catch (err) { /* already stopped */ }
     };
+  }
+
+  var liveCapture = null;
+
+  function teardownGraph(record) {
+    if (!record || record.torn) return Promise.resolve();
+    record.torn = true;
+    var states = [];
+    if (record.stream && record.stream.getTracks) {
+      record.stream.getTracks().forEach(function (track) {
+        states.push(String(track.readyState || 'live'));
+        try { track.stop(); } catch (err) { /* already stopped */ }
+        states.push(String(track.readyState || 'ended'));
+      });
+    }
+    try { if (record.stopProcessor) record.stopProcessor(); } catch (err) { /* already stopped */ }
+    try { if (record.source) record.source.disconnect(); } catch (err) { /* already stopped */ }
+    try { if (record.node) record.node.disconnect(); } catch (err) { /* already stopped */ }
+    try { if (record.mute) record.mute.disconnect(); } catch (err) { /* already stopped */ }
+    record.source = null;
+    record.node = null;
+    record.mute = null;
+    var ctx = record.ctx;
+    record.ctx = null;
+    var done = Promise.resolve();
+    if (ctx && typeof ctx.close === 'function' && ctx.state !== 'closed') {
+      try { done = Promise.resolve(ctx.close()); } catch (err) { done = Promise.resolve(); }
+    }
+    return done.then(function () {
+      log('mic released tracks=' + (states.join(',') || 'none'));
+    }, function () {
+      log('mic released tracks=' + (states.join(',') || 'none'));
+    });
+  }
+
+  function closeAudio() {
+    var record = liveCapture;
+    liveCapture = null;
+    return teardownGraph(record);
   }
 
   function startPcmCapture(stream, onSpeech) {
@@ -664,6 +708,15 @@
       };
     }
     ctx = new AC();
+    liveCapture = {
+      stream: stream,
+      ctx: ctx,
+      source: null,
+      node: null,
+      mute: null,
+      stopProcessor: function () {},
+      torn: false
+    };
     var sampleRate = ctx.sampleRate || 48000;
     log('pcm capture start sampleRate=' + sampleRate + ' ctx.state=' + ctx.state);
     var workletReady = false;
@@ -672,11 +725,13 @@
       if (workletReady || usingScript || !source) return;
       usingScript = true;
       stopProcessor = startScriptProcessor(ctx, source, chunks, onSpeech);
+      if (liveCapture) liveCapture.stopProcessor = stopProcessor;
       log('pcm script processor connected source->processor->mute->destination');
     }
     function connectGraph() {
       log('pcm ctx.state=' + ctx.state);
       source = ctx.createMediaStreamSource(stream);
+      if (liveCapture) liveCapture.source = source;
       if (!(ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function')) {
         armProcessor();
         return;
@@ -730,11 +785,16 @@
         node.connect(mute);
         mute.connect(ctx.destination);
         workletReady = true;
+        if (liveCapture) {
+          liveCapture.node = node;
+          liveCapture.mute = mute;
+        }
         stopProcessor = function () {
           try { node.port.onmessage = null; } catch (err) { /* already stopped */ }
           try { node.disconnect(); } catch (err) { /* already stopped */ }
           try { mute.disconnect(); } catch (err) { /* already stopped */ }
         };
+        if (liveCapture) liveCapture.stopProcessor = stopProcessor;
         log('pcm worklet connected source->node->mute->destination ctx.state=' + ctx.state);
         URL.revokeObjectURL(url);
       }).catch(function (err) {
@@ -752,13 +812,15 @@
     });
     return {
       stop: function () {
-        stopProcessor();
-        try { source.disconnect(); } catch (err) { /* already stopped */ }
         var samples = concatFloats(chunks);
         var rate = sampleRate;
         log('pcm stop samples=' + samples.length + ' sampleRate=' + rate);
-        try { ctx.close(); } catch (err) { /* already closed */ }
-        return recorder.stop().then(function (blob) {
+        if (liveCapture) liveCapture.stopProcessor = stopProcessor;
+        var record = liveCapture;
+        liveCapture = null;
+        return teardownGraph(record).then(function () {
+          return recorder.stop();
+        }).then(function (blob) {
           return { samples: samples, sampleRate: rate, blob: blob };
         });
       }
@@ -785,7 +847,7 @@
     lastMeta: function () { return lastMeta; },
     transcribe: transcribe,
     startPcmCapture: startPcmCapture,
-    closeAudio: function () {},
+    closeAudio: closeAudio,
     retryLoad: function () {
       failed = false;
       failMessage = '';

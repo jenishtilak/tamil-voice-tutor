@@ -174,10 +174,29 @@
     };
   }
 
+  function youSaid(transcript, lang) {
+    var label = lang === 'en' ? 'You said' : 'நீங்கள் சொன்னது';
+    return label + ': ' + String(transcript || '').trim();
+  }
+
+  function appendHeard(chat, transcript, lang, tutorText) {
+    var next = (chat || []).slice();
+    next.push({ role: 'student', text: youSaid(transcript, lang) });
+    if (tutorText) next.push({ role: 'tutor', text: tutorText });
+    return next;
+  }
+
+  function bubbleMarkup(item) {
+    return '<div class="bubble ' + item.role + '"><p>' + String(item.text || '') + '</p></div>';
+  }
+
   return {
     isBlankAnswer: isBlankAnswer,
     isDontKnow: isDontKnow,
     guidingQuestion: guidingQuestion,
-    planReply: planReply
+    planReply: planReply,
+    youSaid: youSaid,
+    appendHeard: appendHeard,
+    bubbleMarkup: bubbleMarkup
   };
 });

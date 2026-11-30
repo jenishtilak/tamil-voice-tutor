@@ -22,19 +22,61 @@ test('a done tap keeps interim text when Android never sent a final', function (
   assert.equal(listen.DONE_WAIT_MS, 2500);
 });
 
-test('Android listens one utterance at a time and does not restart after done', function () {
-  assert.deepEqual(listen.recognitionMode(true), {
-    continuous: false,
+test('Android keeps listening and iOS uses one alternative', function () {
+  assert.deepEqual(listen.recognitionMode({ ios: false }), {
+    continuous: true,
     interimResults: true,
     maxAlternatives: 3
   });
-  assert.equal(listen.shouldRestart({ oneShot: true, heard: false, userDone: false, error: '', restarts: 0 }), true);
-  assert.equal(listen.shouldRestart({ oneShot: true, heard: true, userDone: false, error: '' }), false);
-  assert.equal(listen.shouldRestart({ oneShot: true, heard: false, finishing: true, error: '' }), false);
+  assert.deepEqual(listen.recognitionMode({ ios: true }), {
+    continuous: false,
+    interimResults: true,
+    maxAlternatives: 1
+  });
+  assert.equal(listen.RESTART_MS, 90);
+  assert.equal(listen.IOS_RESTART_MS, 180);
+  assert.equal(listen.MAX_RESTARTS, 35);
+  assert.equal(listen.SILENCE_MS, 4000);
+  assert.equal(listen.shouldRestart({ heard: false, userDone: false, finishing: true, error: '' }), false);
+});
+
+test('repeated Android phrases are merged instead of doubled', function () {
+  var list = listen.mergeWords([], 'the French');
+  listen.mergeWords(list, 'the French Revolution began');
+  assert.equal(list.join(' '), 'the French Revolution began');
+  var repeated = listen.mergeWords(listen.wordsOf('peacock is the national bird'), 'peacock is the national bird');
+  assert.equal(repeated.join(' '), 'peacock is the national bird');
+  var folded = listen.foldResults([
+    { isFinal: true, alternatives: ['the French', 'the France'] },
+    { isFinal: true, alternatives: ['the French Revolution began', 'the French revolution began', 'French Revolution'] }
+  ], '');
+  assert.equal(folded.text, 'the French Revolution began');
+  assert.equal(folded.alternatives.length, 3);
+  assert.match(folded.alternatives[1], /revolution/i);
+  var continued = listen.foldResults([
+    { isFinal: true, alternatives: ['Chennai'] }
+  ], 'the capital is');
+  assert.equal(continued.text, 'the capital is Chennai');
+});
+
+test('no-speech is ignored and one miss does not start Whisper', function () {
+  assert.equal(listen.shouldIgnoreError('no-speech'), true);
+  assert.equal(listen.shouldIgnoreError('aborted'), true);
+  assert.equal(listen.shouldIgnoreError('network'), false);
+  assert.equal(listen.shouldFallback('nomatch', false), false);
+  assert.equal(listen.shouldFallback('network', false), true);
+  assert.equal(listen.shouldFallback('network', true), false);
+  assert.equal(listen.shouldFallback('start-failed', false), true);
+  assert.equal(listen.shouldRestart({
+    userDone: false, restarts: 0, error: '', lastResultAt: 1
+  }, 30001), false);
+  assert.equal(listen.shouldRestart({
+    userDone: false, restarts: 34, error: '', lastResultAt: 29000
+  }, 30000), true);
 });
 
 test('recognition matches the setup that heard the phone, and will not start twice', function () {
-  assert.deepEqual(listen.recognitionMode(false), {
+  assert.deepEqual(listen.recognitionMode({ ios: false }), {
     continuous: true,
     interimResults: true,
     maxAlternatives: 3

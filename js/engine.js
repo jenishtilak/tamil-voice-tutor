@@ -16,8 +16,9 @@
     return 'type';
   }
 
-  function shouldSwitchToWhisper(reason) {
-    return reason === 'nomatch' || reason === 'empty-speech' || reason === 'network' || reason === 'service-not-allowed';
+  function shouldSwitchToWhisper(reason, gotResult) {
+    if (gotResult) return false;
+    return reason === 'not-allowed' || reason === 'service-not-allowed' || reason === 'network' || reason === 'audio-capture' || reason === 'language-not-supported' || reason === 'start-failed';
   }
 
   function shouldCapture(options) {
@@ -52,27 +53,43 @@
     return { text: '', used: 'webspeech', relisten: true };
   }
 
-  function questionVocab(question) {
+  function questionVocab(question, lesson) {
+    if (!question || !lesson || !lesson.questions) return '';
+    var blocked = {};
+    function block(value) {
+      var text = String(value || '').trim().toLowerCase();
+      if (!text) return;
+      blocked[text] = true;
+      text.split(/\s+/).forEach(function (word) { if (word) blocked[word] = true; });
+    }
+    ((question.keyPoints) || []).forEach(function (point) {
+      (point.accept || []).forEach(block);
+      if (point.label) {
+        block(point.label.ta);
+        block(point.label.en);
+      }
+    });
+    if (question.answer) {
+      block(question.answer.ta);
+      block(question.answer.en);
+    }
     var bits = [];
     var seen = {};
     function add(value) {
       var text = String(value || '').trim();
-      if (!text || seen[text]) return;
-      seen[text] = true;
+      if (!text || seen[text.toLowerCase()] || blocked[text.toLowerCase()]) return;
+      var words = text.toLowerCase().split(/\s+/);
+      if (words.some(function (word) { return blocked[word]; })) return;
+      seen[text.toLowerCase()] = true;
       bits.push(text);
     }
-    ((question && question.keyPoints) || []).forEach(function (point) {
-      (point.accept || []).forEach(add);
-      if (point.label) {
-        add(point.label.ta);
-        add(point.label.en);
-      }
-      if (grade && grade.romanize) {
-        (point.accept || []).forEach(function (value) { add(grade.romanize(value)); });
-        if (point.label) add(grade.romanize(point.label.ta));
-      }
+    lesson.questions.forEach(function (item) {
+      if (!item || item.id === question.id) return;
+      ((item.keyPoints) || []).forEach(function (point) {
+        if (point.label) add(point.label.en);
+      });
     });
-    return bits.slice(0, 24).join(', ').slice(0, 220);
+    return bits.slice(0, 12).join(', ').slice(0, 180);
   }
 
   function postCorrect(transcript, question) {
@@ -83,7 +100,7 @@
     (graded.detail || []).forEach(function (item) {
       if (!best || item.score > best.score) best = item;
     });
-    if (!best || best.score < 0.62 || best.score >= 0.9 || !best.label) return text;
+    if (!best || best.score < 0.88 || best.score >= 0.9 || !best.label) return text;
     var words = text.split(/\s+/).filter(Boolean);
     if (words.length > 6) return text;
     return best.label.en || best.label.ta || text;
