@@ -363,28 +363,33 @@ function applyMicMode() {
   var label = document.getElementById('hold-label');
   var banner = document.getElementById('turn-banner');
   var mode = 'idle';
-  if (state.holding) mode = 'listen';
+  if (state.finishing) mode = 'finish';
+  else if (state.holding) mode = 'listen';
   else if (state.tutorSpeaking) mode = 'speak';
   else if (state.showPulse) mode = 'tap';
   if (mic) {
-    mic.classList.toggle('is-hot', mode === 'listen');
+    mic.classList.toggle('is-hot', mode === 'listen' || mode === 'finish');
     mic.classList.toggle('is-speaking', mode === 'speak');
     mic.classList.toggle('is-pulse', mode === 'tap');
     mic.disabled = mode === 'speak';
     mic.setAttribute('aria-pressed', mode === 'listen' ? 'true' : 'false');
-    var aria = mode === 'listen'
+    var aria = mode === 'finish'
+      ? (state.lang === 'en' ? 'Finishing' : 'முடிக்கிறேன்')
+      : mode === 'listen'
       ? (state.lang === 'en' ? 'Listening, tap when done' : 'கேட்கிறேன், முடிந்ததும் தட்டவும்')
       : mode === 'speak'
         ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
         : mode === 'tap' ? ui('tapSpeak') : ui('hold');
     mic.setAttribute('aria-label', aria);
-    if (mic.getAttribute('data-face') !== mode) {
-      mic.setAttribute('data-face', mode);
+    var face = mode === 'finish' ? 'listen' : mode;
+    if (mic.getAttribute('data-face') !== face) {
+      mic.setAttribute('data-face', face);
       mic.innerHTML = mode === 'speak' ? icon('speaker') : icon('mic');
     }
   }
   if (label) {
-    label.textContent = mode === 'listen' ? ui('listening')
+    label.textContent = mode === 'finish' ? (state.lang === 'en' ? 'Finishing…' : 'முடிக்கிறேன்…')
+      : mode === 'listen' ? ui('listening')
       : mode === 'speak' ? (state.lang === 'en' ? 'Tutor is speaking' : 'ஆசிரியர் பேசுகிறார்')
       : mode === 'tap' ? ui('tapSpeak') : ui('hold');
   }
@@ -568,7 +573,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130j';
+    tag.src = 'js/whisper.js?v=20261130k';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) resolve(window.TVTWhisper);
@@ -776,7 +781,9 @@ function listenSnapshot() {
     userDone: !!state.userDone,
     finalizing: !!state.finalizing,
     restarts: state.restarts || 0,
-    error: state.listenError || ''
+    error: state.listenError || '',
+    finishing: !!state.finishing,
+    oneShot: isAndroid()
   };
 }
 
@@ -962,7 +969,7 @@ function scheduleListen(opts) {
   if (state.restartTimer) clearTimeout(state.restartTimer);
   state.restartTimer = setTimeout(function () {
     state.restartTimer = null;
-    if (state.suppressCommit || state.userDone || state.doneWait || state.finalizing) return;
+    if (state.suppressCommit || state.userDone || state.doneWait || state.finalizing || state.finishing) return;
     if (!TVTListen.canStart({ recRunning: state.recRunning })) {
       noteStt('restart skipped, running');
       return;
@@ -985,7 +992,7 @@ function startRecognizer(opts) {
   if (state.holding && state.rec && !opts.restart) return true;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
-  var mode = TVTListen.recognitionMode();
+  var mode = TVTListen.recognitionMode(isAndroid());
   rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
   if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
   rec.continuous = mode.continuous;
@@ -1008,12 +1015,23 @@ function startRecognizer(opts) {
   state.showPulse = false;
   state.doneCommitted = false;
   state.doneWait = false;
+  state.finishing = false;
+  state.finishStopped = false;
+  state.hadNomatch = false;
+  state.heardSpeech = false;
+  state.suppressCommit = false;
   setListeningUI(true, heardText());
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
   rec.onaudiostart = function () { noteStt('audiostart'); };
   rec.onsoundstart = function () { noteStt('soundstart'); };
-  rec.onspeechstart = function () { noteStt('speechstart'); };
-  rec.onnomatch = function () { noteStt('nomatch'); };
+  rec.onspeechstart = function () {
+    state.heardSpeech = true;
+    noteStt('speechstart');
+  };
+  rec.onnomatch = function () {
+    state.hadNomatch = true;
+    noteStt('nomatch');
+  };
   rec.onresult = function (event) {
     var finals = [];
     var interim = '';
@@ -1029,7 +1047,7 @@ function startRecognizer(opts) {
     state.interimOnly = interim;
     if (alts.length) state.alternatives = (state.alternatives || []).concat(alts);
     var live = heardText();
-    noteStt('result "' + live + '"');
+    noteStt('interim "' + interim + '" final="' + finals.join(' ') + '"');
     if (live && !TVTCoach.isBlankAnswer(live)) {
       state.heard = true;
       state.lastSpeechAt = Date.now();
@@ -1038,6 +1056,7 @@ function startRecognizer(opts) {
         state.patienceTimer = null;
       }
       armSilence();
+      if (state.finishing && !state.finishStopped) finishStop();
     }
     setListeningUI(true, live);
   };
@@ -1058,17 +1077,30 @@ function startRecognizer(opts) {
     state.listenError = code || 'network';
   };
   rec.onend = function () {
+    var mine = state.rec === rec;
+    if (state.finishing || state.doneWait) {
+      if (mine) {
+        state.recRunning = false;
+        state.rec = null;
+      }
+      absorbHeard();
+      state.finals = [];
+      state.interimOnly = '';
+      noteStt('end heard="' + heardText() + '"');
+      concludeDone();
+      return;
+    }
     if (state.suppressRec === rec) {
       state.suppressRec = null;
       state.suppressCommit = false;
-      if (state.rec === rec) {
+      if (mine) {
         state.recRunning = false;
         state.rec = null;
       }
       noteStt('end ignored');
       return;
     }
-    if (state.rec !== rec) {
+    if (!mine) {
       noteStt('end stale');
       return;
     }
@@ -1113,6 +1145,17 @@ function startRecognizer(opts) {
       showVoiceNote(state.listenError);
       highlightType();
       setListeningUI(false, heardText());
+      return;
+    }
+    if (isAndroid() && !TVTCoach.isBlankAnswer(heardText())) {
+      noteStt('utterance end');
+      state.engineUsed = 'webspeech';
+      paintEar();
+      submitAnswer(heardText(), state.alternatives || []);
+      return;
+    }
+    if (isAndroid() && (state.hadNomatch || state.heardSpeech)) {
+      hearUnclear();
       return;
     }
     if (state.heard && !TVTCoach.isBlankAnswer(heardText()) && TVTListen.decide(listenSnapshot(), Date.now()) === 'finalize') {
@@ -1163,11 +1206,8 @@ function commitHeard() {
   state.holding = false;
   state.userDone = true;
   state.finalizing = false;
-  if (rec) {
-    rec.onend = null;
-    rec.onresult = null;
-    rec.onerror = null;
-    try { if (typeof rec.abort === 'function') rec.abort(); } catch (err) { /* already stopped */ }
+  if (rec && state.recRunning) {
+    try { rec.stop(); } catch (err) { /* already stopped */ }
   }
   releaseMic();
   setListeningUI(false, text);
@@ -1182,11 +1222,11 @@ function commitHeard() {
   submitAnswer(text, alts);
 }
 
-function hearNothing() {
+function showHeardLine(key) {
   highlightType();
   var session = liveSession();
-  if (session) session.note = 'missed';
-  var line = promptLine('missed');
+  if (session) session.note = key;
+  var line = promptLine(key);
   var node = document.getElementById('listen-note');
   if (!node) {
     var wrap = document.querySelector('.mic-wrap');
@@ -1214,33 +1254,85 @@ function hearNothing() {
   state.finals = [];
   state.interimOnly = '';
   state.doneCommitted = false;
-  sayThenListen(TVTSpeech.prompts.missed);
+  state.finishing = false;
+  state.finishStopped = false;
+  state.doneWait = false;
+  state.userDone = false;
+  sayThenListen(TVTSpeech.prompts[key] || TVTSpeech.prompts.missed);
+}
+
+function hearNothing() {
+  showHeardLine('missed');
+}
+
+function hearUnclear() {
+  showHeardLine('unclear');
+}
+
+function concludeDone() {
+  if (state.doneCommitted) return;
+  if (state.doneTimer) clearTimeout(state.doneTimer);
+  state.doneTimer = null;
+  if (state.restartTimer) clearTimeout(state.restartTimer);
+  state.restartTimer = null;
+  absorbHeard();
+  var text = heardText();
+  state.finishing = false;
+  state.doneWait = false;
+  if (!TVTCoach.isBlankAnswer(text)) {
+    commitHeard();
+    return;
+  }
+  state.doneCommitted = true;
+  state.holding = false;
+  setListeningUI(false, '');
+  if (state.hadNomatch || state.heardSpeech) hearUnclear();
+  else hearNothing();
+}
+
+function finishStop() {
+  if (state.finishStopped) return;
+  state.finishStopped = true;
+  if (state.doneTimer) clearTimeout(state.doneTimer);
+  state.doneTimer = null;
+  absorbHeard();
+  noteStt('stop after result');
+  var rec = state.rec;
+  state.doneWait = true;
+  if (!rec || !state.recRunning) {
+    concludeDone();
+    return;
+  }
+  try { rec.stop(); } catch (err) {
+    noteStt('stop failed');
+    concludeDone();
+    return;
+  }
+  state.doneTimer = setTimeout(function () {
+    noteStt('end timeout');
+    concludeDone();
+  }, 1500);
 }
 
 function userStop() {
-  if (state.doneWait || state.doneCommitted) return;
+  if (state.finishing || state.doneCommitted) return;
   noteStt('done tap');
+  state.finishing = true;
   state.userDone = true;
+  state.holding = true;
   clearListenTimers();
   if (state.restartTimer) {
     clearTimeout(state.restartTimer);
     state.restartTimer = null;
   }
-  absorbHeard();
-  var rec = state.rec;
-  if (!rec) {
-    commitHeard();
+  setListeningUI(true, heardText());
+  if (!TVTCoach.isBlankAnswer(heardText())) {
+    finishStop();
     return;
   }
-  state.doneWait = true;
-  state.holding = false;
-  setListeningUI(false, heardText());
-  try { rec.stop(); } catch (err) {
-    try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* ignore */ }
-  }
   state.doneTimer = setTimeout(function () {
-    noteStt('done timeout');
-    commitHeard();
+    noteStt('finish timeout');
+    finishStop();
   }, TVTListen.DONE_WAIT_MS);
 }
 

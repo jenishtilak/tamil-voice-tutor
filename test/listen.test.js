@@ -19,11 +19,22 @@ test('silence resets: later speech waits another full gap', function () {
 test('a done tap keeps interim text when Android never sent a final', function () {
   assert.equal(listen.combineTranscript([], [], 'சென்னை'), 'சென்னை');
   assert.equal(listen.combineTranscript(['peacock'], [], ' national'), 'peacock national');
-  assert.equal(listen.DONE_WAIT_MS, 1500);
+  assert.equal(listen.DONE_WAIT_MS, 2500);
+});
+
+test('Android listens one utterance at a time and does not restart after done', function () {
+  assert.deepEqual(listen.recognitionMode(true), {
+    continuous: false,
+    interimResults: true,
+    maxAlternatives: 3
+  });
+  assert.equal(listen.shouldRestart({ oneShot: true, heard: false, userDone: false, error: '', restarts: 0 }), true);
+  assert.equal(listen.shouldRestart({ oneShot: true, heard: true, userDone: false, error: '' }), false);
+  assert.equal(listen.shouldRestart({ oneShot: true, heard: false, finishing: true, error: '' }), false);
 });
 
 test('recognition matches the setup that heard the phone, and will not start twice', function () {
-  assert.deepEqual(listen.recognitionMode(), {
+  assert.deepEqual(listen.recognitionMode(false), {
     continuous: true,
     interimResults: true,
     maxAlternatives: 3

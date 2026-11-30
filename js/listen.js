@@ -10,7 +10,7 @@
   var SILENCE_MS = 2500;
   var PATIENCE_MS = 10000;
   var MAX_RESTARTS = 40;
-  var DONE_WAIT_MS = 1500;
+  var DONE_WAIT_MS = 2500;
   var LISTEN_GAP_MS = 400;
 
   function decide(session, now) {
@@ -33,9 +33,9 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
-  function recognitionMode() {
+  function recognitionMode(android) {
     return {
-      continuous: true,
+      continuous: !android,
       interimResults: true,
       maxAlternatives: 3
     };
@@ -46,15 +46,15 @@
   }
 
   function shouldRestart(session) {
-    if (!session || session.userDone || session.finalizing) return false;
+    if (!session || session.userDone || session.finalizing || session.finishing) return false;
     if ((session.restarts || 0) >= MAX_RESTARTS) return false;
     var error = session.error || '';
     if (error === 'not-allowed' || error === 'service-not-allowed' || error === 'audio-capture' || error === 'network') {
       return false;
     }
     if (error === 'language-not-supported') return false;
-    // An empty end (no-speech, aborted, or Chrome just stopping) must
-    // reopen the mic. It must not be treated as an answer.
+    // One utterance per session: restart only when that end had no words.
+    if (session.oneShot) return !session.heard;
     if (!session.heard && (error === 'no-speech' || error === 'aborted' || error === '')) return true;
     return true;
   }
