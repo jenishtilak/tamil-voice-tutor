@@ -430,15 +430,24 @@ function sayThenListen(parts, opts) {
   function open() {
     if (opened) return;
     var engine = window.speechSynthesis;
-    if (engine && engine.speaking && (state.speakWaits || 0) < 8) {
+    var stillSpeaking = engine && engine.speaking;
+    if ((stillSpeaking || state.recRunning) && (state.speakWaits || 0) < 12) {
       state.speakWaits = (state.speakWaits || 0) + 1;
-      backup = setTimeout(open, 1000);
+      backup = setTimeout(open, 200);
       return;
     }
     opened = true;
     if (token !== state.speakGen) return;
     if (state.view !== 'tutor' && state.view !== 'quiz') return;
-    openMicOrPulse({ keepPatience: keepPatience });
+    backup = setTimeout(function () {
+      if (token !== state.speakGen) return;
+      if ((window.speechSynthesis && window.speechSynthesis.speaking) || state.recRunning) {
+        opened = false;
+        open();
+        return;
+      }
+      openMicOrPulse({ keepPatience: keepPatience });
+    }, TVTListen.LISTEN_GAP_MS);
   }
   backup = setTimeout(open, speechBudget(parts));
   return say(parts, opts).then(function (info) {
@@ -447,6 +456,7 @@ function sayThenListen(parts, opts) {
       return info;
     }
     clearTimeout(backup);
+    state.speakWaits = 0;
     open();
     return info;
   });
@@ -558,7 +568,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130i';
+    tag.src = 'js/whisper.js?v=20261130j';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) resolve(window.TVTWhisper);
@@ -658,28 +668,43 @@ function releaseMic() {
 function stopListening() {
   state.holding = false;
   state.userDone = true;
+  state.suppressCommit = true;
   state.restarting = false;
   state.finalizing = false;
   clearListenTimers();
-  var rec = state.rec;
-  state.rec = null;
   state.listenDone = true;
-  if (rec) {
-    rec.onend = null;
-    rec.onresult = null;
-    rec.onerror = null;
-    try {
-      if (typeof rec.abort === 'function') rec.abort();
-      else rec.stop();
-    } catch (err) { /* already stopped */ }
-  }
-  discardCapture();
-  releaseMic();
   if (state.restartTimer) clearTimeout(state.restartTimer);
   state.restartTimer = null;
   if (state.doneTimer) clearTimeout(state.doneTimer);
   state.doneTimer = null;
   state.doneWait = false;
+  var rec = state.rec;
+  state.suppressRec = rec || null;
+  if (rec && state.recRunning) {
+    try { rec.stop(); } catch (err) {
+      try { if (typeof rec.abort === 'function') rec.abort(); } catch (abortErr) { /* already stopped */ }
+    }
+    setTimeout(function () {
+      if (state.suppressRec !== rec) return;
+      state.suppressRec = null;
+      state.suppressCommit = false;
+      if (state.rec === rec) {
+        state.recRunning = false;
+        state.rec = null;
+        rec.onend = null;
+        noteStt('stop timeout');
+      }
+    }, 800);
+  } else {
+    state.recRunning = false;
+    state.suppressRec = null;
+    if (rec) {
+      rec.onend = null;
+      state.rec = null;
+    }
+  }
+  discardCapture();
+  releaseMic();
   setListeningUI(false, '');
 }
 
@@ -933,6 +958,19 @@ function repromptGently() {
   sayThenListen(TVTSpeech.prompts.takeTime, { keepPatience: true });
 }
 
+function scheduleListen(opts) {
+  if (state.restartTimer) clearTimeout(state.restartTimer);
+  state.restartTimer = setTimeout(function () {
+    state.restartTimer = null;
+    if (state.suppressCommit || state.userDone || state.doneWait || state.finalizing) return;
+    if (!TVTListen.canStart({ recRunning: state.recRunning })) {
+      noteStt('restart skipped, running');
+      return;
+    }
+    startRecognizer(opts || { restart: true });
+  }, TVTListen.LISTEN_GAP_MS);
+}
+
 function startRecognizer(opts) {
   opts = opts || {};
   if (!TVTSpeech.recognitionSupported()) {
@@ -940,15 +978,19 @@ function startRecognizer(opts) {
     highlightType();
     return false;
   }
+  if (!TVTListen.canStart({ recRunning: state.recRunning })) {
+    noteStt('start blocked');
+    return true;
+  }
   if (state.holding && state.rec && !opts.restart) return true;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
-  var useEnglish = state.lang === 'en' || state.sttFellBack;
-  rec.lang = useEnglish ? 'en-IN' : 'ta-IN';
-  var mode = TVTListen.recognitionMode(isAndroid());
+  var mode = TVTListen.recognitionMode();
+  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
   rec.continuous = mode.continuous;
   rec.interimResults = mode.interimResults;
-  rec.maxAlternatives = 3;
+  rec.maxAlternatives = mode.maxAlternatives;
   state.rec = rec;
   state.holding = true;
   state.listenDone = false;
@@ -968,6 +1010,10 @@ function startRecognizer(opts) {
   state.doneWait = false;
   setListeningUI(true, heardText());
   noteStt('start ' + rec.lang + ' continuous=' + rec.continuous);
+  rec.onaudiostart = function () { noteStt('audiostart'); };
+  rec.onsoundstart = function () { noteStt('soundstart'); };
+  rec.onspeechstart = function () { noteStt('speechstart'); };
+  rec.onnomatch = function () { noteStt('nomatch'); };
   rec.onresult = function (event) {
     var finals = [];
     var interim = '';
@@ -1012,35 +1058,48 @@ function startRecognizer(opts) {
     state.listenError = code || 'network';
   };
   rec.onend = function () {
-    if (state.rec !== rec) return;
+    if (state.suppressRec === rec) {
+      state.suppressRec = null;
+      state.suppressCommit = false;
+      if (state.rec === rec) {
+        state.recRunning = false;
+        state.rec = null;
+      }
+      noteStt('end ignored');
+      return;
+    }
+    if (state.rec !== rec) {
+      noteStt('end stale');
+      return;
+    }
+    state.recRunning = false;
+    state.rec = null;
     absorbHeard();
     state.finals = [];
     state.interimOnly = '';
-    if (state.restarting) {
-      state.restarting = false;
-      state.rec = null;
-      state.holding = false;
-      var switched = startRecognizer({ restart: true });
-      if (!switched) showVoiceNote('language-not-supported');
+    noteStt('end heard="' + heardText() + '"');
+    if (state.suppressCommit) {
+      state.suppressCommit = false;
+      noteStt('end ignored');
       return;
     }
-    noteStt('end heard="' + heardText() + '"');
-    if (state.userDone || state.doneWait || state.finalizing) {
+    if (state.restarting) {
+      state.restarting = false;
+      state.holding = false;
+      state.userDone = false;
+      scheduleListen({ restart: true });
+      return;
+    }
+    if (state.doneWait || state.userDone || state.finalizing) {
       commitHeard();
       return;
     }
     if (TVTListen.shouldRestart(listenSnapshot())) {
       state.restarts = (state.restarts || 0) + 1;
       state.holding = true;
-      var wait = isAndroid() ? 300 : 0;
-      if (state.restartTimer) clearTimeout(state.restartTimer);
-      state.restartTimer = setTimeout(function () {
-        state.restartTimer = null;
-        if (state.userDone || state.finalizing || state.doneWait) return;
-        noteStt('restart ' + state.restarts);
-        var again = startRecognizer({ restart: true });
-        if (!again) showTapPrompt();
-      }, wait);
+      state.userDone = false;
+      noteStt('restart ' + state.restarts);
+      scheduleListen({ restart: true });
       return;
     }
     if (state.listenError) {
@@ -1063,8 +1122,9 @@ function startRecognizer(opts) {
     if (!state.heard || TVTCoach.isBlankAnswer(heardText())) {
       if (TVTListen.shouldRestart(listenSnapshot())) {
         state.restarts = (state.restarts || 0) + 1;
-        var keep = startRecognizer({ restart: true });
-        if (!keep) showTapPrompt();
+        state.userDone = false;
+        noteStt('restart ' + state.restarts);
+        scheduleListen({ restart: true });
         return;
       }
     }
@@ -1072,11 +1132,14 @@ function startRecognizer(opts) {
   };
   try {
     rec.start();
+    state.recRunning = true;
   } catch (err) {
+    state.recRunning = false;
     state.holding = false;
     state.rec = null;
     state.listenDone = true;
     state.showPulse = true;
+    noteStt('start failed');
     setListeningUI(false, heardText());
     return false;
   }

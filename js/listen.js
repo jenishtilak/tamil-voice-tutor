@@ -11,6 +11,7 @@
   var PATIENCE_MS = 10000;
   var MAX_RESTARTS = 40;
   var DONE_WAIT_MS = 1500;
+  var LISTEN_GAP_MS = 400;
 
   function decide(session, now) {
     if (!session) return 'wait';
@@ -32,11 +33,16 @@
     return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
-  function recognitionMode(android) {
+  function recognitionMode() {
     return {
-      continuous: !android,
-      interimResults: true
+      continuous: true,
+      interimResults: true,
+      maxAlternatives: 3
     };
+  }
+
+  function canStart(session) {
+    return !(session && session.recRunning);
   }
 
   function shouldRestart(session) {
@@ -58,9 +64,11 @@
     PATIENCE_MS: PATIENCE_MS,
     MAX_RESTARTS: MAX_RESTARTS,
     DONE_WAIT_MS: DONE_WAIT_MS,
+    LISTEN_GAP_MS: LISTEN_GAP_MS,
     combineTranscript: combineTranscript,
     decide: decide,
     shouldRestart: shouldRestart,
-    recognitionMode: recognitionMode
+    recognitionMode: recognitionMode,
+    canStart: canStart
   };
 });

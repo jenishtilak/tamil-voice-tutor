@@ -22,9 +22,15 @@ test('a done tap keeps interim text when Android never sent a final', function (
   assert.equal(listen.DONE_WAIT_MS, 1500);
 });
 
-test('Android recognition is one-shot and still reports interim text', function () {
-  assert.deepEqual(listen.recognitionMode(true), { continuous: false, interimResults: true });
-  assert.deepEqual(listen.recognitionMode(false), { continuous: true, interimResults: true });
+test('recognition matches the setup that heard the phone, and will not start twice', function () {
+  assert.deepEqual(listen.recognitionMode(), {
+    continuous: true,
+    interimResults: true,
+    maxAlternatives: 3
+  });
+  assert.equal(listen.canStart({ recRunning: true }), false);
+  assert.equal(listen.canStart({ recRunning: false }), true);
+  assert.ok(listen.LISTEN_GAP_MS >= 300 && listen.LISTEN_GAP_MS <= 500);
 });
 
 test('patience is at least 10 seconds before the re-prompt', function () {
