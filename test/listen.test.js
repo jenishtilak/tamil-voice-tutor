@@ -208,3 +208,55 @@ test('Chrome ending the session early is restarted until the silence window is d
   assert.equal(listen.shouldRestart({ userDone: false, restarts: listen.MAX_RESTARTS, error: '' }), false);
   assert.equal(listen.shouldRestart({ userDone: false, restarts: 0, error: 'language-not-supported' }), false);
 });
+
+test('onend without a final promotes the interim', function () {
+  assert.equal(listen.promoteInterim({ sessionHasFinal: false, lastInterim: 'eyes' }), 'eyes');
+  assert.equal(listen.promoteInterim({ sessionHasFinal: true, lastInterim: 'eyes' }), '');
+  assert.equal(listen.promoteInterim({ sessionHasFinal: false, lastInterim: '  ' }), '');
+});
+
+test('stuck flags still grade a pending answer and the watchdog fires once', function () {
+  assert.equal(listen.endShouldGrade({
+    pending: 'eyes',
+    graded: false,
+    finishing: true,
+    doneWait: false,
+    suppressCommit: true,
+    userDone: true,
+    finalizing: true
+  }), true);
+  assert.equal(listen.endShouldGrade({
+    pending: 'eyes',
+    graded: true,
+    userDone: true
+  }), false);
+  assert.equal(listen.endShouldGrade({
+    pending: 'eyes',
+    graded: false,
+    restart: true,
+    silenceElapsed: true
+  }), true);
+  assert.equal(listen.endShouldGrade({ pending: '', graded: false, userDone: true }), false);
+  var now = 10000;
+  var session = {
+    saidText: 'eyes',
+    graded: false,
+    fired: false,
+    receiving: false,
+    saidAt: now - listen.SILENCE_MS - 2000,
+    silenceMs: listen.SILENCE_MS
+  };
+  assert.equal(listen.shouldWatchdog(session, now), true);
+  assert.equal(listen.shouldWatchdog(session, now - 1), false);
+  session.receiving = true;
+  assert.equal(listen.shouldWatchdog(session, now), false);
+  session.receiving = false;
+  session.fired = true;
+  assert.equal(listen.shouldWatchdog(session, now), false);
+  var flags = listen.resetTurnFlags();
+  assert.equal(flags.finalizing, false);
+  assert.equal(flags.userDone, false);
+  assert.equal(flags.suppressCommit, false);
+  assert.equal(flags.doneWait, false);
+  assert.equal(flags.gradedThisTurn, false);
+});

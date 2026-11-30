@@ -1120,6 +1120,35 @@ html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
 .pick-bot .face { width: 44px; height: 44px; display: block; }
 .pick-kicker { margin: 0; color: #fbbf24; font-weight: 800; }
 .earphone-note { margin: 2px 0 0; color: #c8c8c8; font-size: 0.72rem; font-weight: 700; line-height: 1.2; text-align: center; }
+.hud-screen { position: relative; width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden; color: #fff; }
+.hud-screen .pick-hero, .hud-screen .pick-ring { width: 84px; height: 84px; }
+.hud-screen .pick-bot, .hud-screen .pick-bot .face { width: 40px; height: 40px; }
+.gauge-row { display: flex; gap: 8px; justify-content: center; }
+.hud-gauge { width: 62px; height: 62px; border-radius: 50%; border: 2px solid #fff; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hud-gauge b { font-size: 0.9rem; line-height: 1; }
+.hud-gauge span { font-size: 0.62rem; color: #f26522; }
+.hud-screen .stars .star { color: #6b5344; }
+.hud-screen .stars .star.on { color: #f26522; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+.result-tag { background: #2a2a2a; color: #fff; font-size: 0.75rem; padding: 4px 10px; }
+.result-tag.is-on { background: #f26522; color: #1a0a00; }
+.hud-screen .q-card { min-height: 0; width: 100%; padding: 8px 12px; }
+.hud-screen .q-text { font-size: 1.05rem; line-height: 1.25; }
+.hud-screen .mic-wrap { margin: 0; }
+.hud-screen .hear-tag { margin: 0 0 6px; font-size: 0.85rem; }
+.hud-screen .mic { width: 60px; height: 60px; }
+.hud-screen .mic::before { width: 76px; height: 76px; }
+.hud-screen .mic::after { width: 90px; height: 90px; }
+.hud-screen .type-box { width: 100%; margin: 0; }
+.hud-screen .summary-text { width: 100%; color: #ccc; font-size: 0.72rem; }
+.quiz-back { position: absolute; left: 0; top: 0; z-index: 2; }
+.hud-screen.is-happy .think-gear,
+.hud-screen.is-happy .eye,
+.hud-screen.is-happy .pupil,
+.hud-screen.is-happy .brow,
+.hud-screen.is-happy .smile.think { display: none; }
+.hud-screen.is-happy .smile.happy,
+.hud-screen.is-happy .arc { display: block; }
 .pick-nums { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
 .hud-round {
   width: 46px; height: 46px; border-radius: 50%;

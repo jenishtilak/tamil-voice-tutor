@@ -391,6 +391,7 @@ function hudTone(ctx, spec) {
 }
 
 function playHud(kind) {
+  try {
   var ctx = uiAudio();
   if (!ctx) return;
   if (kind === 'power') {
@@ -424,6 +425,7 @@ function playHud(kind) {
       if (low) hudTone(low, { type: 'triangle', from: 240, to: 120, dur: 0.16, cutoff: 800, gain: 0.14 });
     }, 120);
   }
+  } catch (err) { /* a sound must not stop grading */ }
 }
 
 function syncThinkSound(mode) {
@@ -441,6 +443,10 @@ function syncThinkSound(mode) {
 }
 
 function noteStageSounds(bars, ready) {
+  try { noteStageSoundsBody(bars, ready); } catch (err) { /* sound only */ }
+}
+
+function noteStageSoundsBody(bars, ready) {
   var prev = state.hudFills || { load: 0, prep: 0, open: 0 };
   var keys = ['load', 'prep', 'open'];
   var now = Date.now();
@@ -804,7 +810,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z5';
+    tag.src = 'js/whisper.js?v=20261130z6';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1258,13 +1264,94 @@ function absorbHeard() {
   state.interimOnly = '';
 }
 
+function pendingSpoken() {
+  return TVTListen.pickDoneText([
+    state.saidMode === 'hearing' ? '' : state.saidText,
+    state.draftAnswer,
+    state.accumulated,
+    (state.finals || []).join(' '),
+    state.lastInterim
+  ]);
+}
+
+function releaseStuckFlags() {
+  var flags = TVTListen.resetTurnFlags();
+  state.finalizing = flags.finalizing;
+  state.userDone = flags.userDone;
+  state.doneCommitted = flags.doneCommitted;
+  state.suppressCommit = flags.suppressCommit;
+  state.doneWait = flags.doneWait;
+  state.finishing = flags.finishing;
+  state.finishStopped = flags.finishStopped;
+  state.watchdogFired = flags.watchdogFired;
+  state.gradedThisTurn = flags.gradedThisTurn;
+  state.checkingSilence = flags.checkingSilence;
+  if (state.watchTimer) clearTimeout(state.watchTimer);
+  state.watchTimer = null;
+  stopSilenceWatch();
+}
+
+function armWatchdog() {
+  if (state.watchTimer) clearTimeout(state.watchTimer);
+  var wait = (state.silenceMs || TVTListen.SILENCE_MS) + 2000;
+  state.watchTimer = setTimeout(watchdogGrade, wait);
+}
+
+function watchdogGrade() {
+  state.watchTimer = null;
+  var now = Date.now();
+  var receiving = !!(state.lastResultAt && now - state.lastResultAt < 800);
+  var fire = TVTListen.shouldWatchdog({
+    saidText: state.saidMode === 'hearing' ? '' : state.saidText,
+    graded: !!state.gradedThisTurn,
+    fired: !!state.watchdogFired,
+    receiving: receiving,
+    saidAt: state.saidAt,
+    silenceMs: state.silenceMs || TVTListen.SILENCE_MS
+  }, now);
+  if (!fire) {
+    if (receiving && state.saidText && !state.gradedThisTurn) armWatchdog();
+    return;
+  }
+  var text = pendingSpoken();
+  if (!text || TVTCoach.isBlankAnswer(text)) return;
+  state.watchdogFired = true;
+  noteStt('watchdog grade');
+  releaseStuckFlags();
+  state.watchdogFired = true;
+  submitAnswer(text, state.alternatives || []);
+}
+
+function gradeStuck(reason) {
+  var text = pendingSpoken();
+  var silenceElapsed = !!(state.lastSpeechAt && Date.now() - state.lastSpeechAt >= TVTListen.SILENCE_MS);
+  if (!TVTListen.endShouldGrade({
+    pending: text,
+    graded: !!state.gradedThisTurn,
+    finishing: !!state.finishing,
+    doneWait: !!state.doneWait,
+    suppressCommit: !!state.suppressCommit,
+    userDone: !!state.userDone,
+    finalizing: !!state.finalizing,
+    restart: true,
+    silenceElapsed: silenceElapsed
+  })) return false;
+  if (TVTCoach.isBlankAnswer(text)) return false;
+  noteStt('stuck grade ' + reason);
+  releaseStuckFlags();
+  submitAnswer(text, state.alternatives || []);
+  return true;
+}
+
 function armSilence() {
   if (state.silenceTimer) clearTimeout(state.silenceTimer);
   beginSilenceWatch(TVTListen.SILENCE_MS);
   state.silenceTimer = setTimeout(function () {
-    if (!state.holding || state.userDone) return;
     stopSilenceWatch();
     applyMicMode();
+    if (state.gradedThisTurn) return;
+    if (gradeStuck('silence')) return;
+    if (!state.holding || state.userDone) return;
     if (TVTListen.decide(listenSnapshot(), Date.now()) === 'finalize') finalizeAnswer();
   }, TVTListen.SILENCE_MS);
 }
@@ -1330,8 +1417,10 @@ function finishListen() {
 }
 
 function finalizeAnswer() {
-  if (state.finalizing) return;
+  if (state.finalizing || state.gradedThisTurn) return;
   state.finalizing = true;
+  state.gradedThisTurn = true;
+  if (state.watchTimer) { clearTimeout(state.watchTimer); state.watchTimer = null; }
   state.userDone = true;
   var text = currentAnswerText();
   var alts = (state.alternatives || []).slice();
@@ -1549,6 +1638,11 @@ function paintHeard(text, mode) {
   if (interim && shown) {
     interim.hidden = false;
     interim.textContent = shown;
+  }
+  if (kind !== 'hearing' && kind !== 'clear' && state.saidText && String(state.saidText).trim()) {
+    state.saidAt = Date.now();
+    state.lastResultAt = Date.now();
+    armWatchdog();
   }
   if (kind !== 'hearing' && kind !== 'clear' && text) {
     var chat = document.querySelector('.chat');
@@ -1773,6 +1867,7 @@ function startRecognizer(opts) {
       state.gotResult = true;
       state.sessionHasFinal = true;
       paintAnswerBox(promoted);
+      paintHeard(promoted, 'final');
     }
     var mine = state.rec === rec;
     if (state.finishing || state.doneWait) {
@@ -1788,6 +1883,7 @@ function startRecognizer(opts) {
       return;
     }
     if (state.suppressRec === rec || state.suppressCommit) {
+      if (gradeStuck('suppress')) return;
       state.suppressRec = null;
       state.suppressCommit = false;
       if (mine) {
@@ -1813,6 +1909,7 @@ function startRecognizer(opts) {
     state.accumulated = state.draftAnswer || heardText();
     noteStt('end heard="' + (state.accumulated || '') + '"');
     if (state.doneWait || state.userDone || state.finalizing) {
+      if (gradeStuck('end-flags')) return;
       commitHeard();
       return;
     }
@@ -1821,6 +1918,7 @@ function startRecognizer(opts) {
       return;
     }
     if (TVTListen.shouldRestart(listenSnapshot(), Date.now())) {
+      if (gradeStuck('restart')) return;
       state.restarts = (state.restarts || 0) + 1;
       state.holding = true;
       state.userDone = false;
@@ -2352,7 +2450,9 @@ async function gradeWithAi(question, transcript) {
 }
 
 async function submitAnswer(text, alts) {
-  if (state.busy) return;
+  if (state.busy || state.gradedThisTurn) return;
+  state.gradedThisTurn = true;
+  if (state.watchTimer) { clearTimeout(state.watchTimer); state.watchTimer = null; }
   var question = activeQuestion();
   var session = liveSession();
   if (!question || !session) return;
@@ -2556,6 +2656,7 @@ function askCurrentQuestion() {
   var question = activeQuestion();
   var session = state.tutor;
   if (!question || !session) return;
+  releaseStuckFlags();
   resetEarForQuestion();
   state.whisperLive = false;
   state.saidText = '';
@@ -2577,6 +2678,8 @@ function applyQuizAnswer(best) {
     return;
   }
   quiz.answered = (quiz.answered || 0) + 1;
+  quiz.marks = quiz.marks || [];
+  quiz.marks.push(best.stars >= 2);
   quiz.last = best;
   quiz.phase = 'reveal';
   quiz.note = '';
@@ -2609,6 +2712,7 @@ function advanceQuiz() {
   state.quiz.phase = 'ask';
   state.quiz.last = null;
   state.quiz.note = '';
+  releaseStuckFlags();
   resetEarForQuestion();
   state.whisperLive = false;
   state.saidText = '';
@@ -3265,34 +3369,29 @@ function tutorHtml() {
 
 function recapHtml() {
   var recap = state.recap;
-  var chip;
-  if (!recap.revise.length) {
-    chip = '<div class="revise"><span class="mini">' + icon('book') + '</span><span>' + esc(ui('allClear')) + '</span></div>';
-  } else {
-    var first = recap.revise[0];
-    var label = ui('revise') + ': ' + (state.lang === 'en' ? 'Lesson ' : 'பாடம் ') + recap.lesson.number + ' ' + ui('questionWord') + ' ' + first.index;
-    var more = '';
-    if (recap.revise.length > 1) more = '<small>' + esc(ui('andMore').replace('{n}', String(recap.revise.length - 1))) + '</small>';
-    var list = recap.revise.map(function (item) {
-      return '<li>' + esc(ui('questionWord')) + ' ' + item.index + ' · ' + esc(t(item.answer)) + '</li>';
+  var tags = (recap.results || []).map(function (item, index) {
+    var ok = item.stars >= 2;
+    return '<span class="tag result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '✓' : '✗') + '</span>';
+  }).join('');
+  var revise = '';
+  if (recap.revise.length) {
+    revise = recap.revise.map(function (item) {
+      return '<span class="tag result-tag">' + esc(ui('questionWord')) + ' ' + item.index + '</span>';
     }).join('');
-    chip = '<div class="revise"><span class="mini">' + icon('book') + '</span><span><strong>' + esc(label) + '</strong>' + more + '</span></div><ul class="revise-list">' + list + '</ul>';
   }
-  var bars = '';
-  var b;
-  for (b = 0; b < 8; b++) bars += '<i></i>';
-  return '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
-    '<h1 class="bar-title green">' + esc(ui('recap')) + ' <span class="spark">' + icon('book') + '</span></h1><span></span></header>' +
-    '<div class="score-card"><p class="score"><span>' + recap.correct + '</span><span class="of">/' + recap.total + '</span></p>' +
-    starsHtml(recap.rating) + '</div>' + chip +
-    voiceBannerHtml() +
-    '<button type="button" class="wa" id="send-parent" data-action="send-parent">' +
-    icon('wa') + '<span>' + esc(ui('send')) + '</span>' + icon('chevron') + '</button>' +
-    '<button type="button" class="btn-ghost wide" data-action="copy-summary">' + esc(ui('copyLabel')) + '</button>' +
-    '<div class="player"><button type="button" id="play-summary" data-action="play-summary" aria-label="' + esc(ui('play')) + '">' + icon('play') + '</button>' +
-    '<span class="wave" id="wave">' + bars + '</span></div>' +
+  return '<section class="hud-screen is-happy"><div class="pick-hero" aria-hidden="true">' +
+    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
+    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg>' +
+    '<div class="pick-bot">' + faceMarkup() + '</div></div>' +
+    '<h1 class="gate-title">' + esc(ui('recap')) + '</h1>' +
+    '<div class="gauge-row"><div class="hud-gauge"><b>' + recap.correct + '/' + recap.total + '</b><span>' + esc(ui('score')) + '</span></div>' +
+    '<div class="hud-gauge stars-gauge">' + starsHtml(recap.rating) + '</div></div>' +
+    '<div class="tag-row">' + tags + '</div>' +
+    (revise ? '<p class="pick-kicker">' + esc(ui('revise')) + '</p><div class="tag-row">' + revise + '</div>' : '') +
+    '<button type="button" class="tag go" id="send-parent" data-action="send-parent">' + esc(ui('send')) + '</button>' +
+    '<button type="button" class="tag lesson-tag" id="play-summary" data-action="play-summary">' + esc(ui('play')) + '</button>' +
     '<details class="summary-text"><summary>' + esc(ui('readSummary')) + '</summary><p>' + esc(recap.summary.ta) + '</p><p>' + esc(recap.summary.en) + '</p></details>' +
-    footer();
+    '<button type="button" class="tag lesson-tag" data-action="home">' + esc(ui('home')) + '</button></section>';
 }
 
 function quizHtml() {
@@ -3307,30 +3406,19 @@ function quizHtml() {
       : '') +
       '<div class="banner ' + (good ? 'good' : 'bad') + '" role="status">' + esc(answer) + '</div>';
   }
-  return '<header class="bar"><button type="button" class="icon-btn" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
-    '<h1 class="bar-title teal">' + esc(ui('quiz')) + '</h1>' +
-    '<button type="button" class="end-link" data-action="quit">' + esc(ui('endGame')) + '</button></header>' +
-    '<div class="stats"><div class="stat"><b id="quiz-time"' + (quiz.timeLeft <= 15 ? ' class="urgent"' : '') + '>' + esc(fmt(quiz.timeLeft)) + '</b><span>' + esc(ui('time')) + '</span></div>' +
-    '<div class="stat"><b class="streak">' + icon('flame') + quiz.streak + '</b><span>' + esc(ui('streak')) + '</span></div>' +
-    '<div class="stat"><b>' + quiz.score + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
-    voiceBannerHtml() +
-    '<p id="whisper-load" class="whisper-load" hidden>Loading Whisper… 0%</p>' +
-    '<p id="whisper-badge" class="whisper-badge" hidden>Powered by Whisper (on-device)</p>' +
-    '<p id="engine-used" class="engine-used" hidden></p>' +
-    '<p id="engine-debug" class="engine-debug" hidden></p>' +
-    '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
-    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
-    chromeNoteHtml() + noteHtml(quiz) + (quiz.phase === 'ask' ? typeHtml() : '') + banner +
-    saidHtml() +
-    '<div id="turn-banner" class="turn-banner" hidden><strong>உங்கள் முறை — பேசுங்கள்</strong><span>Your turn — speak now</span></div>' +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button>' +
-    '<p id="hold-label" class="hold">' + esc(ui('hold')) + '</p></div>' +
-    '<p id="interim" class="interim" hidden></p>' +
-    '<button type="button" class="btn-ghost" id="copy-log" data-action="copy-log" hidden>' + esc(ui('copyLog')) + '</button>' +
-    '<button type="button" class="btn-ghost" id="play-rec" data-action="play-rec" hidden>' + esc(ui('playRec')) + '</button>' +
-    '<button type="button" class="btn-ghost" id="retry-rec" data-action="retry-rec" hidden>' + esc(ui('retryRec')) + '</button>' +
-    '<pre id="stt-log" class="stt-log" hidden></pre>' +
-    '<p class="fine">' + esc(ui('today')) + ': ' + dailyBest() + '</p>' + footer();
+  var marks = (quiz.marks || []).map(function (ok) {
+    return '<span class="tag result-tag' + (ok ? ' is-on' : '') + '">' + (ok ? '✓' : '✗') + '</span>';
+  }).join('');
+  return '<section class="hud-screen is-happy"><button type="button" class="icon-btn quiz-back" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+    '<div class="pick-hero" aria-hidden="true"><svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
+    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
+    '<div class="gauge-row"><div class="hud-gauge"><b id="quiz-time"' + (quiz.timeLeft <= 15 ? ' class="urgent"' : '') + '>' + esc(fmt(quiz.timeLeft)) + '</b><span>' + esc(ui('time')) + '</span></div>' +
+    '<div class="hud-gauge"><b>' + quiz.streak + '</b><span>' + esc(ui('streak')) + '</span></div>' +
+    '<div class="hud-gauge"><b>' + quiz.score + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
+    '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
+    '<div class="tag-row">' + marks + '</div>' +
+    saidHtml() + (quiz.phase === 'ask' ? typeHtml() : banner) +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></section>';
 }
 
 function quizEndHtml() {
@@ -3606,7 +3694,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'tutor' || state.view === 'home';
+    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap';
     document.documentElement.classList.toggle('fit-screen', fit);
     document.body.classList.toggle('fit-screen', fit);
     root.classList.toggle('fit-screen', fit);

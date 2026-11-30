@@ -245,6 +245,43 @@
     return !(session && session.recRunning);
   }
 
+  function promoteInterim(session) {
+    if (!session || session.sessionHasFinal) return '';
+    return String(session.lastInterim || '').trim();
+  }
+
+  function endShouldGrade(session) {
+    var text = String(session && session.pending || '').trim();
+    if (!text || session.graded) return false;
+    if (session.finishing || session.doneWait || session.suppressCommit || session.userDone || session.finalizing) return true;
+    if (session.restart && session.silenceElapsed) return true;
+    return false;
+  }
+
+  function shouldWatchdog(session, now) {
+    if (!session || session.graded || session.fired) return false;
+    if (!String(session.saidText || '').trim()) return false;
+    if (session.receiving) return false;
+    if (!session.saidAt) return false;
+    var wait = (session.silenceMs || SILENCE_MS) + 2000;
+    return now - session.saidAt >= wait;
+  }
+
+  function resetTurnFlags() {
+    return {
+      finalizing: false,
+      userDone: false,
+      doneCommitted: false,
+      suppressCommit: false,
+      doneWait: false,
+      finishing: false,
+      finishStopped: false,
+      watchdogFired: false,
+      gradedThisTurn: false,
+      checkingSilence: false
+    };
+  }
+
   function shouldRestart(session, now) {
     if (!session || session.userDone || session.finalizing || session.finishing) return false;
     if ((session.restarts || 0) >= MAX_RESTARTS) return false;
@@ -282,6 +319,10 @@
     shouldRestart: shouldRestart,
     recognitionMode: recognitionMode,
     resetListenFlags: resetListenFlags,
-    canStart: canStart
+    canStart: canStart,
+    promoteInterim: promoteInterim,
+    endShouldGrade: endShouldGrade,
+    shouldWatchdog: shouldWatchdog,
+    resetTurnFlags: resetTurnFlags
   };
 });

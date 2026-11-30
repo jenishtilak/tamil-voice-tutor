@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130z5';
+  var BUILD = 'voicefix-20261130z6';
   var VOICE_WAIT_MS = 1200;
 
   var prompts = {
