@@ -316,6 +316,158 @@
     return true;
   }
 
+  /* Desktop mic recovery. Desktop Chrome (most of all on macOS) can leave
+     speechSynthesis.speaking stuck at true, never fire utterance.onend, and
+     leave the recognizer silent after a mic permission probe. These helpers
+     keep each of those from blocking the mic. Android and iOS pass
+     desktop=false and keep the original limits. */
+  var QUIET_TRIES = 50;
+  var DESKTOP_QUIET_TRIES = 20;
+  var QUIET_TICK_MS = 100;
+  var MIC_PROBE_TIMEOUT_MS = 6000;
+  var MIC_SETTLE_MS = 400;
+  var AUDIO_STALL_MS = 3500;
+  var DESKTOP_SPEECH_MIN_MS = 7000;
+  var DESKTOP_SPEECH_EXTRA_MS = 6000;
+
+  function quietMaxTries(desktop) {
+    return desktop ? DESKTOP_QUIET_TRIES : QUIET_TRIES;
+  }
+
+  /* Resolves { stuck } once the speaker is quiet or the wait runs out.
+     stuck is true only when speaking was still reported after the wait. */
+  function waitForQuiet(env) {
+    var e = env || {};
+    var engine = e.engine;
+    var timer = e.setTimeout || setTimeout;
+    var gap = typeof e.gapMs === 'number' ? e.gapMs : LISTEN_GAP_MS;
+    var max = quietMaxTries(!!e.desktop);
+    return new Promise(function (resolve) {
+      var tries = 0;
+      function tick() {
+        var speaking = !!(engine && engine.speaking);
+        if (!speaking || tries > max) {
+          timer(function () { resolve({ stuck: speaking }); }, gap);
+          return;
+        }
+        tries += 1;
+        timer(tick, QUIET_TICK_MS);
+      }
+      tick();
+    });
+  }
+
+  /* Phone: a speaker that still reports speaking means a newer line is on,
+     so do not open the mic (the original rule). Desktop: after the whole wait
+     the flag is stuck, so clear it and open the mic anyway. */
+  function micAfterSpeech(info) {
+    var i = info || {};
+    if (!i.speaking) return { open: true, clear: false };
+    if (i.desktop && i.stuck) return { open: true, clear: true };
+    return { open: false, clear: false };
+  }
+
+  /* Resolve with the promise, or with fallback when it takes longer than ms.
+     The promise keeps running; its late result is ignored. */
+  function withTimeout(promise, ms, fallback, env) {
+    var e = env || {};
+    var timer = e.setTimeout || setTimeout;
+    var clear = e.clearTimeout || clearTimeout;
+    return new Promise(function (resolve) {
+      var done = false;
+      var handle = timer(function () {
+        if (done) return;
+        done = true;
+        resolve(typeof fallback === 'function' ? fallback() : fallback);
+      }, ms);
+      Promise.resolve(promise).then(function (value) {
+        if (done) return;
+        done = true;
+        clear(handle);
+        resolve(value);
+      }, function () {
+        if (done) return;
+        done = true;
+        clear(handle);
+        resolve(typeof fallback === 'function' ? fallback() : fallback);
+      });
+    });
+  }
+
+  function speechTimeoutMs(words, desktop) {
+    if (!desktop) return 0;
+    var n = Math.max(0, Number(words) || 0);
+    return Math.max(DESKTOP_SPEECH_MIN_MS, Math.min(40000, n * 520 + DESKTOP_SPEECH_EXTRA_MS));
+  }
+
+  /* One short mic permission check for desktop. Never holds the mic open and
+     never waits forever: a granted permission skips getUserMedia, a stuck
+     prompt times out, and a short pause follows a release so the recognizer
+     starts on a free device.
+     Resolves { ok, reason, granted }. reason: 'granted' | 'probed' | 'timeout'
+     | 'no-device' | 'denied' | 'unsupported' | 'skipped'. */
+  function probeMic(env) {
+    var e = env || {};
+    if (!e.desktop) return Promise.resolve({ ok: true, reason: 'skipped', granted: false });
+    var md = e.mediaDevices;
+    if (!md || typeof md.getUserMedia !== 'function') {
+      return Promise.resolve({ ok: false, reason: 'unsupported', granted: false });
+    }
+    var timer = e.setTimeout || setTimeout;
+    var settle = typeof e.settleMs === 'number' ? e.settleMs : MIC_SETTLE_MS;
+    var limit = typeof e.timeoutMs === 'number' ? e.timeoutMs : MIC_PROBE_TIMEOUT_MS;
+    function pause(ms) {
+      return new Promise(function (resolve) { timer(resolve, ms); });
+    }
+    var already = Promise.resolve(false);
+    if (e.permissions && typeof e.permissions.query === 'function') {
+      already = Promise.resolve().then(function () {
+        return e.permissions.query({ name: 'microphone' });
+      }).then(function (status) {
+        return !!(status && status.state === 'granted');
+      }, function () { return false; });
+    }
+    return already.then(function (granted) {
+      if (granted) return { ok: true, reason: 'granted', granted: true };
+      var request;
+      try { request = Promise.resolve(md.getUserMedia({ audio: true })); }
+      catch (err) { request = Promise.reject(err); }
+      var settled = false;
+      var job = request.then(function (stream) {
+        var tracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
+        if (stream && stream.getTracks) {
+          stream.getTracks().forEach(function (track) {
+            try { track.stop(); } catch (err) { /* already stopped */ }
+          });
+        }
+        if (!tracks.length) return { ok: false, reason: 'no-device', granted: false };
+        return pause(settle).then(function () {
+          return { ok: true, reason: 'probed', granted: true };
+        });
+      }, function (err) {
+        var name = err && err.name ? err.name : '';
+        var missing = name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError';
+        return { ok: false, reason: missing ? 'no-device' : 'denied', granted: false };
+      }).then(function (result) {
+        settled = true;
+        return result;
+      });
+      return withTimeout(job, limit, function () {
+        return settled ? { ok: true, reason: 'probed', granted: false } : { ok: true, reason: 'timeout', granted: false };
+      }, e);
+    });
+  }
+
+  /* After the recognizer starts: if the browser never reports audio, try one
+     clean restart, then hand over to the Whisper ear. Only when the mic is
+     known to be allowed, so a pending permission prompt is never disturbed. */
+  function audioStallAction(info) {
+    var i = info || {};
+    if (!i.desktop || !i.micGranted || !i.holding) return 'none';
+    if (i.audioStarted || i.heardSpeech) return 'none';
+    return (i.attempts || 0) < 1 ? 'restart' : 'whisper';
+  }
+
   return {
     SILENCE_MS: SILENCE_MS,
     PATIENCE_MS: PATIENCE_MS,
@@ -326,6 +478,16 @@
     RESTART_MS: RESTART_MS,
     IOS_RESTART_MS: IOS_RESTART_MS,
     RESULT_WINDOW_MS: RESULT_WINDOW_MS,
+    AUDIO_STALL_MS: AUDIO_STALL_MS,
+    MIC_PROBE_TIMEOUT_MS: MIC_PROBE_TIMEOUT_MS,
+    MIC_SETTLE_MS: MIC_SETTLE_MS,
+    quietMaxTries: quietMaxTries,
+    waitForQuiet: waitForQuiet,
+    micAfterSpeech: micAfterSpeech,
+    withTimeout: withTimeout,
+    speechTimeoutMs: speechTimeoutMs,
+    probeMic: probeMic,
+    audioStallAction: audioStallAction,
     blankTranscript: blankTranscript,
     pickDoneText: pickDoneText,
     wordsOf: wordsOf,

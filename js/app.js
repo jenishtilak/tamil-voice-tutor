@@ -152,6 +152,11 @@ var state = {
   voiceNoteDismissed: false,
   showPulse: false,
   speakGen: 0,
+  micGranted: false,
+  audioStarted: false,
+  audioStallTries: 0,
+  audioStallTimer: null,
+  stallWhisper: false,
   sttFellBack: false,
   restarting: false,
   lastMicToggle: 0
@@ -629,6 +634,22 @@ function releaseForSpeech() {
   });
 }
 
+/* Desktop Chrome can leave a spoken line open forever (no onend, no onerror).
+   Give a desktop line a generous time limit so tutorSpeaking always clears and
+   the mic can open. Phones use the plain speak() as before. */
+function speakWithLimit(request, parts) {
+  var speaking = TVTSpeech.speak(request);
+  if (!isDesktop()) return speaking;
+  var text = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
+  var words = text.trim().split(/\s+/).filter(Boolean).length;
+  var limit = TVTListen.speechTimeoutMs(words, true);
+  return TVTListen.withTimeout(speaking, limit, function () {
+    noteStt('tts timeout');
+    try { TVTSpeech.abort(); } catch (err) { /* nothing to abort */ }
+    return { spoken: false, reason: 'timeout' };
+  });
+}
+
 function say(parts, opts) {
   if (listeningNow()) {
     noteStt('tts blocked, listening');
@@ -649,7 +670,7 @@ function say(parts, opts) {
     return waitMs(300);
   }).then(function () {
     if (token !== state.speakGen) return { ignored: true };
-    return TVTSpeech.speak(request);
+    return speakWithLimit(request, parts);
   }).then(function (info) {
     if (token === state.speakGen) state.tutorSpeaking = false;
     if (token !== state.speakGen) return { ignored: true };
@@ -667,18 +688,10 @@ function speechBudget(parts) {
 }
 
 function waitUntilQuiet() {
-  return new Promise(function (resolve) {
-    var tries = 0;
-    function tick() {
-      var engine = window.speechSynthesis;
-      if (!(engine && engine.speaking) || tries > 50) {
-        setTimeout(resolve, TVTListen.LISTEN_GAP_MS);
-        return;
-      }
-      tries += 1;
-      setTimeout(tick, 100);
-    }
-    tick();
+  return TVTListen.waitForQuiet({
+    engine: window.speechSynthesis,
+    desktop: isDesktop(),
+    gapMs: TVTListen.LISTEN_GAP_MS
   });
 }
 
@@ -725,11 +738,24 @@ function sayThenListen(parts, opts) {
   return say(parts, opts).then(function (info) {
     if (info && info.ignored) return info;
     if (token !== state.speakGen) return info;
-    return waitUntilQuiet().then(function () {
+    return waitUntilQuiet().then(function (quiet) {
       if (token !== state.speakGen) return info;
       if (state.view !== 'tutor' && state.view !== 'quiz') return info;
       var engine = window.speechSynthesis;
-      if (engine && engine.speaking) return info;
+      var plan = TVTListen.micAfterSpeech({
+        speaking: !!(engine && engine.speaking),
+        desktop: isDesktop(),
+        stuck: !!(quiet && quiet.stuck)
+      });
+      if (!plan.open) return info;
+      if (plan.clear) {
+        /* desktop: speaking never went false. Another line of ours is not on,
+           so the flag is stuck; clear it and open the mic. */
+        if (state.tutorSpeaking) return info;
+        noteStt('tts stuck, clearing');
+        try { engine.cancel(); } catch (err) { /* already idle */ }
+        try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+      }
       beginFreshListen();
       openMicOrPulse({ keepPatience: keepPatience, forceFresh: true });
       return info;
@@ -773,6 +799,8 @@ function clearListenTimers() {
   state.listenTimer = null;
   state.silenceTimer = null;
   state.patienceTimer = null;
+  if (state.audioStallTimer) clearTimeout(state.audioStallTimer);
+  state.audioStallTimer = null;
   stopSilenceWatch();
 }
 
@@ -881,7 +909,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261130z13';
+    tag.src = 'js/whisper.js?v=20261202m1';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -911,6 +939,11 @@ function resetEarForQuestion() {
   state.sessionWhisper = false;
   state.useWhisper = false;
   state.earDown = '';
+  if (state.stallWhisper) {
+    state.webSpeechFailed = true;
+    state.sessionWhisper = true;
+    state.earDown = 'audio-capture';
+  }
 }
 
 function currentEar() {
@@ -970,24 +1003,30 @@ function requestMicPermission() {
     showMicMessage('no-device');
     return Promise.resolve(false);
   }
-  var job = navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-    var tracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
-    stream.getTracks().forEach(function (track) {
-      try { track.stop(); } catch (err) { /* already stopped */ }
-    });
-    if (!tracks.length) {
+  var job = TVTListen.probeMic({
+    desktop: true,
+    mediaDevices: navigator.mediaDevices,
+    permissions: navigator.permissions
+  }).then(function (result) {
+    if (result.granted) state.micGranted = true;
+    if (result.reason === 'no-device') {
+      state.micDenied = true;
       showMicMessage('no-device');
       return false;
     }
-    state.micDenied = false;
-    var node = document.getElementById('mic-problem');
-    if (node) node.hidden = true;
+    if (result.reason === 'denied') {
+      state.micDenied = true;
+      showMicMessage('denied');
+      return false;
+    }
+    if (!result.ok) return false;
+    if (result.reason !== 'timeout') {
+      state.micDenied = false;
+      var node = document.getElementById('mic-problem');
+      if (node) node.hidden = true;
+    }
     return true;
-  }).catch(function (err) {
-    var name = err && err.name ? err.name : '';
-    state.micDenied = true;
-    if (name === 'NotFoundError' || name === 'DevicesNotFoundError' || name === 'OverconstrainedError') showMicMessage('no-device');
-    else showMicMessage('denied');
+  }, function () {
     return false;
   }).then(function (ok) {
     if (state.micPermit === job) state.micPermit = null;
@@ -995,6 +1034,47 @@ function requestMicPermission() {
   });
   state.micPermit = job;
   return job;
+}
+
+/* Desktop only. The recognizer started but the browser never reported audio.
+   Try one clean restart, then use the Whisper ear. Never runs while the mic
+   permission is unknown, so a pending prompt is not disturbed. */
+function armAudioStall(rec) {
+  if (state.audioStallTimer) clearTimeout(state.audioStallTimer);
+  state.audioStallTimer = null;
+  if (!isDesktop()) return;
+  state.audioStallTimer = setTimeout(function () {
+    state.audioStallTimer = null;
+    if (state.rec !== rec) return;
+    var action = TVTListen.audioStallAction({
+      desktop: isDesktop(),
+      micGranted: !!state.micGranted,
+      holding: !!state.holding,
+      audioStarted: !!state.audioStarted,
+      heardSpeech: !!state.heardSpeech,
+      attempts: state.audioStallTries || 0
+    });
+    if (action === 'none') return;
+    state.audioStallTries = (state.audioStallTries || 0) + 1;
+    noteStt('no audiostart -> ' + action);
+    if (action === 'restart') {
+      beginFreshListen();
+      setTimeout(function () {
+        if (state.rec || state.tutorSpeaking || (state.view !== 'tutor' && state.view !== 'quiz')) return;
+        openMicOrPulse({ keepPatience: true, forceFresh: true });
+      }, 350);
+      return;
+    }
+    state.stallWhisper = true;
+    state.webSpeechFailed = true;
+    state.sessionWhisper = true;
+    state.earDown = 'audio-capture';
+    state.switchedNotice = true;
+    beginFreshListen();
+    highlightType();
+    paintEar();
+    openMicOrPulse({ keepPatience: true, forceFresh: true });
+  }, TVTListen.AUDIO_STALL_MS);
 }
 
 function hearingNow() {
@@ -1957,6 +2037,7 @@ function startRecognizer(opts) {
   state.hadNomatch = false;
   state.suppressCommit = false;
   state.micLive = false;
+  state.audioStarted = false;
   state.beeped = false;
   state.sessionHasFinal = false;
   state.lastInterim = '';
@@ -1987,6 +2068,11 @@ function startRecognizer(opts) {
     }, 700);
   };
   rec.onaudiostart = function () {
+    state.audioStarted = true;
+    state.audioStallTries = 0;
+    state.micGranted = true;
+    if (state.audioStallTimer) clearTimeout(state.audioStallTimer);
+    state.audioStallTimer = null;
     markEarReady('audiostart');
   };
   rec.onsoundstart = function () { noteStt('soundstart'); };
@@ -2061,7 +2147,10 @@ function startRecognizer(opts) {
       return;
     }
     if (!code || TVTListen.shouldIgnoreError(code)) return;
-    if (code === 'not-allowed' || code === 'service-not-allowed') showMicMessage('denied');
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      state.micGranted = false;
+      showMicMessage('denied');
+    }
     if (code === 'audio-capture') showMicMessage('no-device');
     if (TVTListen.shouldFallback(code, !!state.gotResult)) {
       state.listenError = code;
@@ -2176,6 +2265,7 @@ function startRecognizer(opts) {
   try {
     rec.start();
     state.recRunning = true;
+    armAudioStall(rec);
   } catch (err) {
     state.recRunning = false;
     state.holding = false;

@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'voicefix-20261130z13';
+  var BUILD = 'micfix-20261202m1';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
@@ -163,10 +163,28 @@
   var keepAlive = null;
   var queueToken = 0;
   var queueBusy = false;
+  /* Desktop Chrome can drop onend for an utterance that was garbage collected,
+     so the live one is held here until it ends. */
+  var heldUtterance = null;
+  var DROP_CHECK_MS = 2500;
 
   function cancel() {
     if (queueBusy) return;
     queueToken += 1;
+    if (keepAlive) clearInterval(keepAlive);
+    keepAlive = null;
+    var engine = synth();
+    if (!engine) return;
+    try { engine.cancel(); } catch (err) { /* already idle */ }
+    try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+  }
+
+  /* Force-stop whatever is speaking, even when a line is stuck open. cancel()
+     skips while a queue is busy; a stuck desktop line needs this instead. */
+  function abort() {
+    queueToken += 1;
+    queueBusy = false;
+    heldUtterance = null;
     if (keepAlive) clearInterval(keepAlive);
     keepAlive = null;
     var engine = synth();
@@ -332,12 +350,45 @@
         utterance.rate = rate || 0.92;
         utterance.pitch = 1;
         utterance.volume = 1;
-        utterance.onend = function () { spoke = true; step(); };
-        utterance.onerror = function () { step(); };
+        if (isMobileClient()) {
+          utterance.onend = function () { spoke = true; step(); };
+          utterance.onerror = function () { step(); };
+        } else {
+          /* Desktop: every way an utterance can finish moves on exactly once,
+             including a dropped utterance and one that never reports an end. */
+          var started = false;
+          var advanced = false;
+          var dropTimer = null;
+          var capTimer = null;
+          var advance = function (wasSpoken) {
+            if (advanced) return;
+            advanced = true;
+            if (dropTimer) clearTimeout(dropTimer);
+            if (capTimer) clearTimeout(capTimer);
+            if (heldUtterance === utterance) heldUtterance = null;
+            if (wasSpoken) spoke = true;
+            step();
+          };
+          utterance.onstart = function () { started = true; };
+          utterance.onend = function () { advance(true); };
+          utterance.onerror = function () { advance(false); };
+          heldUtterance = utterance;
+          dropTimer = setTimeout(function () {
+            if (advanced || done || token !== queueToken) return;
+            if (started || engine.speaking || engine.pending) return;
+            advance(false);
+          }, DROP_CHECK_MS);
+          capTimer = setTimeout(function () {
+            if (advanced || done || token !== queueToken) return;
+            try { engine.cancel(); } catch (err) { /* already idle */ }
+            try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+            advance(started);
+          }, 4000 + pieces[index - 1].length * 220);
+        }
         queueBusy = true;
         try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
         try { engine.speak(utterance); }
-        catch (err) { step(); return; }
+        catch (err) { if (!isMobileClient() && heldUtterance === utterance) heldUtterance = null; step(); return; }
         try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
       }
       function start() {
@@ -382,6 +433,7 @@
     splitForSpeech: splitForSpeech,
     speak: speak,
     cancel: cancel,
+    abort: abort,
     prime: prime,
     hasTamilVoice: hasTamilVoice,
     recognitionSupported: recognitionSupported,
