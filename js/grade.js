@@ -172,6 +172,80 @@
     return String(text || '').replace(/ph/g, 'f').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
   }
 
+  function compact(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9\u0B80-\u0BFF]+/g, '');
+  }
+
+  function soundKey(text) {
+    var s = compact(text).replace(/[^a-z]/g, '');
+    if (!s) return '';
+    s = s.replace(/ph/g, 'f')
+      .replace(/([tdbkg])h/g, '$1')
+      .replace(/ck/g, 'k')
+      .replace(/q/g, 'k')
+      .replace(/x/g, 'ks')
+      .replace(/z/g, 's')
+      .replace(/[vw]/g, 'v');
+    return (s.charAt(0) + s.slice(1).replace(/[aeiouy]/g, '')).replace(/(.)\1+/g, '$1');
+  }
+
+  /* English Chrome often splits Tamil or Indian names into everyday words
+     ("Nilgiris" → "Neil guitar"). Kept next to the lesson accept lists. */
+  var STT_ALIASES = {
+    nilgiris: [
+      'neil guitar', 'neil greater', 'nilgreat', 'nil giri', 'nilgiri', 'neelgiri',
+      'neil greet', 'neil greetar', 'neilgiri', 'neel giri', 'nilghiris',
+      'the nilgiris', 'nilgiri hills'
+    ],
+    nilgiri: [
+      'neil guitar', 'neil greater', 'nilgreat', 'nil giri', 'nilgiris', 'neelgiri',
+      'neil greet', 'neil greetar', 'neilgiri', 'neel giri', 'nilghiris', 'the nilgiris'
+    ],
+    chennai: ['shennai', 'chennay', 'chenaai', 'chen na', 'chinai', 'sennai'],
+    madras: ['medras', 'madrass', 'madaras'],
+    delhi: ['dilli', 'dehli', 'deli', 'dhilli', 'new deli', 'new dilli', 'new dehli'],
+    dandi: ['dandy', 'dhandi'],
+    bengal: ['bangal', 'bengol', 'bay of bangal'],
+    ambedkar: ['amedkar', 'ambedakar'],
+    hargreaves: ['hargreeves', 'hard greaves'],
+    tamil: ['thamile'],
+    rupee: ['rupey', 'ruppee'],
+    chlorophyll: ['clorophyll', 'chlorophyl', 'chlorofil'],
+    newton: ['newtan', 'nuton', 'newtom'],
+    photosynthesis: ['photo sinthesis']
+  };
+
+  function aliasKeysOf(alias) {
+    var keys = [];
+    var packed = compact(alias);
+    Object.keys(STT_ALIASES).forEach(function (key) {
+      if (key.length < 5) return;
+      if (packed === compact(key)) keys.push(key);
+      else if ((' ' + alias + ' ').indexOf(' ' + key + ' ') !== -1) keys.push(key);
+    });
+    return keys;
+  }
+
+  function spokenSimilarity(heard, alias) {
+    if (!heard || !alias) return 0;
+    var a = compact(heard);
+    var b = compact(alias);
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    if (/^\d+$/.test(a) || /^\d+$/.test(b)) return 0;
+    if (a + 's' === b || b + 's' === a) return 1;
+    /* "engineer" must not count as "engine"; "mon" must not count as "moon". */
+    if (a.indexOf(b) === 0 || b.indexOf(a) === 0) return 0;
+    var r = ratio(a, b);
+    if (a.length >= 7 && b.length >= 7 && a.charAt(0) === b.charAt(0) && r >= 0.84) return r;
+    var sa = soundKey(a);
+    var sb = soundKey(b);
+    if (a.length >= 7 && b.length >= 7 && a.charAt(0) === b.charAt(0) && r >= 0.7 && sa && sa === sb && sa.length >= 4) {
+      return Math.max(r, HIT);
+    }
+    return 0;
+  }
+
   function latin(text) {
     return /^[a-z0-9]+$/.test(text);
   }
@@ -342,6 +416,12 @@
       add(point.label.ta);
       add(point.label.en);
     }
+    list.slice().forEach(function (alias) {
+      aliasKeysOf(alias).forEach(function (key) {
+        add(key);
+        (STT_ALIASES[key] || []).forEach(add);
+      });
+    });
     return list;
   }
 
@@ -408,6 +488,13 @@
           }
         }
       });
+    }
+
+    var heardAll = (usable || []).join('');
+    var aliasAll = parts.join('');
+    if (heardAll && aliasAll) {
+      if (heardAll === aliasAll) keep(1, heardAll);
+      else keep(spokenSimilarity(heardAll, aliasAll), heardAll);
     }
     return { score: best, token: bestToken };
   }
@@ -496,7 +583,7 @@
     return base;
   }
 
-  function gradeAnswer(question, transcript) {
+  function gradeOne(question, transcript) {
     var text = normalize(transcript);
     var tokens = withNumberForms(dedupeRepeated(tokensOf(text)));
     var points = (question && question.keyPoints) || [];
@@ -549,6 +636,41 @@
       detail: detail,
       usedAi: false
     };
+  }
+
+  function collectTranscripts(transcript, extras) {
+    var list = [];
+    var seen = {};
+    function add(value) {
+      var raw = String(value || '').trim();
+      if (!raw) return;
+      var key = raw.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      list.push(raw);
+    }
+    add(transcript);
+    if (Array.isArray(extras)) extras.forEach(add);
+    else if (extras && typeof extras === 'object') {
+      (extras.alternatives || extras.alts || []).forEach(add);
+      (extras.interims || extras.interim || []).forEach(add);
+    }
+    return list;
+  }
+
+  function gradeAnswer(question, transcript, extras) {
+    var candidates = collectTranscripts(transcript, extras);
+    if (!candidates.length) return gradeOne(question, transcript);
+    var best = null;
+    var i;
+    for (i = 0; i < candidates.length; i++) {
+      var result = gradeOne(question, candidates[i]);
+      if (!best || result.stars > best.stars || (result.stars === best.stars && result.bestScore > best.bestScore)) {
+        best = result;
+      }
+      if (best.stars >= 3 && best.bestScore >= 0.97) break;
+    }
+    return best;
   }
 
   return {

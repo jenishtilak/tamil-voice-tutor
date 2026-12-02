@@ -144,6 +144,7 @@ var state = {
   finals: [],
   interimOnly: '',
   alternatives: [],
+  interimHeard: [],
   restarts: 0,
   busy: false,
   audioCtx: null,
@@ -745,6 +746,7 @@ function beginFreshListen() {
   state.saidMode = fresh.saidMode;
   state.saidAt = fresh.saidAt;
   state.lastInterim = fresh.lastInterim;
+  state.interimHeard = [];
   state.lastResultAt = 0;
   state.draftAnswer = fresh.draftAnswer;
   state.accumulated = fresh.accumulated;
@@ -939,7 +941,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261202m2';
+    tag.src = 'js/whisper.js?v=20261202m3';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1108,7 +1110,10 @@ function armAudioStall(rec) {
 }
 
 function hearingNow() {
-  return isDesktop() && !!(state.heardSpeech && state.recRunning);
+  /* After a grade (including stuck-grade), desktop must be able to stop the
+     recognizer. Otherwise say() hits "stop skipped, hearing" while Chrome is
+     still winding down, and the tutor line never plays. */
+  return isDesktop() && !state.gradedThisTurn && !!(state.heardSpeech && state.recRunning);
 }
 
 function prepareDesktopVoice() {
@@ -1292,6 +1297,7 @@ function releaseRecognizer() {
       state.micLive = reset.micLive;
       state.heardSpeech = reset.heardSpeech;
       state.lastInterim = '';
+      state.interimHeard = [];
       state.sessionHasFinal = false;
       state.beeped = false;
       clearHeard();
@@ -2023,13 +2029,11 @@ function startRecognizer(opts) {
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
   var mode = TVTListen.recognitionMode({ ios: isIOS(), android: isAndroid() });
-  if (isDesktop()) {
-    rec.lang = state.lang === 'en' ? 'en-US' : 'ta-IN';
-    if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-US';
-  } else {
-    rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
-    if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
-  }
+  /* English answers use en-IN on every device (StudyBuddy does the same).
+     Desktop used en-US from voicefix z8, but that split had no test or
+     comment, and en-US misheard "Nilgiris" as "Neil guitar". Tamil stays ta-IN. */
+  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
   rec.continuous = mode.continuous;
   rec.interimResults = true;
   rec.maxAlternatives = mode.maxAlternatives;
@@ -2044,6 +2048,7 @@ function startRecognizer(opts) {
     state.interimOnly = '';
     state.bank = [];
     state.alternatives = [];
+    state.interimHeard = [];
     state.restarts = 0;
     state.heard = false;
     state.accumulated = '';
@@ -2137,6 +2142,7 @@ function startRecognizer(opts) {
     var interim = '';
     rows.forEach(function (row) {
       noteStt((row.isFinal ? 'final' : 'interim') + ' "' + (row.alternatives[0] || '') + '" alts="' + row.alternatives.join(' | ') + '"');
+      rememberHeardVariants(row.alternatives);
       if (row.isFinal) state.sessionHasFinal = true;
       else interim = row.alternatives[0] || interim;
     });
@@ -2146,7 +2152,7 @@ function startRecognizer(opts) {
     if (rejectEcho(live)) return;
     if (live && !state.gradedThisTurn && !state.busy && !state.tutorSpeaking) {
       var earlyQ = activeQuestion();
-      var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live);
+      var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live, gradeExtras(state.alternatives));
       if (early && early.stars >= 2) {
         noteStt('early grade');
         state.saidText = live;
@@ -2805,6 +2811,24 @@ async function gradeWithAi(question, transcript) {
   }
 }
 
+
+function rememberHeardVariants(list) {
+  state.interimHeard = state.interimHeard || [];
+  (list || []).forEach(function (text) {
+    var raw = String(text || '').trim();
+    if (!raw) return;
+    var key = raw.toLowerCase();
+    var exists = state.interimHeard.some(function (item) { return String(item).toLowerCase() === key; });
+    if (!exists) state.interimHeard.push(raw);
+  });
+}
+
+function gradeExtras(alts) {
+  var extras = (alts || []).concat(state.interimHeard || []);
+  if (state.lastInterim) extras.push(state.lastInterim);
+  return extras;
+}
+
 async function submitAnswer(text, alts) {
   if (state.busy || state.gradedThisTurn) return;
   state.gradedThisTurn = true;
@@ -2826,7 +2850,7 @@ async function submitAnswer(text, alts) {
   clearHeard();
   TVTSpeech.cancel();
   try {
-    var best = TVTGrade.gradeAnswer(question, text);
+    var best = TVTGrade.gradeAnswer(question, text, gradeExtras(alts));
     best.raw = String(text || '').trim();
     logGrade(best);
     if (!state.benchmarkedAfterAnswer && whisperLib() && whisperLib().runDeferredBenchmark) {
@@ -2912,6 +2936,7 @@ function handleTutorAnswer(best) {
     state.saidMode = '';
     state.saidAt = 0;
     state.lastInterim = '';
+    state.interimHeard = [];
     state.draftAnswer = '';
     state.accumulated = '';
     state.finals = [];

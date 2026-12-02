@@ -357,6 +357,15 @@ test('cache-bust matches the build id on every script and stylesheet tag', funct
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const versions = new Set((html.match(/\?v=([\w]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'micfix-20261202m2');
-  assert.ok(versions.has('20261202m2'));
+  assert.equal(speech.BUILD, 'micfix-20261202m3');
+  assert.ok(versions.has('20261202m3'));
+});
+
+test('desktop English recognizer uses en-IN and stops after a grade', function () {
+  const src = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(src, /rec\.lang = state\.lang === 'en' \? 'en-IN' : 'ta-IN'/);
+  assert.match(src, /state\.sttFellBack && state\.lang !== 'en'\) rec\.lang = 'en-IN'/);
+  assert.doesNotMatch(src, /rec\.lang = state\.lang === 'en' \? 'en-US'/);
+  assert.match(src, /function hearingNow\(\) \{[\s\S]*?gradedThisTurn[\s\S]*?heardSpeech/);
+  assert.match(src, /gradeAnswer\(question, text, gradeExtras\(alts\)\)/);
 });

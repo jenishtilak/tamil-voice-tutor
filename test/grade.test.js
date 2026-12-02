@@ -240,3 +240,62 @@ test('placeholder keys stay offline', function () {
   assert.equal(server.keyIsReal('changeme'), false);
   assert.equal(server.keyIsReal('sk-live-example-key-123456'), true);
 });
+
+test('English recognizer mishearings of Nilgiris and other Indian names still score', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var tahr = question('c9-ss-l1-q3');
+  var capital = question('c9-ss-l1-q1');
+  var delhi = question('c4-ss-l1-q1');
+  var heard = [
+    'Neil guitar',
+    'Neil greater',
+    'Nilgreat',
+    'Neil greet',
+    'Neil greetar',
+    'nil giri',
+    'nilgiri',
+    'neelgiri',
+    'Nilgiris',
+    'nilgiri tahr'
+  ];
+  heard.forEach(function (text) {
+    var result = grade.gradeAnswer(tahr, text);
+    assert.ok(result.stars >= 2, text + ' -> ' + result.stars + ' score ' + result.bestScore);
+  });
+  assert.ok(grade.gradeAnswer(tahr, 'Neil guitar', []).stars >= 2);
+  assert.ok(grade.gradeAnswer(tahr, 'something', ['Neil guitar']).stars >= 2);
+  assert.ok(grade.gradeAnswer(tahr, 'Neil guitar', { alternatives: ['Neil guitar'], interims: ['Neil', 'Nilgreat', 'Neil guitar'] }).stars >= 2);
+  assert.ok(grade.gradeAnswer(tahr, 'El', { interims: ['Neil', 'Neil greet', 'Neil greetar'], alternatives: ['Neil greater'] }).stars >= 2);
+
+  assert.ok(grade.gradeAnswer(capital, 'shennai').stars >= 2);
+  assert.ok(grade.gradeAnswer(delhi, 'new dilli').stars >= 2);
+  assert.ok(grade.gradeAnswer(question('c8-ss-l1-q2'), 'dandy').stars >= 2);
+});
+
+test('wrong place names and partial mishearings still fail', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var tahr = question('c9-ss-l1-q3');
+  var capital = question('c9-ss-l1-q1');
+  var delhi = question('c4-ss-l1-q1');
+  var steam = question('c9-ss-l3-q2');
+  var moon = question('c5-sci-l1-q2');
+  ['guitar', 'neil', 'greater', 'banana', 'chennai', 'madurai', 'coimbatore', 'kanyakumari', 'thanjavur', 'delhi'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(tahr, text).stars, 0, 'tahr "' + text + '"');
+  });
+  ['Neil guitar', 'Neil greater', 'Nilgreat', 'madurai', 'coimbatore', 'kanyakumari', 'thanjavur', 'delhi', 'banana', 'china'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(capital, text).stars, 0, 'chennai "' + text + '"');
+  });
+  assert.equal(grade.gradeAnswer(delhi, 'chennai').stars, 0);
+  assert.equal(grade.gradeAnswer(delhi, 'Neil guitar').stars, 0);
+  assert.equal(grade.gradeAnswer(steam, 'engineer').stars, 0);
+  assert.equal(grade.gradeAnswer(moon, 'mon').stars, 0);
+  assert.equal(grade.gradeAnswer(capital, 'Neil guitar', { interims: ['guitar', 'neil'] }).stars, 0);
+});
