@@ -344,7 +344,8 @@ test('Android recognition mode and ear choice are unchanged', function () {
 
 test('app.js keeps every new mic path behind isDesktop()', function () {
   const src = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(src, /function speakWithLimit[\s\S]*?if \(!isDesktop\(\)\) return speaking;/);
+  assert.match(src, /function speakWithLimit[\s\S]*?if \(!isDesktop\(\)\) return TVTSpeech.speak\(request\);/);
+  assert.match(src, /answerStopPlan\(\{ desktop: isDesktop\(\) \}\)/);
   assert.match(src, /function armAudioStall\(rec\)[\s\S]*?if \(!isDesktop\(\)\) return;/);
   assert.match(src, /function requestMicPermission\(\) \{\s*if \(!isDesktop\(\)\) return Promise.resolve\(true\);/);
   assert.match(src, /desktop: isDesktop\(\)/);
@@ -356,6 +357,6 @@ test('cache-bust matches the build id on every script and stylesheet tag', funct
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const versions = new Set((html.match(/\?v=([\w]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'micfix-20261202m1');
-  assert.ok(versions.has('20261202m1'));
+  assert.equal(speech.BUILD, 'micfix-20261202m2');
+  assert.ok(versions.has('20261202m2'));
 });

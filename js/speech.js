@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'micfix-20261202m1';
+  var BUILD = 'micfix-20261202m2';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
@@ -95,6 +95,48 @@
     return loose;
   }
 
+  /* Desktop voices. On some Macs every local macOS voice (Vani, Rishi...)
+     starts in Chrome, prints onstart, and then makes no sound and never ends.
+     A network voice (Google) plays. So on a Mac with any network voice, only
+     those are used, and a local voice that starts but stays silent is marked
+     bad and skipped from then on. Phones are never filtered. */
+  var badVoices = {};
+
+  function voiceKey(voice) {
+    return voice ? String(voice.voiceURI || voice.name || '') : '';
+  }
+
+  function markVoiceBad(voice) {
+    var key = voiceKey(voice);
+    if (key) badVoices[key] = true;
+  }
+
+  function isVoiceBad(voice) {
+    var key = voiceKey(voice);
+    return !!(key && badVoices[key]);
+  }
+
+  function resetBadVoices() {
+    badVoices = {};
+  }
+
+  function isMacClient() {
+    if (typeof navigator === 'undefined') return false;
+    var ua = navigator.userAgent || '';
+    return /Macintosh|Mac OS X/i.test(ua) && !isMobileClient();
+  }
+
+  function desktopVoices(voices) {
+    var list = voices || [];
+    if (isMobileClient()) return list;
+    var usable = list.filter(function (voice) { return !isVoiceBad(voice); });
+    if (isMacClient()) {
+      var network = usable.filter(function (voice) { return voice && voice.localService === false; });
+      if (network.length) return network;
+    }
+    return usable;
+  }
+
   function sanitizeForSpeech(text) {
     var cleaned = String(text || '');
     cleaned = cleaned.replace(/[?？⁇‽¡]/g, ' ');
@@ -119,6 +161,12 @@
   }
 
   function planSpeech(request, voices) {
+    var offered = voices || [];
+    voices = desktopVoices(offered);
+    if (offered.length && !voices.length) {
+      /* every voice on this desktop was proven silent: do not speak into the void */
+      return { text: '', speak: false, fallback: true, lang: 'en-IN', voice: null };
+    }
     var lang = request && request.lang === 'en' ? 'en' : 'ta';
     var ta = sanitizeForSpeech(request && request.ta);
     var en = sanitizeForSpeech(request && request.en);
@@ -153,7 +201,7 @@
   }
 
   function hasTamilVoice() {
-    return !!pickVoice('ta');
+    return !!pickVoiceFrom(desktopVoices(voiceList()), 'ta');
   }
 
   function recognitionSupported() {
@@ -360,16 +408,35 @@
           var advanced = false;
           var dropTimer = null;
           var capTimer = null;
+          var stallTimer = null;
+          var localVoice = !!(plan.voice && plan.voice.localService === true);
           var advance = function (wasSpoken) {
             if (advanced) return;
             advanced = true;
             if (dropTimer) clearTimeout(dropTimer);
             if (capTimer) clearTimeout(capTimer);
+            if (stallTimer) clearTimeout(stallTimer);
             if (heldUtterance === utterance) heldUtterance = null;
             if (wasSpoken) spoke = true;
             step();
           };
-          utterance.onstart = function () { started = true; };
+          utterance.onstart = function () {
+            started = true;
+            if (!localVoice || spoke) return;
+            /* A local voice that started but never ends is silent. Mark it bad,
+               stop it, and let speak() retry with a voice that plays. */
+            stallTimer = setTimeout(function () {
+              if (advanced || done || token !== queueToken) return;
+              advanced = true;
+              markVoiceBad(plan.voice);
+              try { engine.cancel(); } catch (err) { /* already idle */ }
+              try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+              if (capTimer) clearTimeout(capTimer);
+              if (dropTimer) clearTimeout(dropTimer);
+              if (heldUtterance === utterance) heldUtterance = null;
+              finish(payload('voice-silent'));
+            }, 1500 + pieces[index - 1].length * 130);
+          };
           utterance.onend = function () { advance(true); };
           utterance.onerror = function () { advance(false); };
           heldUtterance = utterance;
@@ -414,7 +481,12 @@
     prime();
     if (!isMobileClient()) {
       return whenDesktopVoices(engine).then(function (voices) {
-        return speakNow(planSpeech(request || {}, voices), rate);
+        return speakNow(planSpeech(request || {}, voices), rate).then(function (info) {
+          if (!info || info.reason !== 'voice-silent') return info;
+          /* the first voice was silent: speak the same line once more with the
+             next best voice, which may be English with the usual banner */
+          return speakNow(planSpeech(request || {}, voiceList()), rate);
+        });
       });
     }
     var ready = voiceList();
@@ -434,6 +506,10 @@
     speak: speak,
     cancel: cancel,
     abort: abort,
+    markVoiceBad: markVoiceBad,
+    isVoiceBad: isVoiceBad,
+    resetBadVoices: resetBadVoices,
+    desktopVoices: desktopVoices,
     prime: prime,
     hasTamilVoice: hasTamilVoice,
     recognitionSupported: recognitionSupported,

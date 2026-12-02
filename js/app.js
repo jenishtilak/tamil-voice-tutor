@@ -638,15 +638,43 @@ function releaseForSpeech() {
    Give a desktop line a generous time limit so tutorSpeaking always clears and
    the mic can open. Phones use the plain speak() as before. */
 function speakWithLimit(request, parts) {
-  var speaking = TVTSpeech.speak(request);
-  if (!isDesktop()) return speaking;
+  if (!isDesktop()) return TVTSpeech.speak(request);
   var text = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
+  var now = Date.now();
+  /* Desktop speech that timed out twice in a row is not producing sound on
+     this machine. Skip it (the text is on screen) so lines never pile up
+     against a stuck engine; try again once every 45 seconds. */
+  if ((state.ttsFails || 0) >= 2 && now - (state.ttsFailAt || 0) < 45000) {
+    noteStt('tts off, skipped');
+    return Promise.resolve({ spoken: false, reason: 'tts-off' });
+  }
   var words = text.trim().split(/\s+/).filter(Boolean).length;
-  var limit = TVTListen.speechTimeoutMs(words, true);
-  return TVTListen.withTimeout(speaking, limit, function () {
+  /* the extra 4 s covers one retry with a second voice */
+  var limit = TVTListen.speechTimeoutMs(words, true) + 4000;
+  var flight = TVTListen.withTimeout(TVTSpeech.speak(request), limit, function () {
     noteStt('tts timeout');
+    state.ttsFails = (state.ttsFails || 0) + 1;
+    state.ttsFailAt = Date.now();
     try { TVTSpeech.abort(); } catch (err) { /* nothing to abort */ }
     return { spoken: false, reason: 'timeout' };
+  }).then(function (info) {
+    if (info && info.spoken) state.ttsFails = 0;
+    return info;
+  });
+  return flight;
+}
+
+/* Desktop: after the recognizer is told to stop, wait (briefly) until it has
+   really ended so the tutor never speaks over an open mic. */
+function waitRecognizerStopped(maxMs) {
+  return new Promise(function (resolve) {
+    var waited = 0;
+    function tick() {
+      if (!state.recRunning || waited >= maxMs) { resolve(); return; }
+      waited += 50;
+      setTimeout(tick, 50);
+    }
+    tick();
   });
 }
 
@@ -667,6 +695,8 @@ function say(parts, opts) {
     rate: opts && opts.rate
   };
   return releaseForSpeech().then(function () {
+    return isDesktop() ? waitRecognizerStopped(1200) : null;
+  }).then(function () {
     return waitMs(300);
   }).then(function () {
     if (token !== state.speakGen) return { ignored: true };
@@ -909,7 +939,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261202m1';
+    tag.src = 'js/whisper.js?v=20261202m2';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2785,7 +2815,14 @@ async function submitAnswer(text, alts) {
   state.busy = true;
   state.hearFlash = '';
   applyMicMode();
+  var stopPlan = TVTListen.answerStopPlan({ desktop: isDesktop() });
+  /* Desktop: an answer is in, so the recognizer must really stop and free the
+     mic before the tutor speaks. Otherwise stopListening() is skipped while
+     the child is "hearing", say() is refused, and continuous recognition
+     hears the same word again. Phones keep the old behaviour. */
+  if (stopPlan.force) state.allowRecStop = true;
   stopListening();
+  if (stopPlan.force) state.allowRecStop = false;
   clearHeard();
   TVTSpeech.cancel();
   try {
@@ -2893,10 +2930,17 @@ function handleTutorAnswer(best) {
   if (kind === 'correct') playHud('correct');
   else if (kind === 'try-again') playHud('again');
   applyMicMode();
-  setTimeout(function () {
+  var flashedAt = Date.now();
+  function clearFlash() {
+    /* desktop: keep CORRECT / TRY AGAIN on screen until the tutor line is done */
+    if (isDesktop() && state.tutorSpeaking && Date.now() - flashedAt < 12000) {
+      setTimeout(clearFlash, 300);
+      return;
+    }
     if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
     applyMicMode();
-  }, 1200);
+  }
+  setTimeout(clearFlash, 1200);
   session.matchedIds = plan.matchedIds || [];
   session.note = (!transcript && plan.action === 'guide') ? 'no-speech' : '';
   session.chat = TVTCoach.appendHeard(session.chat, transcript, state.lang, bubbleText(plan.speech));

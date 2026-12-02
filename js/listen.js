@@ -458,6 +458,14 @@
     });
   }
 
+  /* An answer is in. Desktop must really stop the recognizer (even while the
+     child is still "hearing") and free the mic before the tutor speaks, or the
+     feedback is refused and continuous recognition hears the word again. */
+  function answerStopPlan(info) {
+    var i = info || {};
+    return { force: !!i.desktop, waitForEnd: !!i.desktop };
+  }
+
   /* After the recognizer starts: if the browser never reports audio, try one
      clean restart, then hand over to the Whisper ear. Only when the mic is
      known to be allowed, so a pending permission prompt is never disturbed. */
@@ -488,6 +496,7 @@
     speechTimeoutMs: speechTimeoutMs,
     probeMic: probeMic,
     audioStallAction: audioStallAction,
+    answerStopPlan: answerStopPlan,
     blankTranscript: blankTranscript,
     pickDoneText: pickDoneText,
     wordsOf: wordsOf,
