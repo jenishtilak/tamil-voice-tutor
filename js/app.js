@@ -488,10 +488,7 @@ function unlockAudio() {
   if (state.audioUnlocked) return;
   state.audioUnlocked = true;
   uiAudio();
-  if (state.view === 'gate' && !state.hudPowered) {
-    state.hudPowered = true;
-    playHud('power');
-  }
+  /* No sound on the first tap or the Start press: the student asked for a quiet start. */
 }
 
 function beep(ok) {
@@ -1072,7 +1069,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=early-20261204a';
+    tag.src = 'js/whisper.js?v=quiet-20261205a';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4370,7 +4367,7 @@ function playSuitUp() {
       document: document,
       window: window,
       ctx: uiAudio(),
-      muted: !!state.muted,
+      muted: true, /* visuals only: no sound when Start lesson is tapped */
       label: state.lang === 'en' ? 'VOICE TUTOR · ONLINE' : 'குரல் ஆசிரியர் · ONLINE',
       onEvent: function (what) { noteStt('suitup ' + what); }
     });
