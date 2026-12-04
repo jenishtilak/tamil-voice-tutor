@@ -40,23 +40,26 @@ test('desktop: a stuck speaking flag stops blocking after 21 ticks and reports s
   const out = await listen.waitForQuiet({ engine: engine, desktop: true, setTimeout: t.setTimeout });
   assert.deepEqual(out, { stuck: true });
   assert.equal(t.calls.filter(function (ms) { return ms === 100; }).length, 21);
-  assert.equal(t.calls[t.calls.length - 1], listen.LISTEN_GAP_MS);
+  assert.equal(t.calls[t.calls.length - 1], listen.postSpeechGapMs(true));
 });
 
-test('phone: the quiet wait keeps its original 51 ticks and gap', async function () {
+test('phone: the quiet wait keeps its original 51 ticks and a short post-speech gap', async function () {
   const t = fakeTimers();
   const out = await listen.waitForQuiet({ engine: { speaking: true }, desktop: false, setTimeout: t.setTimeout });
   assert.deepEqual(out, { stuck: true });
   assert.equal(t.calls.filter(function (ms) { return ms === 100; }).length, 51);
   assert.equal(listen.quietMaxTries(false), 50);
   assert.equal(listen.LISTEN_GAP_MS, 600);
+  assert.equal(t.calls[t.calls.length - 1], listen.postSpeechGapMs(false));
 });
 
 test('a quiet speaker resolves at once with stuck false', async function () {
   const t = fakeTimers();
   const out = await listen.waitForQuiet({ engine: { speaking: false }, desktop: true, setTimeout: t.setTimeout });
   assert.deepEqual(out, { stuck: false });
-  assert.deepEqual(t.calls, [listen.LISTEN_GAP_MS]);
+  assert.deepEqual(t.calls, [listen.postSpeechGapMs(true)]);
+  assert.equal(listen.postSpeechGapMs(true), 0);
+  assert.equal(listen.postSpeechGapMs(false), 80);
 });
 
 test('desktop: sayThenListen opens the mic when speaking stays true; phone keeps the old early return', function () {
@@ -373,10 +376,10 @@ test('app.js keeps every new mic path behind isDesktop()', function () {
 test('cache-bust matches the build id on every script and stylesheet tag', function () {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  const versions = new Set((html.match(/\?v=([\w]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
+  const versions = new Set((html.match(/\?v=([\w-]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w-]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'suitup-20261204b');
-  assert.ok(versions.has('20261204b'));
+  assert.equal(speech.BUILD, 'early-20261204a');
+  assert.ok(versions.has('early-20261204a'));
 });
 
 test('desktop English recognizer uses en-IN and stops after a grade', function () {
@@ -386,4 +389,25 @@ test('desktop English recognizer uses en-IN and stops after a grade', function (
   assert.doesNotMatch(src, /rec\.lang = state\.lang === 'en' \? 'en-US'/);
   assert.match(src, /function hearingNow\(\) \{[\s\S]*?gradedThisTurn[\s\S]*?heardSpeech/);
   assert.match(src, /gradeAnswer\(question, text, gradeExtras\(alts\)\)/);
+});
+
+
+test('app opens the mic with almost no post-speech gap, cues Speak now on audiostart, and retries a clipped first result', function () {
+  const src = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(src, /gapMs: TVTListen\.postSpeechGapMs\(isDesktop\(\)\)/);
+  assert.match(src, /function prearmMic\(/);
+  assert.match(src, /request\.onTail = function/);
+  assert.match(src, /function cueSpeakNowIfReady\(/);
+  assert.match(src, /reason === 'audiostart'/);
+  assert.match(src, /noteStt\('mic gap ' /);
+  assert.match(src, /TVTListen\.isEarlyFragment\(/);
+  assert.match(src, /showHeardLine\('catch'\)/);
+  assert.match(src, /TVTWhisper\.startPreRoll/);
+  assert.match(src, /keepStream: isDesktop\(\) && !!state\.keepMicHot/);
+  const speechSrc = fs.readFileSync(path.join(root, 'js/speech.js'), 'utf8');
+  assert.match(speechSrc, /typeof onTail === 'function'/);
+  const whisper = fs.readFileSync(path.join(root, 'js/whisper.js'), 'utf8');
+  assert.match(whisper, /function startPreRoll\(/);
+  assert.match(whisper, /function prependPreRoll\(/);
+  assert.match(whisper, /preRollRate \* 0\.4/);
 });

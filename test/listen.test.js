@@ -291,3 +291,34 @@ test('stuck flags still grade a pending answer and the watchdog fires once', fun
   assert.equal(flags.doneWait, false);
   assert.equal(flags.gradedThisTurn, false);
 });
+
+
+test('post-speech gap is zero on desktop and only a short settle on phone', function () {
+  assert.equal(listen.postSpeechGapMs(true), 0);
+  assert.equal(listen.postSpeechGapMs(false), 80);
+  assert.ok(listen.postSpeechGapMs(false) < listen.LISTEN_GAP_MS);
+});
+
+test('isEarlyFragment retries a clipped first miss, not a correct short answer', function () {
+  assert.equal(listen.isEarlyFragment({
+    text: 'ta', stars: 0, firstOfTurn: true, retried: false, resultAt: 200, readyAt: 0
+  }), true);
+  assert.equal(listen.isEarlyFragment({
+    text: '', stars: 0, firstOfTurn: true, retried: false, resultAt: 100, readyAt: 0, heardSpeech: true
+  }), true);
+  assert.equal(listen.isEarlyFragment({
+    text: 'Tamil', stars: 3, firstOfTurn: true, retried: false, resultAt: 80, readyAt: 0
+  }), false);
+  assert.equal(listen.isEarlyFragment({
+    text: '38', stars: 2, firstOfTurn: true, retried: false, resultAt: 40, readyAt: 0
+  }), false);
+  assert.equal(listen.isEarlyFragment({
+    text: 'ta', stars: 0, firstOfTurn: true, retried: true, resultAt: 100, readyAt: 0
+  }), false);
+  assert.equal(listen.isEarlyFragment({
+    text: 'chennai is the capital', stars: 0, firstOfTurn: true, retried: false, resultAt: 800, readyAt: 0
+  }), false);
+  assert.equal(listen.isEarlyFragment({
+    text: 'ta', stars: 0, firstOfTurn: false, retried: false, resultAt: 100, readyAt: 0
+  }), false);
+});

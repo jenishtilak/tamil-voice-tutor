@@ -670,12 +670,14 @@
     if (!record || record.torn) return Promise.resolve();
     record.torn = true;
     var states = [];
-    if (record.stream && record.stream.getTracks) {
+    if (record.stream && record.stream.getTracks && !record.keepStream) {
       record.stream.getTracks().forEach(function (track) {
         states.push(String(track.readyState || 'live'));
         try { track.stop(); } catch (err) { /* already stopped */ }
         states.push(String(track.readyState || 'ended'));
       });
+    } else if (record.keepStream) {
+      states.push('held');
     }
     try { if (record.stopProcessor) record.stopProcessor(); } catch (err) { /* already stopped */ }
     try { if (record.source) record.source.disconnect(); } catch (err) { /* already stopped */ }
@@ -700,10 +702,97 @@
   function closeAudio() {
     var record = liveCapture;
     liveCapture = null;
+    if (record) record.keepStream = false;
     return teardownGraph(record);
   }
 
-  function startPcmCapture(stream, onSpeech) {
+  var preRollBuf = [];
+  var preRollRate = 0;
+  var preRollCap = 0;
+  var preRollNode = null;
+  var preRollMute = null;
+  var preRollSource = null;
+  var preRollCtx = null;
+
+  function stopPreRoll() {
+    try { if (preRollNode) preRollNode.disconnect(); } catch (e) {}
+    try { if (preRollMute) preRollMute.disconnect(); } catch (e) {}
+    try { if (preRollSource) preRollSource.disconnect(); } catch (e) {}
+    preRollNode = null;
+    preRollMute = null;
+    preRollSource = null;
+  }
+
+  function takePreRoll() {
+    stopPreRoll();
+    var samples = preRollBuf;
+    var rate = preRollRate;
+    preRollBuf = [];
+    preRollRate = 0;
+    preRollCap = 0;
+    if (preRollCtx && preRollCtx !== (liveCapture && liveCapture.ctx)) {
+      try { if (preRollCtx.state !== 'closed' && preRollCtx.close) preRollCtx.close(); } catch (e) {}
+    }
+    preRollCtx = null;
+    return { samples: samples, sampleRate: rate };
+  }
+
+  function startPreRoll(stream) {
+    if (!stream) return;
+    stopPreRoll();
+    preRollBuf = [];
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      preRollCtx = ctx;
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      preRollSource = ctx.createMediaStreamSource(stream);
+      var proc = ctx.createScriptProcessor(2048, 1, 1);
+      var mute = ctx.createGain();
+      mute.gain.value = 0;
+      preRollRate = ctx.sampleRate;
+      preRollCap = Math.round(preRollRate * 0.4);
+      proc.onaudioprocess = function (ev) {
+        if (!preRollCap) return;
+        var raw = ev.inputBuffer.getChannelData(0);
+        var copy = new Float32Array(raw.length);
+        copy.set(raw);
+        preRollBuf.push(copy);
+        var total = 0;
+        var i;
+        for (i = 0; i < preRollBuf.length; i += 1) total += preRollBuf[i].length;
+        while (total > preRollCap && preRollBuf.length > 1) {
+          total -= preRollBuf[0].length;
+          preRollBuf.shift();
+        }
+      };
+      preRollSource.connect(proc);
+      proc.connect(mute);
+      mute.connect(ctx.destination);
+      preRollNode = proc;
+      preRollMute = mute;
+    } catch (err) {
+      stopPreRoll();
+      preRollBuf = [];
+    }
+  }
+
+  function prependPreRoll(chunks, rate) {
+    var taken = takePreRoll();
+    if (!taken.samples || !taken.samples.length) return chunks;
+    var rolled = concatFloats(taken.samples);
+    if (!rolled || !rolled.length) return chunks;
+    if (taken.sampleRate && rate && Math.abs(taken.sampleRate - rate) > 40) {
+      rolled = resampleLinear(rolled, taken.sampleRate, rate);
+    }
+    var out = [rolled];
+    var i;
+    for (i = 0; i < chunks.length; i += 1) out.push(chunks[i]);
+    return out;
+  }
+
+  function startPcmCapture(stream, onSpeech, opts) {
     var AC = window.AudioContext || window.webkitAudioContext;
     var chunks = [];
     var ctx = null;
@@ -728,7 +817,8 @@
       node: null,
       mute: null,
       stopProcessor: function () {},
-      torn: false
+      torn: false,
+      keepStream: !!(opts && opts.keepStream)
     };
     var sampleRate = ctx.sampleRate || 48000;
     log('pcm capture start sampleRate=' + sampleRate + ' ctx.state=' + ctx.state);
@@ -825,9 +915,10 @@
     });
     return {
       stop: function () {
+        chunks = prependPreRoll(chunks, sampleRate);
         var samples = concatFloats(chunks);
         var rate = sampleRate;
-        log('pcm stop samples=' + samples.length + ' sampleRate=' + rate);
+        log('pcm stop samples=' + samples.length + ' sampleRate=' + rate + ' preroll=1');
         if (liveCapture) liveCapture.stopProcessor = stopProcessor;
         var record = liveCapture;
         liveCapture = null;
@@ -860,6 +951,9 @@
     lastMeta: function () { return lastMeta; },
     transcribe: transcribe,
     startPcmCapture: startPcmCapture,
+    startPreRoll: startPreRoll,
+    stopPreRoll: stopPreRoll,
+    takePreRoll: takePreRoll,
     closeAudio: closeAudio,
     deferBenchmark: function () { deferBenchmark = true; },
     runDeferredBenchmark: function () {

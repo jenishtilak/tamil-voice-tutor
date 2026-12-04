@@ -678,6 +678,14 @@ function releaseForSpeech() {
     noteStt('mic release blocked, listening');
     return Promise.resolve();
   }
+  /* Desktop: keep an already-open stream alive through the tutor line so a
+     Whisper pre-roll can catch words the student starts just as the line ends. */
+  if (isDesktop() && state.keepMicHot && state.micStream) {
+    discardCapture();
+    closeChime();
+    noteStt('mic held for pre-roll');
+    return Promise.resolve();
+  }
   var states = [];
   if (state.micStream && state.micStream.getTracks) {
     state.micStream.getTracks().forEach(function (track) {
@@ -762,6 +770,13 @@ function say(parts, opts) {
     lang: (opts && opts.lang) || state.lang,
     rate: opts && opts.rate
   };
+  if (isDesktop()) {
+    request.onTail = function () {
+      if (token !== state.speakGen) return;
+      if (state.view !== 'tutor' && state.view !== 'quiz') return;
+      prearmMic(token);
+    };
+  }
   return releaseForSpeech().then(function () {
     return isDesktop() ? waitRecognizerStopped(1200) : null;
   }).then(function () {
@@ -770,7 +785,11 @@ function say(parts, opts) {
     if (token !== state.speakGen) return { ignored: true };
     return speakWithLimit(request, parts);
   }).then(function (info) {
-    if (token === state.speakGen) state.tutorSpeaking = false;
+    if (token === state.speakGen) {
+      state.tutorSpeaking = false;
+      state.ttsEndedAt = Date.now();
+      cueSpeakNowIfReady();
+    }
     if (token !== state.speakGen) return { ignored: true };
     if (!state.holding) applyMicMode();
     if (info && info.fallback) state.tamilVoiceMissing = true;
@@ -789,8 +808,45 @@ function waitUntilQuiet() {
   return TVTListen.waitForQuiet({
     engine: window.speechSynthesis,
     desktop: isDesktop(),
-    gapMs: TVTListen.LISTEN_GAP_MS
+    gapMs: TVTListen.postSpeechGapMs(isDesktop())
   });
+}
+
+/* Desktop only: open the recognizer in the last beat of the tutor line so it
+   is already live when the student starts to answer. Echo of the tutor is
+   ignored. The Speak-now beep waits until the line has actually finished
+   and audiostart has fired. */
+function prearmMic(token) {
+  if (!isDesktop() || state.prearmed || state.gradedThisTurn) return;
+  if (token !== state.speakGen) return;
+  if (currentEar() !== 'webspeech' && currentEar() !== 'whisper') return;
+  state.prearmed = true;
+  if (currentEar() === 'whisper') {
+    if (state.micStream && window.TVTWhisper && TVTWhisper.startPreRoll) {
+      try { TVTWhisper.startPreRoll(state.micStream); } catch (err) { /* optional */ }
+    }
+    return;
+  }
+  if (state.recRunning || state.holding) return;
+  noteStt('prearm mic');
+  openMicOrPulse({ keepPatience: true, forceFresh: true, prearm: true });
+}
+
+function cueSpeakNowIfReady() {
+  if (state.tutorSpeaking || state.speakCued) return;
+  if (!state.audioStarted && !state.micLive) {
+    state.pendingSpeakCue = true;
+    return;
+  }
+  state.pendingSpeakCue = false;
+  state.speakCued = true;
+  if (state.ttsEndedAt) noteStt('mic gap ' + Math.max(0, Date.now() - state.ttsEndedAt) + 'ms');
+  if (!state.beeped) {
+    state.beeped = true;
+    chime();
+    try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* haptic only */ }
+  }
+  applyMicMode();
 }
 
 function beginFreshListen() {
@@ -854,6 +910,12 @@ function sayThenListen(parts, opts) {
         noteStt('tts stuck, clearing');
         try { engine.cancel(); } catch (err) { /* already idle */ }
         try { engine.resume(); } catch (err) { /* chrome stays paused after cancel */ }
+      }
+      if (state.prearmed && (state.recRunning || state.holding || state.micLive)) {
+        noteStt('mic already armed');
+        cueSpeakNowIfReady();
+        if (currentEar() === 'whisper' && !state.capture) openMicOrPulse({ keepPatience: keepPatience, forceFresh: true });
+        return info;
       }
       beginFreshListen();
       openMicOrPulse({ keepPatience: keepPatience, forceFresh: true });
@@ -962,7 +1024,7 @@ function beginCapture() {
       stopSilenceWatch();
       finishWhisperTurn();
     }, TVTListen.WHISPER_SILENCE_MS);
-  });
+  }, { keepStream: isDesktop() && !!state.keepMicHot });
   state.capture = cap;
 }
 
@@ -1010,7 +1072,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261204b';
+    tag.src = 'js/whisper.js?v=early-20261204a';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1037,6 +1099,13 @@ function whisperPrompt(question) {
 function resetEarForQuestion() {
   state.flipSttLang = false;
   state.flippedSttLang = false;
+  state.prearmed = false;
+  state.pendingSpeakCue = false;
+  state.speakCued = false;
+  state.earlyRetried = false;
+  state.ttsEndedAt = 0;
+  state.firstResultOfTurn = true;
+  state.keepMicHot = true;
   if (state.forceWhisper) return;
   state.webSpeechFailed = false;
   state.sessionWhisper = false;
@@ -2277,13 +2346,17 @@ function startRecognizer(opts) {
     audioWait = null;
     if (state.rec !== rec || state.micLive || !state.holding) return;
     state.micLive = true;
+    if (!state.micReadyAt) state.micReadyAt = Date.now();
     noteStt(reason || 'audiostart');
-    if (!state.beeped) {
-      state.beeped = true;
-      chime();
-      try { if (navigator.vibrate) navigator.vibrate(20); } catch (err) { /* haptic only */ }
+    /* The Speak-now beep is only for a real audiostart, and only after the
+       tutor has finished. A pre-armed rec may get audiostart during the last
+       word; the cue waits. The onstart fallback never beeps. */
+    if (reason === 'audiostart') {
+      if (state.tutorSpeaking) state.pendingSpeakCue = true;
+      else cueSpeakNowIfReady();
+    } else {
+      applyMicMode();
     }
-    applyMicMode();
   }
   rec.onstart = function () {
     if (audioWait) clearTimeout(audioWait);
@@ -2909,11 +2982,9 @@ function startWhisperTurn(opts) {
     }
     beginCapture();
     state.micLive = true;
-    if (!state.beeped) {
-      state.beeped = true;
-      chime();
-    }
-    applyMicMode();
+    if (!state.micReadyAt) state.micReadyAt = Date.now();
+    if (state.tutorSpeaking) state.pendingSpeakCue = true;
+    else cueSpeakNowIfReady();
     if (!state.heard) armPatience();
   });
 }
@@ -3064,6 +3135,24 @@ async function submitAnswer(text, alts) {
     best.raw = String(text || '').trim();
     noteStt('grade heard="' + best.raw + '" q=' + (question.id || '') + ' stars=' + (best.stars || 0));
     logGrade(best);
+    var early = TVTListen.isEarlyFragment({
+      text: best.raw,
+      stars: best.stars || 0,
+      firstOfTurn: state.firstResultOfTurn !== false,
+      retried: !!state.earlyRetried,
+      resultAt: Date.now(),
+      readyAt: state.micReadyAt || state.ttsEndedAt || 0,
+      heardSpeech: !!state.heardSpeech
+    });
+    state.firstResultOfTurn = false;
+    if (early) {
+      state.earlyRetried = true;
+      state.gradedThisTurn = false;
+      state.busy = false;
+      noteStt('early fragment, retry');
+      showHeardLine('catch');
+      return;
+    }
     if (!state.benchmarkedAfterAnswer && whisperLib() && whisperLib().runDeferredBenchmark) {
       state.benchmarkedAfterAnswer = true;
       whisperLib().runDeferredBenchmark();
@@ -4181,7 +4270,6 @@ function gateHtml() {
     '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
     '<div class="hud-stage">' +
-    (window.TVTSuitUp && TVTSuitUp.studyDecor ? TVTSuitUp.studyDecor() : '') +
     '<div class="hud-left" aria-hidden="true">' +
     gaugeSvg('gauge-load', bars.load) +
     gaugeSvg('gauge-prep', bars.prep) +
@@ -4195,7 +4283,7 @@ function gateHtml() {
     '<path d="' + hudArc(200, 200, 96, 200, 340) + '" fill="none" stroke="#fff" stroke-width="6"/>' +
     '<path d="' + hudArc(200, 200, 80, 80, 190) + '" fill="none" stroke="#ff6a1a" stroke-width="5"/>' +
     '</svg>' +
-    faceInRing(pct) + '<span class="gate-akara" aria-hidden="true">அ</span></div>' +
+    faceInRing(pct) + '</div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
     '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, gaugeSweep(overall) || 0) + '" fill="none" stroke="#f26522" stroke-width="7" stroke-linecap="round"/>' +
     '<text id="gate-pct" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="sans-serif">' + overall + '%</text></svg>' +
@@ -4292,6 +4380,11 @@ function playSuitUp() {
 function gateStart() {
   prepareDesktopVoice();
   if (!(whisperLib() && whisperLib().isReady()) && !(state.gateOptimistic && !state.gateSawDownload)) return;
+  var startBtn = document.getElementById('gate-start');
+  if (startBtn) {
+    startBtn.classList.add('is-press');
+    try { startBtn.blur(); } catch (err) { /* visual only */ }
+  }
   playSuitUp();
   var go = function () {
     state.view = 'home';
@@ -4303,18 +4396,27 @@ function gateStart() {
   };
   state.greeted = true;
   if (isDesktop()) requestMicPermission();
-  go();
+  /* Let the intro cover the gate (already dimmed) before swapping views,
+     so the Start press does not jump or flash the next screen. */
+  setTimeout(go, 180);
 }
 
 function gateType() {
   prepareDesktopVoice();
+  var typeBtn = document.getElementById('gate-type');
+  if (typeBtn) {
+    typeBtn.classList.add('is-press');
+    try { typeBtn.blur(); } catch (err) { /* visual only */ }
+  }
   playSuitUp();
   state.typingUntilVoice = true;
   if (whisperLib() && whisperLib().deferBenchmark) whisperLib().deferBenchmark();
   state.greeted = true;
   if (isDesktop()) requestMicPermission();
-  state.view = 'home';
-  startLesson();
+  setTimeout(function () {
+    state.view = 'home';
+    startLesson();
+  }, 180);
 }
 
 function greetThen(next) {

@@ -12,6 +12,12 @@
   var MAX_RESTARTS = 35;
   var DONE_WAIT_MS = 2500;
   var LISTEN_GAP_MS = 600;
+  /* After the tutor finishes speaking, open the mic at once. Desktop: no
+     extra pause (the recognizer may already be pre-armed). Phone: a tiny
+     gap so the speaker can settle and not echo into the answer. */
+  var POST_TTS_GAP_DESKTOP_MS = 0;
+  var POST_TTS_GAP_PHONE_MS = 80;
+
   var WHISPER_SILENCE_MS = 2000;
   var RESTART_MS = 90;
   var IOS_RESTART_MS = 180;
@@ -337,11 +343,31 @@
 
   /* Resolves { stuck } once the speaker is quiet or the wait runs out.
      stuck is true only when speaking was still reported after the wait. */
+  function postSpeechGapMs(desktop) {
+    return desktop ? POST_TTS_GAP_DESKTOP_MS : POST_TTS_GAP_PHONE_MS;
+  }
+
+  /* A first result that arrived the instant the mic opened, failed to grade,
+     and is very short is almost always a clipped beginning, not a wrong
+     answer. The lesson should ask once more, not mark a miss. A short
+     but correct answer (stars >= 2) is never treated as a fragment. */
+  function isEarlyFragment(info) {
+    var i = info || {};
+    if (i.retried || (i.stars || 0) >= 2) return false;
+    if (!i.firstOfTurn) return false;
+    var text = String(i.text || '').replace(/\s+/g, '');
+    var waited = (i.resultAt || 0) - (i.readyAt || 0);
+    if (text && waited > 450) return false;
+    if (!text && i.heardSpeech) return true;
+    if (waited >= 0 && waited <= 450 && text.length > 0 && text.length <= 10 && (i.stars || 0) < 2) return true;
+    return false;
+  }
+
   function waitForQuiet(env) {
     var e = env || {};
     var engine = e.engine;
     var timer = e.setTimeout || setTimeout;
-    var gap = typeof e.gapMs === 'number' ? e.gapMs : LISTEN_GAP_MS;
+    var gap = typeof e.gapMs === 'number' ? e.gapMs : postSpeechGapMs(!!e.desktop);
     var max = quietMaxTries(!!e.desktop);
     return new Promise(function (resolve) {
       var tries = 0;
@@ -498,6 +524,10 @@
     MAX_RESTARTS: MAX_RESTARTS,
     DONE_WAIT_MS: DONE_WAIT_MS,
     LISTEN_GAP_MS: LISTEN_GAP_MS,
+    POST_TTS_GAP_DESKTOP_MS: POST_TTS_GAP_DESKTOP_MS,
+    POST_TTS_GAP_PHONE_MS: POST_TTS_GAP_PHONE_MS,
+    postSpeechGapMs: postSpeechGapMs,
+    isEarlyFragment: isEarlyFragment,
     WHISPER_SILENCE_MS: WHISPER_SILENCE_MS,
     RESTART_MS: RESTART_MS,
     IOS_RESTART_MS: IOS_RESTART_MS,

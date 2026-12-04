@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'suitup-20261204b';
+  var BUILD = 'early-20261204a';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
@@ -347,7 +347,7 @@
     });
   }
 
-  function speakNow(plan, rate) {
+  function speakNow(plan, rate, onTail) {
     return new Promise(function (resolve) {
       var engine = synth();
       var pieces = plan && plan.text ? splitForSpeech(plan.text) : [];
@@ -422,6 +422,14 @@
           };
           utterance.onstart = function () {
             started = true;
+            if (typeof onTail === 'function' && index >= pieces.length) {
+              var words = String(pieces[index - 1] || '').trim().split(/\s+/).filter(Boolean).length;
+              var remain = Math.max(0, Math.round(words * 400 / (rate || 0.92)) - 320);
+              setTimeout(function () {
+                if (advanced || done || token !== queueToken) return;
+                try { onTail(); } catch (err) { /* pre-arm is optional */ }
+              }, remain);
+            }
             if (!localVoice || spoke) return;
             /* A local voice that started but never ends is silent. Mark it bad,
                stop it, and let speak() retry with a voice that plays. */
@@ -481,18 +489,18 @@
     prime();
     if (!isMobileClient()) {
       return whenDesktopVoices(engine).then(function (voices) {
-        return speakNow(planSpeech(request || {}, voices), rate).then(function (info) {
+        return speakNow(planSpeech(request || {}, voices), rate, request && request.onTail).then(function (info) {
           if (!info || info.reason !== 'voice-silent') return info;
           /* the first voice was silent: speak the same line once more with the
              next best voice, which may be English with the usual banner */
-          return speakNow(planSpeech(request || {}, voiceList()), rate);
+          return speakNow(planSpeech(request || {}, voiceList()), rate, request && request.onTail);
         });
       });
     }
     var ready = voiceList();
-    if (ready.length) return speakNow(planSpeech(request || {}, ready), rate);
+    if (ready.length) return speakNow(planSpeech(request || {}, ready), rate, request && request.onTail);
     return whenVoices(engine).then(function (voices) {
-      return speakNow(planSpeech(request || {}, voices), rate);
+      return speakNow(planSpeech(request || {}, voices), rate, request && request.onTail);
     });
   }
 

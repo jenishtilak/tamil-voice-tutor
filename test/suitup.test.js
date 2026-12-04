@@ -87,10 +87,10 @@ test('the sound plan is a 1.2-2s cinematic suit-up: servos, plate locks, hiss, t
   assert.ok(firstWhir.dur <= 0.35);
 });
 
-test('reduced motion keeps only a short quiet hum and ping', function () {
+test('reduced motion keeps only a short quiet hum', function () {
   const plan = suitup.soundPlan({ reduced: true });
   assert.ok(plan.total <= 0.5);
-  assert.deepEqual(plan.events.map(function (e) { return e.kind; }), ['hum', 'ping']);
+  assert.deepEqual(plan.events.map(function (e) { return e.kind; }), ['hum']);
 });
 
 test('playSound synthesises everything with oscillators and needs no audio files', function () {
@@ -118,14 +118,14 @@ test('start puts the overlay up, runs the animation class, and removes itself on
   const events = [];
   const ctl = suitup.start({ document: doc, window: win, ctx: fakeCtx(), reduced: false, onEvent(e) { events.push(e); } });
   assert.equal(doc.body.children.length, 1);
-  assert.match(ctl.root.innerHTML, /su-plate/);
-  assert.match(ctl.root.innerHTML, /su-book/);
-  assert.match(ctl.root.innerHTML, /su-pencil/);
-  assert.match(ctl.root.innerHTML, /su-ruler/);
-  assert.match(ctl.root.innerHTML, /su-compass/);
+  assert.match(ctl.root.innerHTML, /su-plate su-top/);
+  assert.match(ctl.root.innerHTML, /su-plate su-right/);
+  assert.match(ctl.root.innerHTML, /su-plate su-bottom/);
+  assert.match(ctl.root.innerHTML, /su-plate su-left/);
+  assert.doesNotMatch(ctl.root.innerHTML, /su-book|su-pencil|su-ruler|su-compass/);
   assert.match(ctl.root.innerHTML, /su-scan/);
   assert.match(ctl.root.innerHTML, /su-core/);
-  assert.match(ctl.root.innerHTML, /அ/);
+  assert.match(ctl.root.innerHTML, /su-ring/);
   assert.equal(ctl.root.attrs['aria-hidden'], 'true');
   await new Promise(function (r) { setTimeout(r, 30); });
   assert.match(ctl.root.className, /su-run/);
@@ -203,20 +203,20 @@ test('loading markup reuses the reactor and scan line', function () {
   assert.match(html, /su-reactor su-mini/);
   assert.match(html, /su-scan/);
   assert.match(html, /Getting ready/);
-  assert.match(html, /அ/);
-  assert.match(html, /su-study-mini/);
+  assert.match(html, /su-core/);
+  assert.doesNotMatch(html, /su-study-mini|su-book/);
 });
 
 test('wiring: Start taps play the intro, the intro never gates the lesson, scripts are loaded', function () {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(app, /function gateStart\(\) \{[\s\S]*?playSuitUp\(\);[\s\S]*?go\(\);/);
-  assert.match(app, /function gateType\(\) \{\s*prepareDesktopVoice\(\);\s*playSuitUp\(\);/);
+  assert.match(app, /function gateStart\(\) \{[\s\S]*?playSuitUp\(\);[\s\S]*?setTimeout\(go, 180\)/);
+  assert.match(app, /function gateType\(\) \{[\s\S]*?playSuitUp\(\);[\s\S]*?startLesson\(\);/);
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=20261204b/);
-  assert.match(html, /js\/miclevel\.js\?v=20261204b/);
+  assert.match(html, /js\/suitup\.js\?v=early-20261204a/);
+  assert.match(html, /js\/miclevel\.js\?v=early-20261204a/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 
@@ -224,6 +224,8 @@ test('css respects prefers-reduced-motion for the intro and ships no external as
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
   assert.match(css, /\.su-reduced/);
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*?\.su-ring/);
+  assert.match(css, /\.su-root[^{]*\{[^}]*background: rgba\(0, 0, 0, 0\.55\)/);
+  assert.match(css, /button\.tag\.go:active[\s\S]*?skewX\(-18deg\) scale\(0\.96\)/);
   const src = fs.readFileSync(path.join(root, 'js/suitup.js'), 'utf8');
   assert.doesNotMatch(src, /new Audio\(|\.mp3|\.wav|\.ogg|fetch\(|XMLHttpRequest/);
   assert.doesNotMatch(src, /kind === 'swish'|kind === 'tap'/);
