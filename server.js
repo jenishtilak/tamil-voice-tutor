@@ -75,7 +75,7 @@ function send(res, status, body, type) {
     'X-Content-Type-Options': 'nosniff'
   };
   res.writeHead(status, headers);
-  if (res.method === 'HEAD') res.end();
+  if (res.req && res.req.method === 'HEAD') res.end();
   else res.end(payload);
 }
 

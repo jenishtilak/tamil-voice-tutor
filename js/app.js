@@ -4,7 +4,9 @@
 
 var COPY = {
   en: {
-    pick: 'Pick a lesson',
+    appTitle: 'Tamil Voice Tutor',
+    appSub: 'Speak your answers · learn with your voice',
+    pick: 'Pick a lesson to begin',
     start: 'Start lesson',
     quiz: 'Voice Quiz Game',
     quizMin: '2 min',
@@ -13,14 +15,15 @@ var COPY = {
     listening: 'Listening… tap when done',
     tapSpeak: 'Tap and speak',
     type: 'Type instead',
-    typeLabel: 'Type your answer',
-    check: 'Check answer',
+    typeLabel: 'Or type your answer',
+    typePlaceholder: 'Type your answer here…',
+    check: 'Check',
     hint: 'Hint',
     retry: 'Try again',
     next: 'Next',
     recap: 'Recap',
     send: 'Send to parent',
-    revise: 'Revise',
+    revise: 'Questions to revise',
     home: 'Home',
     soon: 'Soon',
     emptyClass: 'No lessons in this class yet.',
@@ -39,6 +42,7 @@ var COPY = {
     lessons: 'Choose a lesson',
     voiceMissing: 'Tamil voice not installed on this device - reading in English',
     questionWord: 'Question',
+    questionsCount: '{n} questions',
     quizStopped: 'Quiz stopped',
     parentOpened: 'WhatsApp opened with the summary.',
     parentBlocked: 'The WhatsApp window was blocked. Copy the summary instead.',
@@ -60,10 +64,25 @@ var COPY = {
     bestStreak: 'Best streak',
     checking: 'Checking…',
     play: 'Play the summary',
+    repeatQuestion: 'Repeat question',
+    earphones: '🎧 Best with earphones',
+    startTyping: 'Start with typing now',
+    loadVoice: 'Loading voice engine',
+    prepLesson: 'Preparing lesson',
+    readyLabel: 'Ready to begin',
+    statusWait: 'Wait…',
+    statusListen: 'Speak now',
+    statusHear: 'Hearing you…',
+    statusThink: 'Thinking…',
+    statusCheck: 'Checking…',
+    statusYes: 'Correct!',
+    statusAgain: 'Try again',
     choicesLabel: 'Or tap your answer'
   },
   ta: {
-    pick: 'ஒரு பாடத்தைத் தேர்ந்தெடு',
+    appTitle: 'குரல் ஆசிரியர்',
+    appSub: 'குரலால் பதில் சொல்லுங்கள் · எளிதாகப் படியுங்கள்',
+    pick: 'தொடங்க ஒரு பாடத்தைத் தேர்ந்தெடு',
     start: 'பாடத்தைத் தொடங்கு',
     quiz: 'குரல் வினாடி வினா',
     quizMin: '2 நிமிடம்',
@@ -72,14 +91,15 @@ var COPY = {
     listening: 'கேட்கிறேன்… முடிந்ததும் தட்டவும்',
     tapSpeak: 'தட்டிப் பேசுங்கள்',
     type: 'தட்டச்சு செய்',
-    typeLabel: 'பதிலை இங்கே எழுது',
-    check: 'பதிலைச் சரிபார்',
+    typeLabel: 'அல்லது பதிலை எழுது',
+    typePlaceholder: 'உங்கள் பதிலை இங்கே எழுதுங்கள்…',
+    check: 'சரிபார்',
     hint: 'குறிப்பு',
     retry: 'மீண்டும் முயற்சி',
     next: 'அடுத்து',
     recap: 'சுருக்கம்',
     send: 'பெற்றோருக்கு அனுப்பு',
-    revise: 'திருத்து',
+    revise: 'திருத்த வேண்டியவை',
     home: 'முகப்பு',
     soon: 'விரைவில்',
     emptyClass: 'இந்த வகுப்பில் பாடம் இல்லை.',
@@ -98,6 +118,7 @@ var COPY = {
     lessons: 'பகுதியைத் தேர்ந்தெடு',
     voiceMissing: 'தமிழ் குரல் இல்லை. Google உரை-க்கு-பேச்சுவில் தமிழை நிறுவுங்கள், அல்லது Englishக்கு மாறுங்கள்.',
     questionWord: 'கேள்வி',
+    questionsCount: '{n} கேள்விகள்',
     quizStopped: 'வினாடி வினா நிறுத்தப்பட்டது',
     parentOpened: 'வாட்ஸ்அப்பில் சுருக்கம் திறக்கப்பட்டது.',
     parentBlocked: 'சாளரம் திறக்கவில்லை. சுருக்கத்தை நகலெடுங்கள்.',
@@ -119,6 +140,19 @@ var COPY = {
     bestStreak: 'பெரிய தொடர்ச்சி',
     checking: 'சரிபார்க்கிறேன்…',
     play: 'சுருக்கத்தைக் கேள்',
+    repeatQuestion: 'கேள்வியை மீண்டும் கேள்',
+    earphones: '🎧 இயர்போனுடன் சிறப்பு',
+    startTyping: 'இப்போதே தட்டச்சு செய்து தொடங்கு',
+    loadVoice: 'குரல் அமைப்பு ஏறுகிறது',
+    prepLesson: 'பாடம் தயாராகிறது',
+    readyLabel: 'தொடங்கத் தயார்',
+    statusWait: 'காத்திருங்கள்…',
+    statusListen: 'இப்போது பேசுங்கள்',
+    statusHear: 'கேட்கிறேன்…',
+    statusThink: 'சிந்திக்கிறேன்…',
+    statusCheck: 'சரிபார்க்கிறேன்…',
+    statusYes: 'சரி!',
+    statusAgain: 'மீண்டும் முயற்சி',
     choicesLabel: 'அல்லது பதிலைத் தட்டுங்கள்'
   }
 };
@@ -284,6 +318,7 @@ function classesSorted() {
 }
 
 function locateLesson(id) {
+  if (!state.content || !state.content.classes) return null;
   var c, s, l;
   for (c = 0; c < state.content.classes.length; c++) {
     var subjects = state.content.classes[c].subjects || [];
@@ -599,13 +634,15 @@ function applyMicMode() {
   }
   if (tag) {
     var tagText = {
-      wait: 'Wait… / காத்திருங்கள்',
-      listen: 'SPEAK NOW / பேசுங்கள்',
-      hear: "I'm hearing you… / கேட்கிறேன்",
-      think: 'THINKING…',
-      check: 'CHECKING… / சரிபார்க்கிறேன்',
-      yes: 'CORRECT',
-      again: 'TRY AGAIN'
+      idle: ui('hold'),
+      tap: ui('tapSpeak'),
+      wait: ui('statusWait'),
+      listen: ui('statusListen'),
+      hear: ui('statusHear'),
+      think: ui('statusThink'),
+      check: ui('statusCheck'),
+      yes: ui('statusYes'),
+      again: ui('statusAgain')
     };
     var hearLabel = tag.querySelector('.hear-label');
     if (hearLabel) hearLabel.textContent = tagText[mode] || '';
@@ -1149,6 +1186,7 @@ function ensureMic() {
 
 function showMicMessage(kind) {
   if (!isDesktop()) return;
+  state.micProblemKind = kind;
   var text = kind === 'no-device'
     ? 'No microphone found. Plug in a mic, or type your answer.'
     : 'Microphone is blocked. Allow the mic in Chrome, or type your answer.';
@@ -1169,6 +1207,7 @@ function showMicMessage(kind) {
 function requestMicPermission() {
   if (!isDesktop()) return Promise.resolve(true);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    state.micDenied = true;
     showMicMessage('no-device');
     return Promise.resolve(false);
   }
@@ -1191,6 +1230,7 @@ function requestMicPermission() {
     if (!result.ok) return false;
     if (result.reason !== 'timeout') {
       state.micDenied = false;
+      state.micProblemKind = '';
       var node = document.getElementById('mic-problem');
       if (node) node.hidden = true;
     }
@@ -3479,13 +3519,14 @@ function buildSummary(info) {
       reviseEn += ' ' + (info.revise.length - 1) + ' more points need a look.';
     }
   }
+  var maxStars = (info.total || 0) * 3;
   var ta = [
     'வணக்கம் அம்மா, அப்பா.',
     'நான் இன்று குரல் ஆசிரியர் செயலியில் படித்தேன்.',
     info.cls.label.ta + ', ' + info.sub.label.ta + '.',
     'பாடம் ' + number + '. ' + info.lesson.title.ta + '.',
     info.total + ' கேள்விகளில் நான் ' + info.correct + ' சரியாகச் சொன்னேன்.',
-    'நட்சத்திரங்கள் ' + info.starSum + '.',
+    maxStars ? (maxStars + ' நட்சத்திரங்களில் ' + info.starSum + ' நட்சத்திரங்கள்.') : ('நட்சத்திரங்கள் ' + info.starSum + '.'),
     reviseLine,
     'தயவுசெய்து இன்று மாலையில் இந்தப் புள்ளியை என்னுடன் கொஞ்சம் பேசுங்கள்.',
     'நன்றி.'
@@ -3496,7 +3537,7 @@ function buildSummary(info) {
     info.cls.label.en + ', ' + info.sub.label.en + '.',
     'Lesson ' + number + ': ' + info.lesson.title.en + '.',
     'Score ' + info.correct + ' out of ' + info.total + '.',
-    'Stars ' + info.starSum + '.',
+    maxStars ? ('Stars ' + info.starSum + ' out of ' + maxStars + '.') : ('Stars ' + info.starSum + '.'),
     reviseEn
   ].join(' ');
   return { ta: ta, en: en, wa: ta + '\n\n' + en };
@@ -3553,7 +3594,7 @@ function finishLesson() {
 }
 
 function playSummary() {
-  if (!state.recap) return;
+  if (!state.recap || state.recap.playing) return;
   state.recap.playing = true;
   var button = document.getElementById('play-summary');
   var wave = document.getElementById('wave');
@@ -3562,8 +3603,10 @@ function playSummary() {
   say({ ta: state.recap.summary.ta, en: state.recap.summary.en, lang: 'ta' }, { lang: 'ta', rate: 0.9 }).then(function () {
     if (!state.recap) return;
     state.recap.playing = false;
-    if (button) button.classList.remove('is-on');
-    if (wave) wave.classList.remove('is-on');
+    var curBtn = document.getElementById('play-summary');
+    var curWave = document.getElementById('wave');
+    if (curBtn) curBtn.classList.remove('is-on');
+    if (curWave) curWave.classList.remove('is-on');
   });
 }
 
@@ -3734,6 +3777,14 @@ function freshAskSession(showType) {
 
 function startLesson() {
   TVTSpeech.prime();
+  if (!state.content) {
+    state.pendingStart = true;
+    state.view = 'home';
+    state.sheet = null;
+    render();
+    return;
+  }
+  state.pendingStart = false;
   var bundle = currentBundle();
   var lesson = bundle && bundle.lesson;
   if (!lesson || !lesson.questions || !lesson.questions.length) {
@@ -3914,7 +3965,7 @@ function typeHtml() {
   return '<form id="type-form" class="type-box">' +
     '<label for="type-input">' + esc(ui('typeLabel')) + '</label>' +
     '<div class="type-row">' +
-    '<input id="type-input" name="answer" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" lang="' + inputLang + '">' +
+    '<input id="type-input" name="answer" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" lang="' + inputLang + '" placeholder="' + esc(ui('typePlaceholder')) + '">' +
     '<button type="submit">' + esc(ui('check')) + '</button>' +
     '</div></form>';
 }
@@ -3945,7 +3996,7 @@ function loadingHtml() {
 }
 
 function errorHtml() {
-  return '<h1 class="title">' + esc(ui('pick')) + '</h1><p class="note">' + esc(ui('loadFail')) + '</p>' +
+  return '<h1 class="gate-title">' + esc(ui('appTitle')) + '</h1><p class="note">' + esc(ui('loadFail')) + '</p>' +
     '<button class="go" type="button" data-action="reload">' + esc(ui('retry')) + '</button>' + footer();
 }
 
@@ -3978,40 +4029,43 @@ function pickerHtml() {
 
 function homeHtml() {
   var rounds = classesSorted().map(function (cls) {
-    var n = cls.level < 10 ? '0' + cls.level : String(cls.level);
     var on = cls.id === state.classId ? ' is-on' : '';
-    return '<button type="button" class="hud-round' + on + '" data-action="choose-class" data-id="' + esc(cls.id) + '">' + n + '</button>';
+    return '<button type="button" class="hud-round' + on + '" data-action="choose-class" data-id="' + esc(cls.id) + '" aria-pressed="' + (cls.id === state.classId ? 'true' : 'false') + '">' + esc(t(cls.label)) + '</button>';
   }).join('');
   var lessons = '';
   var loc = currentBundle();
   if (loc && loc.cls) {
     (loc.cls.subjects || []).forEach(function (sub) {
       (sub.lessons || []).forEach(function (lesson) {
-        var on = lesson.id === state.lessonId ? ' is-on' : '';
-        var name = (state.lang === 'en' ? 'Lesson ' : 'பாடம் ') + lesson.number + ' · ' + t(lesson.title);
-        lessons += '<button type="button" class="tag lesson-tag' + on + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '">' + esc(name) + '</button>';
+        var on = lesson.id === state.lessonId;
+        var count = (lesson.questions || []).length;
+        var meta = t(sub.label) + ' · ' + ui('questionsCount').replace('{n}', String(count));
+        lessons += '<button type="button" class="lesson-card' + (on ? ' is-on' : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<span class="lesson-num" aria-hidden="true">' + esc(lesson.number) + '</span>' +
+          '<span class="lesson-info"><strong>' + esc(t(lesson.title)) + '</strong><small>' + esc(meta) + '</small></span>' +
+          '<span class="lesson-check" aria-hidden="true">✓</span></button>';
       });
     });
   }
+  var best = dailyBest();
+  var quizMeta = ui('quizMin') + (best > 0 ? ' · ★ ' + best : '');
   var whisper = state.debug
     ? '<button type="button" class="whisper-toggle" data-action="whisper-toggle" aria-pressed="' + (state.useWhisper ? 'true' : 'false') + '">' +
       esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
     : '';
-  return '<section class="pick"><div class="pick-hero" aria-hidden="true">' +
-    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
-    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/>' +
-    '<path d="M146 98 A66 66 0 0 1 36 136" fill="none" stroke="#fff" stroke-width="5"/>' +
-    '</svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
-    '<h1 class="gate-title">Tamil Voice Tutor</h1>' +
-    '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
+  return '<section class="pick">' +
     '<div class="top-lang">' + langSwitchHtml() + '</div>' +
-    '<p class="earphone-note">' + (state.lang === 'en' ? '🎧 Best with earphones' : '🎧 இயர்போனுடன் சிறப்பு') + '</p>' +
+    '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
+    '<div class="pick-header"><h1 class="gate-title">' + esc(ui('appTitle')) + '</h1>' +
+    '<p class="pick-kicker">' + esc(ui('pick')) + '</p></div>' +
+    '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
-    '<button type="button" class="tag go" data-action="start">' + esc(ui('start')) + '</button>' +
-    '<button type="button" class="tag lesson-tag" data-action="quiz">' + esc(ui('quiz')) + '</button>' +
-    whisper + '</section>';
+    '<div class="cta-stack">' +
+    '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
+    '<button type="button" class="btn-secondary" data-action="quiz">' + icon('flame') + '<span>' + esc(ui('quiz')) + '</span><span class="quiz-pill-meta">' + esc(quizMeta) + '</span></button>' +
+    whisper + '</div></section>';
 }
 
 function sheetHtml() {
@@ -4060,7 +4114,7 @@ function tutorHtml() {
   }
   var hint = '';
   if (session.hintOpen && question.hint) {
-    hint = '<div class="hint-pop" id="hint-pop">' + esc(t(question.hint)) + '</div>';
+    hint = '<div class="hint-pop" id="hint-pop">' + icon('bulb') + '<span>' + esc(t(question.hint)) + '</span></div>';
   }
   var nextLabel = session.index + 1 >= total ? ui('recap') : ui('next');
   var debug = state.debug
@@ -4068,16 +4122,21 @@ function tutorHtml() {
     : '';
   return '<section class="lesson"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
-    '<p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div>' +
+    '<div class="progress-row"><p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div></div>' +
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
-    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
+    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
     hint +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="mic-db" id="mic-db" aria-hidden="true"></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait">' +
+    '<div class="mic-head"><div class="bot-slot">' + faceMarkup() + '</div>' +
+    '<p class="hear-tag" id="hear-tag"><span class="hear-label">' + esc(ui('statusWait')) + '</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div>' +
+    '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<p class="mic-db" id="mic-db" aria-hidden="true"></p>' +
+    '<div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
     saidHtml() +
     choicesHtml(session, loc, question) +
     typeHtml() +
-    '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
-    '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
+    '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + icon('bulb') + '<span>' + esc(ui('hint')) + '</span></button>' +
+    '<button type="button" class="linkish" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon('chevron') + '</button></div>' +
     debug + '</section>';
 }
 
@@ -4085,27 +4144,30 @@ function recapHtml() {
   var recap = state.recap;
   var tags = (recap.results || []).map(function (item, index) {
     var ok = item.stars >= 2;
-    return '<span class="tag result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '✓' : '✗') + '</span>';
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '✓' : '✗') + '</span>';
   }).join('');
   var revise = '';
   if (recap.revise.length) {
     revise = recap.revise.map(function (item) {
-      return '<span class="tag result-tag">' + esc(ui('questionWord')) + ' ' + item.index + '</span>';
+      return '<span class="revise-chip">' + esc(ui('questionWord')) + ' ' + item.index + '</span>';
     }).join('');
   }
-  return '<section class="hud-screen is-happy"><div class="top-lang">' + langSwitchHtml() + '</div><div class="pick-hero" aria-hidden="true">' +
-    '<svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
-    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg>' +
-    '<div class="pick-bot">' + faceMarkup() + '</div></div>' +
-    '<h1 class="gate-title">' + esc(ui('recap')) + '</h1>' +
-    '<div class="gauge-row"><div class="hud-gauge score-gauge"><b>' + recap.correct + '/' + recap.total + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
+  return '<section class="hud-screen is-happy">' +
+    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title">' + esc(ui('recap')) + '</h1>' + langSwitchHtml() + '</header>' +
+    '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
+    '<div class="score-card">' +
+    '<p class="score-big">' + recap.correct + '<span class="of">/' + recap.total + '</span></p>' +
+    '<p class="score-label">' + esc(ui('score')) + '</p>' +
     '<div class="star-row">' + starsHtml(recap.rating) + '</div>' +
-    '<div class="tag-row">' + tags + '</div>' +
-    (revise ? '<p class="pick-kicker">' + esc(ui('revise')) + '</p><div class="tag-row">' + revise + '</div>' : '') +
-    '<button type="button" class="tag go" id="send-parent" data-action="send-parent">' + esc(ui('send')) + '</button>' +
-    '<button type="button" class="tag lesson-tag" id="play-summary" data-action="play-summary">' + esc(ui('play')) + '</button>' +
+    '<div class="tag-row">' + tags + '</div></div>' +
+    (revise ? '<div class="revise-box"><p class="revise-head">' + esc(ui('revise')) + '</p><div class="revise-items">' + revise + '</div></div>' : '') +
+    '<div class="cta-stack">' +
+    '<button type="button" class="btn-wa" id="send-parent" data-action="send-parent">' + icon('wa') + '<span>' + esc(ui('send')) + '</span></button>' +
+    '<button type="button" class="btn-secondary" id="play-summary" data-action="play-summary">' + icon('speaker') + '<span>' + esc(ui('play')) + '</span></button>' +
     '<details class="summary-text"><summary>' + esc(ui('readSummary')) + '</summary><p>' + esc(recap.summary.ta) + '</p><p>' + esc(recap.summary.en) + '</p></details>' +
-    '<button type="button" class="tag lesson-tag" data-action="home">' + esc(ui('home')) + '</button></section>';
+    '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
+    '</div></section>';
 }
 
 function quizHtml() {
@@ -4121,31 +4183,44 @@ function quizHtml() {
       '<div class="banner ' + (good ? 'good' : 'bad') + '" role="status">' + esc(answer) + '</div>';
   }
   var marks = (quiz.marks || []).map(function (ok) {
-    return '<span class="tag result-tag' + (ok ? ' is-on' : '') + '">' + (ok ? '✓' : '✗') + '</span>';
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (ok ? '✓' : '✗') + '</span>';
   }).join('');
-  return '<section class="hud-screen is-happy"><div class="top-lang"><button type="button" class="icon-btn quiz-back" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' + langSwitchHtml() + '</div>' +
-    '<div class="pick-hero" aria-hidden="true"><svg class="pick-ring" viewBox="0 0 160 160"><circle cx="80" cy="80" r="74" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 10"/>' +
-    '<path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="#f26522" stroke-width="7"/></svg><div class="pick-bot">' + faceMarkup() + '</div></div>' +
+  return '<section class="hud-screen is-happy">' +
+    '<header class="bar"><button type="button" class="icon-btn" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title">' + esc(ui('quiz')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="gauge-row"><div class="hud-gauge"><b id="quiz-time"' + (quiz.timeLeft <= 15 ? ' class="urgent"' : '') + '>' + esc(fmt(quiz.timeLeft)) + '</b><span>' + esc(ui('time')) + '</span></div>' +
-    '<div class="hud-gauge"><b>' + quiz.streak + '</b><span>' + esc(ui('streak')) + '</span></div>' +
+    '<div class="hud-gauge"><b>' + icon('flame') + quiz.streak + '</b><span>' + esc(ui('streak')) + '</span></div>' +
     '<div class="hud-gauge"><b>' + quiz.score + '</b><span>' + esc(ui('score')) + '</span></div></div>' +
-    '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
+    '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
+    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
     '<div class="tag-row">' + marks + '</div>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait">' +
+    '<div class="mic-head"><div class="bot-slot">' + faceMarkup() + '</div>' +
+    '<p class="hear-tag" id="hear-tag"><span class="hear-label">' + esc(ui('statusWait')) + '</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div>' +
+    '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    saidHtml() +
     (quiz.phase === 'ask' ? typeHtml() : banner) +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
-    saidHtml() + '</section>';
+    '</section>';
 }
 
 function quizEndHtml() {
   var quiz = state.quiz;
-  var high = quiz.isNew ? '<p class="high">' + esc(ui('newHigh')) + '</p>' : '';
-  return '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
-    '<h1 class="bar-title teal">' + esc(quiz.stopped ? ui('quizStopped') : ui('timesUp')) + '</h1><span></span></header>' +
-    '<div class="score-card end-card"><p class="end-score">' + quiz.score + '</p><p class="heard">' + esc(ui('score')) + '</p>' +
-    '<p class="heard">' + esc(ui('bestStreak')) + ': ' + (quiz.bestStreak || 0) + '</p>' + high +
-    '<p class="heard">' + esc(ui('today')) + ': ' + quiz.high + '</p></div>' +
-    '<button type="button" class="go" data-action="play-again">' + esc(ui('playAgain')) + '</button>' +
-    '<button type="button" class="btn-ghost wide" data-action="home">' + esc(ui('home')) + '</button>' + footer();
+  var high = quiz.isNew ? '<p class="high">★ ' + esc(ui('newHigh')) + '</p>' : '';
+  return '<section class="hud-screen is-happy">' +
+    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title">' + esc(quiz.stopped ? ui('quizStopped') : ui('timesUp')) + '</h1>' + langSwitchHtml() + '</header>' +
+    '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
+    '<div class="score-card"><p class="end-score">' + quiz.score + '</p>' +
+    '<p class="score-label">' + esc(ui('score')) + '</p>' + high +
+    '<div class="stat-pills">' +
+    '<span class="stat-pill">' + esc(ui('bestStreak')) + ': ' + (quiz.bestStreak || 0) + '</span>' +
+    '<span class="stat-pill">' + esc(ui('today')) + ': ' + quiz.high + '</span>' +
+    '</div></div>' +
+    '<div class="cta-stack">' +
+    '<button type="button" class="go" data-action="play-again">' + icon('play') + '<span>' + esc(ui('playAgain')) + '</span></button>' +
+    '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
+    '</div>' + footer() + '</section>';
 }
 
 var GATE_TIPS = [
@@ -4163,41 +4238,45 @@ function needsWhisperNow() {
 function faceMarkup() {
   return '<svg class="face" viewBox="0 0 120 120" aria-hidden="true">' +
     '<g class="think-gear"><circle cx="60" cy="16" r="8" fill="none" stroke="#f26522" stroke-width="3"/>' +
-    '<circle class="dot" cx="44" cy="18" r="3" fill="#fff"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
-    '<circle class="dot" cx="76" cy="18" r="3" fill="#fff"/></g>' +
-    '<rect class="ear left" x="12" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
-    '<rect class="ear right" x="94" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
-    '<rect x="26" y="32" width="68" height="62" rx="24" fill="#fff" stroke="#f26522" stroke-width="4"/>' +
-    '<path class="brow" d="M34 46 Q46 40 54 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
-    '<path class="brow" d="M66 46 Q74 40 86 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
-    '<g class="eyes"><circle class="eye" cx="46" cy="58" r="8" fill="#f26522"/><circle class="eye" cx="74" cy="58" r="8" fill="#f26522"/>' +
-    '<circle class="pupil" cx="48" cy="55" r="3" fill="#111"/><circle class="pupil" cx="76" cy="55" r="3" fill="#111"/>' +
-    '<path class="arc" d="M38 60 Q46 50 54 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="arc" d="M66 60 Q74 50 82 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/></g>' +
-    '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="smile happy" d="M40 76 Q60 96 80 76" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="smile soft" d="M46 80 Q60 88 74 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '<circle class="dot" cx="44" cy="18" r="3" fill="#fbbf24"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
+    '<circle class="dot" cx="76" cy="18" r="3" fill="#fbbf24"/></g>' +
+    '<rect class="ear left" x="12" y="50" width="14" height="22" rx="6" fill="#fff7ed" stroke="#f26522" stroke-width="3"/>' +
+    '<rect class="ear right" x="94" y="50" width="14" height="22" rx="6" fill="#fff7ed" stroke="#f26522" stroke-width="3"/>' +
+    '<rect x="26" y="32" width="68" height="62" rx="24" fill="#fffaf3" stroke="#f26522" stroke-width="4"/>' +
+    '<circle cx="38" cy="70" r="4.5" fill="rgba(242,101,34,0.2)"/>' +
+    '<circle cx="82" cy="70" r="4.5" fill="rgba(242,101,34,0.2)"/>' +
+    '<path class="brow" d="M35 46 Q46 41 54 46" fill="none" stroke="#292524" stroke-width="3" stroke-linecap="round"/>' +
+    '<path class="brow" d="M66 46 Q74 41 85 46" fill="none" stroke="#292524" stroke-width="3" stroke-linecap="round"/>' +
+    '<g class="eyes"><circle class="eye" cx="46" cy="58" r="7.5" fill="#ea580c"/><circle class="eye" cx="74" cy="58" r="7.5" fill="#ea580c"/>' +
+    '<circle class="pupil" cx="48" cy="56" r="2.8" fill="#1c1917"/><circle class="pupil" cx="76" cy="56" r="2.8" fill="#1c1917"/>' +
+    '<path class="arc" d="M38 60 Q46 51 54 60" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="arc" d="M66 60 Q74 51 82 60" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/></g>' +
+    '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile happy" d="M42 75 Q60 93 78 75" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile soft" d="M46 80 Q60 87 74 80" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
     '</svg>';
 }
 
 function faceInRing(pct) {
   return '<svg class="core-layer" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-    '<svg class="face" x="164" y="152" width="72" height="72" viewBox="0 0 120 120">' +
+    '<svg class="face" x="148" y="148" width="104" height="104" viewBox="0 0 120 120">' +
     '<g class="think-gear"><circle cx="60" cy="16" r="8" fill="none" stroke="#f26522" stroke-width="3"/>' +
-    '<circle class="dot" cx="44" cy="18" r="3" fill="#fff"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
-    '<circle class="dot" cx="76" cy="18" r="3" fill="#fff"/></g>' +
-    '<rect class="ear left" x="12" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
-    '<rect class="ear right" x="94" y="50" width="14" height="22" rx="6" fill="#fff" stroke="#f26522" stroke-width="3"/>' +
-    '<rect x="26" y="32" width="68" height="62" rx="24" fill="#fff" stroke="#f26522" stroke-width="4"/>' +
-    '<path class="brow" d="M34 46 Q46 40 54 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
-    '<path class="brow" d="M66 46 Q74 40 86 46" fill="none" stroke="#222" stroke-width="3" stroke-linecap="round"/>' +
-    '<g class="eyes"><circle class="eye" cx="46" cy="58" r="8" fill="#f26522"/><circle class="eye" cx="74" cy="58" r="8" fill="#f26522"/>' +
-    '<circle class="pupil" cx="48" cy="55" r="3" fill="#111"/><circle class="pupil" cx="76" cy="55" r="3" fill="#111"/>' +
-    '<path class="arc" d="M38 60 Q46 50 54 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="arc" d="M66 60 Q74 50 82 60" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/></g>' +
-    '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="smile happy" d="M40 76 Q60 96 80 76" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
-    '<path class="smile soft" d="M46 80 Q60 88 74 80" fill="none" stroke="#f26522" stroke-width="4" stroke-linecap="round"/>' +
+    '<circle class="dot" cx="44" cy="18" r="3" fill="#fbbf24"/><circle class="dot" cx="60" cy="8" r="3" fill="#f26522"/>' +
+    '<circle class="dot" cx="76" cy="18" r="3" fill="#fbbf24"/></g>' +
+    '<rect class="ear left" x="12" y="50" width="14" height="22" rx="6" fill="#fff7ed" stroke="#f26522" stroke-width="3"/>' +
+    '<rect class="ear right" x="94" y="50" width="14" height="22" rx="6" fill="#fff7ed" stroke="#f26522" stroke-width="3"/>' +
+    '<rect x="26" y="32" width="68" height="62" rx="24" fill="#fffaf3" stroke="#f26522" stroke-width="4"/>' +
+    '<circle cx="38" cy="70" r="4.5" fill="rgba(242,101,34,0.2)"/>' +
+    '<circle cx="82" cy="70" r="4.5" fill="rgba(242,101,34,0.2)"/>' +
+    '<path class="brow" d="M35 46 Q46 41 54 46" fill="none" stroke="#292524" stroke-width="3" stroke-linecap="round"/>' +
+    '<path class="brow" d="M66 46 Q74 41 85 46" fill="none" stroke="#292524" stroke-width="3" stroke-linecap="round"/>' +
+    '<g class="eyes"><circle class="eye" cx="46" cy="58" r="7.5" fill="#ea580c"/><circle class="eye" cx="74" cy="58" r="7.5" fill="#ea580c"/>' +
+    '<circle class="pupil" cx="48" cy="56" r="2.8" fill="#1c1917"/><circle class="pupil" cx="76" cy="56" r="2.8" fill="#1c1917"/>' +
+    '<path class="arc" d="M38 60 Q46 51 54 60" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="arc" d="M66 60 Q74 51 82 60" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/></g>' +
+    '<path class="smile think" d="M50 80 Q60 84 70 80" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile happy" d="M42 75 Q60 93 78 75" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
+    '<path class="smile soft" d="M46 80 Q60 87 74 80" fill="none" stroke="#ea580c" stroke-width="4" stroke-linecap="round"/>' +
     '</svg></svg>';
 }
 
@@ -4233,69 +4312,56 @@ function gaugeSvg(id, fill) {
   return '<svg class="gauge" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#fff" stroke-width="2"/>' + arc + mark + '</svg>';
 }
 
+function stageName(id) {
+  if (id === 'load') return ui('loadVoice');
+  if (id === 'prep') return ui('prepLesson');
+  return ui('readyLabel');
+}
+
 function stageTag(id, label, fill) {
   var done = fill >= 100;
   return '<span class="tag stage' + (done ? ' is-done' : '') + '" data-phase="' + id + '">' +
     '<i class="stage-fill" data-fill="' + id + '" style="width:' + fill + '%"></i>' +
-    '<em>' + label + (done ? ' ✓' : '') + '</em></span>';
+    '<em><span>' + esc(label) + '</span><span>' + (done ? '✓' : Math.round(fill) + '%') + '</span></em></span>';
 }
 
 function gateHtml() {
   var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
-  var ticks = '';
-  var i;
-  for (i = 0; i < 72; i++) {
-    var a = (i / 72) * Math.PI * 2 - Math.PI / 2;
-    ticks += '<line x1="' + (200 + Math.cos(a) * 168).toFixed(1) + '" y1="' + (200 + Math.sin(a) * 168).toFixed(1) + '" x2="' + (200 + Math.cos(a) * 188).toFixed(1) + '" y2="' + (200 + Math.sin(a) * 188).toFixed(1) + '" stroke="#fff" stroke-width="1.4"/>';
-  }
   var segs = '';
+  var i;
   for (i = 0; i < 18; i++) {
     var on = (i + 1) / 18 * 100 <= pct;
-    segs += '<path class="seg' + (on ? ' on' : '') + '" data-i="' + i + '" d="' + hudArc(200, 200, 148, i * 20 + 3, i * 20 + 16) + '" fill="none" stroke="' + (on ? '#f26522' : '#fff') + '" stroke-width="14" stroke-linecap="butt"/>';
-  }
-  var nums = '';
-  var lit = Math.round(pct / (100 / 30));
-  for (i = 1; i <= 30; i++) {
-    nums += '<span class="' + (i <= lit ? 'on' : '') + '" data-n="' + i + '">' + (i < 10 ? '0' : '') + i + '</span>';
+    var stroke = ready ? '#22c55e' : (on ? '#f26522' : 'rgba(255,236,210,0.14)');
+    segs += '<path class="seg' + (on ? ' on' : '') + '" data-i="' + i + '" d="' + hudArc(200, 200, 152, i * 20 + 4, i * 20 + 16) + '" fill="none" stroke="' + stroke + '" stroke-width="12" stroke-linecap="round"/>';
   }
   var bars = stageFill(pct, ready);
   var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
+  var ariaText = ready ? 'Ready, 100 percent' : ('Loading ' + overall + ' percent');
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
     '<div class="top-lang">' + langSwitchHtml() + '</div>' +
-    '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
-    '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
-    '<div class="hud-stage">' +
-    '<div class="hud-left" aria-hidden="true">' +
-    gaugeSvg('gauge-load', bars.load) +
-    gaugeSvg('gauge-prep', bars.prep) +
-    gaugeSvg('gauge-open', bars.open) +
-    '</div>' +
-    '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Loading ' + pct + ' percent">' +
-    '<svg class="ring spin-a" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + ticks + '</svg>' +
+    '<div class="gate-head"><h1 class="gate-title" id="gate-title">' + esc(ui('appTitle')) + '</h1>' +
+    '<p class="gate-sub">' + esc(ui('appSub')) + '</p></div>' +
+    '<div class="gate-dial-wrap">' +
+    '<div class="reactor" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + overall + '" aria-label="' + esc(ariaText) + '">' +
+    '<div class="reactor-halo" aria-hidden="true"></div>' +
+    '<svg class="ring spin-a" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+    '<circle cx="200" cy="200" r="176" fill="none" stroke="rgba(255,236,210,0.16)" stroke-width="2" stroke-dasharray="6 10"/></svg>' +
     '<svg class="ring spin-b" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + segs + '</svg>' +
-    '<svg class="ring spin-c" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
-    '<path d="' + hudArc(200, 200, 112, 30, 210) + '" fill="none" stroke="#f26522" stroke-width="8"/>' +
-    '<path d="' + hudArc(200, 200, 96, 200, 340) + '" fill="none" stroke="#fff" stroke-width="6"/>' +
-    '<path d="' + hudArc(200, 200, 80, 80, 190) + '" fill="none" stroke="#ff6a1a" stroke-width="5"/>' +
-    '</svg>' +
     faceInRing(pct) + '</div>' +
-    '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
-    '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, gaugeSweep(overall) || 0) + '" fill="none" stroke="#f26522" stroke-width="7" stroke-linecap="round"/>' +
-    '<text id="gate-pct" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="sans-serif">' + overall + '%</text></svg>' +
-    '<div class="hud-tags">' +
-    stageTag('load', 'LOADING VOICE', stageFill(pct, ready).load) +
-    stageTag('prep', 'PREPARING LESSON', stageFill(pct, ready).prep) +
-    stageTag('ready', 'READY', stageFill(pct, ready).open) +
-    '<p class="earphone-note">🎧 Best with earphones · இயர்போனுடன் சிறப்பு</p>' +
-    '</div></div>' +
-    '<div class="hud-icons" aria-hidden="true">' +
-    '<span></span><span></span><span></span><span></span><span></span><span class="desk"></span><span class="desk"></span><span class="desk"></span><span class="desk"></span>' +
+    '<span class="gate-pct-pill" id="gate-pct">' + overall + '%</span>' +
     '</div>' +
-    '<button type="button" class="tag go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' hidden') + '>Start lesson</button>' +
-    '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>Start with typing now</button>' +
-    '</section>';
+    '<div class="gate-steps">' +
+    stageTag('load', stageName('load'), bars.load) +
+    stageTag('prep', stageName('prep'), bars.prep) +
+    stageTag('ready', stageName('ready'), bars.open) +
+    '</div>' +
+    '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
+    '<div class="gate-actions">' +
+    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' hidden') + '>' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
+    '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>' + esc(ui('startTyping')) + '</button>' +
+    '</div></section>';
 }
 
 function paintGate() {
@@ -4306,50 +4372,32 @@ function paintGate() {
   var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
+  var bars = stageFill(pct, ready);
+  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   gate.classList.toggle('is-ready', ready);
   gate.classList.toggle('is-loading', !ready);
   var ring = gate.querySelector('.reactor');
-  if (ring) ring.setAttribute('aria-valuenow', String(pct));
-  var pctEl = document.getElementById('gate-pct');
-  var lit = Math.round(pct / (100 / 30));
-  gate.querySelectorAll('.hud-nums span').forEach(function (node, index) {
-    node.classList.toggle('on', index < lit);
-  });
+  if (ring) {
+    ring.setAttribute('aria-valuenow', String(overall));
+    ring.setAttribute('aria-label', ready ? 'Ready, 100 percent' : ('Loading ' + overall + ' percent'));
+  }
   gate.querySelectorAll('.seg').forEach(function (node) {
     var on = (Number(node.getAttribute('data-i')) + 1) / 18 * 100 <= pct;
     node.classList.toggle('on', on);
-    node.setAttribute('stroke', on ? '#f26522' : '#fff');
+    node.setAttribute('stroke', ready ? '#22c55e' : (on ? '#f26522' : 'rgba(255,236,210,0.14)'));
   });
-  var phase = ready ? 'ready' : (pct >= 45 ? 'prep' : 'load');
-  var bars = stageFill(pct, ready);
   gate.querySelectorAll('.tag.stage').forEach(function (node) {
     var key = node.getAttribute('data-phase');
     var fill = key === 'load' ? bars.load : key === 'prep' ? bars.prep : bars.open;
     var ink = node.querySelector('.stage-fill');
-    var name = key === 'load' ? 'LOADING VOICE' : key === 'prep' ? 'PREPARING LESSON' : 'READY';
+    var done = fill >= 100;
     if (ink) ink.style.width = fill + '%';
-    node.classList.toggle('is-done', fill >= 100);
+    node.classList.toggle('is-done', done);
     var em = node.querySelector('em');
-    if (em) em.textContent = name + (fill >= 100 ? ' ✓' : '');
+    if (em) em.innerHTML = '<span>' + esc(stageName(key)) + '</span><span>' + (done ? '✓' : Math.round(fill) + '%') + '</span>';
   });
-  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   noteStageSounds(bars, ready);
-  [['gauge-load', bars.load], ['gauge-prep', bars.prep], ['gauge-open', bars.open]].forEach(function (pair) {
-    var arc = document.getElementById(pair[0]);
-    var sweep = gaugeSweep(pair[1]);
-    if (arc) {
-      arc.setAttribute('stroke', sweep ? '#f26522' : 'none');
-      arc.setAttribute('d', sweep ? hudArc(32, 32, 22, 0, sweep) : '');
-    }
-    var check = document.getElementById(pair[0] + '-check');
-    if (check) check.textContent = pair[1] >= 100 ? '✓' : '';
-  });
-  var temp = document.getElementById('gate-temp');
-  var overallSweep = gaugeSweep(overall);
-  if (temp) {
-    temp.setAttribute('stroke', overallSweep ? '#f26522' : 'none');
-    temp.setAttribute('d', overallSweep ? hudArc(43, 43, 28, 0, overallSweep) : '');
-  }
+  var pctEl = document.getElementById('gate-pct');
   if (pctEl) pctEl.textContent = overall + '%';
   var start = document.getElementById('gate-start');
   if (start) start.hidden = !ready;
@@ -4443,15 +4491,25 @@ function viewHtml() {
 
 function render() {
   if (state.holding || state.rec) stopListening();
+  if (state.view !== 'gate' && state.tipTimer) {
+    clearInterval(state.tipTimer);
+    state.tipTimer = null;
+  }
   var root = document.getElementById('app');
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap';
+    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend';
+    var viewChanged = state._lastView !== state.view;
+    state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
     document.body.classList.toggle('fit-screen', fit);
     root.classList.toggle('fit-screen', fit);
     root.innerHTML = viewHtml() + sheet;
+    if (viewChanged) {
+      root.scrollTop = 0;
+      if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0);
+    }
     bind();
     afterRender();
   } catch (err) {
@@ -4463,13 +4521,24 @@ function render() {
 function afterRender() {
   paintTimer();
   paintEar();
+  showVoiceBanner();
+  if ((state.view === 'tutor' || state.view === 'quiz') && state.micDenied && state.micProblemKind) {
+    showMicMessage(state.micProblemKind);
+  }
+  if (document.getElementById('mic-wrap')) applyMicMode();
   var input = document.getElementById('type-input');
   if (input && state.typedAnswer) {
     input.value = state.typedAnswer;
     if (String(state.typedAnswer).trim()) input.dataset.userEdit = '1';
   }
-  if (state.saidMode) paintHeard(state.saidText, state.saidMode);
-  else if (!state.saidText) paintHeard('', 'clear');
+  if (state.saidMode === 'hearing' && !state.holding && !state.recRunning) {
+    state.saidMode = '';
+    paintHeard('', 'clear');
+  } else if (state.saidMode) {
+    paintHeard(state.saidText, state.saidMode);
+  } else if (!state.saidText) {
+    paintHeard('', 'clear');
+  }
   var note = document.getElementById('ai-note');
   if (note) note.textContent = state.ai ? 'AI grading is on' : 'AI key not set – using offline grading';
 }
@@ -4632,6 +4701,10 @@ async function loadContent() {
     state.loadError = '';
   } catch (err) {
     state.loadError = 'content';
+  }
+  if (state.pendingStart && state.content) {
+    startLesson();
+    return;
   }
   render();
 }

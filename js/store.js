@@ -11,7 +11,8 @@
       lessons: {},
       quizDaily: {},
       lastSelection: null,
-      useWhisper: false
+      useWhisper: false,
+      whisperCached: false
     };
   }
 
@@ -26,6 +27,7 @@
       if (data.quizDaily && typeof data.quizDaily === 'object') base.quizDaily = data.quizDaily;
       if (data.lastSelection && typeof data.lastSelection === 'object') base.lastSelection = data.lastSelection;
       base.useWhisper = !!data.useWhisper;
+      base.whisperCached = !!data.whisperCached;
       return base;
     } catch (err) {
       return blank();

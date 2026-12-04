@@ -1,0 +1,69 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const { createServer } = require('../server.js');
+
+test('TVTStore persists and restores whisperCached across reloads', function () {
+  const bag = {};
+  const prevStorage = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(bag, k) ? bag[k] : null; },
+    setItem(k, v) { bag[k] = String(v); }
+  };
+  try {
+    delete require.cache[require.resolve('../js/store.js')];
+    require('../js/store.js');
+    const store = globalThis.TVTStore;
+    assert.equal(store.blank().whisperCached, false);
+    const data = store.blank();
+    data.lang = 'ta';
+    data.whisperCached = true;
+    store.save(data);
+    const loaded = store.load();
+    assert.equal(loaded.whisperCached, true);
+    assert.equal(loaded.lang, 'ta');
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
+});
+
+test('server.js HEAD requests to JSON/404 endpoints return headers with an empty body', async function () {
+  const srv = createServer();
+  await new Promise(function (resolve) { srv.listen(0, '127.0.0.1', resolve); });
+  const port = srv.address().port;
+  try {
+    const res = await new Promise(function (resolve, reject) {
+      const req = http.request({ host: '127.0.0.1', port, method: 'HEAD', path: '/does-not-exist' }, function (r) {
+        const chunks = [];
+        r.on('data', function (c) { chunks.push(c); });
+        r.on('end', function () { resolve({ status: r.statusCode, body: Buffer.concat(chunks) }); });
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(res.status, 404);
+    assert.equal(res.body.length, 0);
+  } finally {
+    await new Promise(function (resolve) { srv.close(resolve); });
+  }
+});
+
+test('app.js guards early start, restores alert banners, clears tipTimer, and clarifies recap stars', function () {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
+  assert.match(app, /function locateLesson\(id\) \{\s*if \(!state\.content \|\| !state\.content\.classes\) return null;/);
+  assert.match(app, /if \(!state\.content\) \{\s*state\.pendingStart = true;/);
+  assert.match(app, /if \(state\.pendingStart && state\.content\) \{\s*startLesson\(\);/);
+  assert.match(app, /if \(state\.view !== 'gate' && state\.tipTimer\) \{\s*clearInterval\(state\.tipTimer\);/);
+  assert.match(app, /function afterRender\(\) \{[\s\S]*?showVoiceBanner\(\);[\s\S]*?showMicMessage\(state\.micProblemKind\);/);
+  assert.match(app, /function playSummary\(\) \{\s*if \(!state\.recap \|\| state\.recap\.playing\) return;/);
+  assert.match(app, /Stars ' \+ info\.starSum \+ ' out of ' \+ maxStars/);
+  assert.match(css, /\.btn-secondary\.is-on/);
+});
