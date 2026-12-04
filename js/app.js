@@ -159,6 +159,9 @@ var state = {
   audioStarted: false,
   audioStallTries: 0,
   audioStallTimer: null,
+  resultStallTimer: null,
+  flipSttLang: false,
+  flippedSttLang: false,
   stallWhisper: false,
   sttFellBack: false,
   restarting: false,
@@ -897,6 +900,8 @@ function clearListenTimers() {
   state.patienceTimer = null;
   if (state.audioStallTimer) clearTimeout(state.audioStallTimer);
   state.audioStallTimer = null;
+  if (state.resultStallTimer) clearTimeout(state.resultStallTimer);
+  state.resultStallTimer = null;
   stopSilenceWatch();
 }
 
@@ -1005,7 +1010,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261204a';
+    tag.src = 'js/whisper.js?v=20261204b';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1030,6 +1035,8 @@ function whisperPrompt(question) {
 }
 
 function resetEarForQuestion() {
+  state.flipSttLang = false;
+  state.flippedSttLang = false;
   if (state.forceWhisper) return;
   state.webSpeechFailed = false;
   state.sessionWhisper = false;
@@ -1171,6 +1178,39 @@ function armAudioStall(rec) {
     paintEar();
     openMicOrPulse({ keepPatience: true, forceFresh: true });
   }, TVTListen.AUDIO_STALL_MS);
+}
+
+/* Desktop only. speechstart fired but Chrome sent no transcript — common
+   when a Tamil answer is spoken to an en-IN recognizer. Try the other
+   language once, without waiting for the student to shout or tap Done. */
+function armSpeechResultStall(rec) {
+  if (state.resultStallTimer) clearTimeout(state.resultStallTimer);
+  state.resultStallTimer = null;
+  if (!isDesktop()) return;
+  state.resultStallTimer = setTimeout(function () {
+    state.resultStallTimer = null;
+    if (state.rec !== rec) return;
+    var action = TVTListen.speechResultStallAction({
+      desktop: isDesktop(),
+      holding: !!state.holding,
+      heardSpeech: !!state.heardSpeech,
+      gotResult: !!state.gotResult,
+      userDone: !!state.userDone,
+      graded: !!state.gradedThisTurn,
+      flipped: !!state.flippedSttLang
+    });
+    if (action !== 'flip') return;
+    var next = TVTListen.otherSttLang(rec.lang || (state.lang === 'en' ? 'en-IN' : 'ta-IN'));
+    state.flipSttLang = true;
+    state.flippedSttLang = true;
+    noteStt('speech without transcript, try ' + next);
+    beginFreshListen();
+    setTimeout(function () {
+      if (state.rec || state.tutorSpeaking || state.gradedThisTurn || state.userDone) return;
+      if (state.view !== 'tutor' && state.view !== 'quiz') return;
+      openMicOrPulse({ keepPatience: true, forceFresh: true });
+    }, 350);
+  }, TVTListen.SPEECH_RESULT_STALL_MS);
 }
 
 function hearingNow() {
@@ -2179,6 +2219,11 @@ function startRecognizer(opts) {
      comment, and en-US misheard "Nilgiris" as "Neil guitar". Tamil stays ta-IN. */
   rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
   if (state.sttFellBack && state.lang !== 'en') rec.lang = 'en-IN';
+  if (isDesktop() && state.flipSttLang) {
+    rec.lang = TVTListen.otherSttLang(rec.lang);
+    state.flipSttLang = false;
+    state.flippedSttLang = true;
+  }
   rec.continuous = mode.continuous;
   rec.interimResults = true;
   rec.maxAlternatives = mode.maxAlternatives;
@@ -2260,6 +2305,7 @@ function startRecognizer(opts) {
     state.heardSpeech = true;
     noteStt('speechstart');
     applyMicMode();
+    armSpeechResultStall(rec);
   };
   rec.onnomatch = function () {
     state.hadNomatch = true;
@@ -2309,6 +2355,10 @@ function startRecognizer(opts) {
       state.gotResult = true;
       state.heard = true;
       state.lastSpeechAt = Date.now();
+      if (state.resultStallTimer) {
+        clearTimeout(state.resultStallTimer);
+        state.resultStallTimer = null;
+      }
       if (state.patienceTimer) {
         clearTimeout(state.patienceTimer);
         state.patienceTimer = null;
@@ -2567,6 +2617,13 @@ function concludeDone() {
   state.doneCommitted = true;
   state.holding = false;
   setListeningUI(false, '');
+  if (isDesktop() && state.heardSpeech && !state.flippedSttLang) {
+    state.flipSttLang = true;
+    state.flippedSttLang = true;
+    noteStt('done empty after speech, try ' + TVTListen.otherSttLang(state.lang === 'en' ? 'en-IN' : 'ta-IN'));
+    showHeardLine('catch');
+    return;
+  }
   if (state.hadNomatch || state.heardSpeech) hearUnclear();
   else hearNothing();
 }
@@ -2710,6 +2767,14 @@ function userStop() {
   }
   var text = currentAnswerText();
   if (text) {
+    state.finishing = true;
+    state.userDone = true;
+    state.holding = true;
+    finishStop();
+    return;
+  }
+  if (state.heardSpeech) {
+    noteStt('done tap, flush after speech');
     state.finishing = true;
     state.userDone = true;
     state.holding = true;
@@ -2997,6 +3062,7 @@ async function submitAnswer(text, alts) {
   try {
     var best = TVTGrade.gradeAnswer(question, text, gradeExtras(alts));
     best.raw = String(text || '').trim();
+    noteStt('grade heard="' + best.raw + '" q=' + (question.id || '') + ' stars=' + (best.stars || 0));
     logGrade(best);
     if (!state.benchmarkedAfterAnswer && whisperLib() && whisperLib().runDeferredBenchmark) {
       state.benchmarkedAfterAnswer = true;
@@ -3028,7 +3094,7 @@ async function submitAnswer(text, alts) {
 function logGrade(result) {
   (result && result.detail || []).forEach(function (item) {
     var heard = item.token || '-';
-    var key = item.alias || '-';
+    var key = item.alias || (item.label && (item.label.en || item.label.ta)) || item.id || '-';
     noteStt((item.hit ? 'grade reason=matched:' : 'grade reason=miss:') + key + '~' + heard + ' score=' + Number(item.score || 0).toFixed(2));
   });
 }
@@ -4115,6 +4181,7 @@ function gateHtml() {
     '<h1 class="gate-title" id="gate-title">Tamil Voice Tutor</h1>' +
     '<div class="hud-nums" aria-hidden="true">' + nums + '</div>' +
     '<div class="hud-stage">' +
+    (window.TVTSuitUp && TVTSuitUp.studyDecor ? TVTSuitUp.studyDecor() : '') +
     '<div class="hud-left" aria-hidden="true">' +
     gaugeSvg('gauge-load', bars.load) +
     gaugeSvg('gauge-prep', bars.prep) +
@@ -4128,7 +4195,7 @@ function gateHtml() {
     '<path d="' + hudArc(200, 200, 96, 200, 340) + '" fill="none" stroke="#fff" stroke-width="6"/>' +
     '<path d="' + hudArc(200, 200, 80, 80, 190) + '" fill="none" stroke="#ff6a1a" stroke-width="5"/>' +
     '</svg>' +
-    faceInRing(pct) + '</div>' +
+    faceInRing(pct) + '<span class="gate-akara" aria-hidden="true">அ</span></div>' +
     '<svg class="temp" viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="34" fill="none" stroke="#fff" stroke-width="3"/>' +
     '<path id="gate-temp" d="' + hudArc(43, 43, 28, 0, gaugeSweep(overall) || 0) + '" fill="none" stroke="#f26522" stroke-width="7" stroke-linecap="round"/>' +
     '<text id="gate-pct" x="43" y="48" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="sans-serif">' + overall + '%</text></svg>' +

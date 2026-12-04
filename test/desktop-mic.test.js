@@ -333,6 +333,24 @@ test('stall recovery: restart once, then Whisper; never on phones or while permi
   assert.equal(listen.audioStallAction(Object.assign({}, base, { holding: false })), 'none');
 });
 
+test('speech with no transcript flips language once on desktop, never on phones', function () {
+  const base = { desktop: true, holding: true, heardSpeech: true, gotResult: false, userDone: false, graded: false, flipped: false };
+  assert.equal(listen.speechResultStallAction(base), 'flip');
+  assert.equal(listen.speechResultStallAction(Object.assign({}, base, { flipped: true })), 'none');
+  assert.equal(listen.speechResultStallAction(Object.assign({}, base, { gotResult: true })), 'none');
+  assert.equal(listen.speechResultStallAction(Object.assign({}, base, { heardSpeech: false })), 'none');
+  assert.equal(listen.speechResultStallAction(Object.assign({}, base, { desktop: false })), 'none');
+  assert.equal(listen.speechResultStallAction(Object.assign({}, base, { userDone: true })), 'none');
+  assert.equal(listen.otherSttLang('en-IN'), 'ta-IN');
+  assert.equal(listen.otherSttLang('ta-IN'), 'en-IN');
+  const src = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  assert.match(src, /armSpeechResultStall\(rec\)/);
+  assert.match(src, /done tap, flush after speech/);
+  assert.match(src, /grade heard="/);
+  assert.match(src, /if \(isDesktop\(\) && state\.flipSttLang\)/);
+});
+
+
 // ---- Android paths unchanged -----------------------------------------------
 
 test('Android recognition mode and ear choice are unchanged', function () {
@@ -357,8 +375,8 @@ test('cache-bust matches the build id on every script and stylesheet tag', funct
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const versions = new Set((html.match(/\?v=([\w]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'suitup-20261204a');
-  assert.ok(versions.has('20261204a'));
+  assert.equal(speech.BUILD, 'suitup-20261204b');
+  assert.ok(versions.has('20261204b'));
 });
 
 test('desktop English recognizer uses en-IN and stops after a grade', function () {

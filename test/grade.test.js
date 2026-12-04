@@ -276,6 +276,27 @@ test('English recognizer mishearings of Nilgiris and other Indian names still sc
   assert.ok(grade.gradeAnswer(question('c8-ss-l1-q2'), 'dandy').stars >= 2);
 });
 
+test('en-IN mishearing of Tamil / தமிழ் on lesson question 2 still scores, and does not pass neighbours', function () {
+  function question(id) {
+    var found = null;
+    eachQuestion(function (item) { if (item.id === id) found = item; });
+    return found;
+  }
+  var q2 = question('c9-ss-l1-q2');
+  assert.equal(q2.answer.en, 'Tamil');
+  ['Tamil', 'தமிழ்', 'thamizh', 'tamizh', 'thamil', 'One thing on', 'the thing on', 'thamizh than', 'tha mizh', 'one thing'].forEach(function (text) {
+    var result = grade.gradeAnswer(q2, text);
+    assert.ok(result.stars >= 2, '"' + text + '" -> ' + result.stars + ' score ' + result.bestScore + ' ' + JSON.stringify(result.detail));
+  });
+  ['c9-ss-l1-q1', 'c9-ss-l1-q3', 'c9-ss-l1-q4', 'c9-ss-l1-q5'].forEach(function (id) {
+    assert.equal(grade.gradeAnswer(question(id), 'One thing on').stars, 0, id + ' must not accept One thing on');
+  });
+  ['Chennai', 'Nilgiri tahr', 'Bay of Bengal', '38', 'something'].forEach(function (text) {
+    assert.equal(grade.gradeAnswer(q2, text).stars, 0, 'q2 must reject "' + text + '"');
+  });
+});
+
+
 test('wrong place names and partial mishearings still fail', function () {
   function question(id) {
     var found = null;

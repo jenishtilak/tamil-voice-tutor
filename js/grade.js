@@ -208,7 +208,22 @@
     bengal: ['bangal', 'bengol', 'bay of bangal'],
     ambedkar: ['amedkar', 'ambedakar'],
     hargreaves: ['hargreeves', 'hard greaves'],
-    tamil: ['thamile'],
+    tamil: [
+      'thamile', 'thamizh than', 'tamil than', 'tha mizh', 'the mizh',
+      'the thing on', 'one thing on', 'one thing', 'thumb ish', 'the miss',
+      'tum itch', 'tha miss'
+    ],
+    thamizh: [
+      'thamile', 'thamizh than', 'tamil than', 'tha mizh', 'the mizh',
+      'the thing on', 'one thing on', 'one thing', 'thumb ish', 'the miss',
+      'tum itch', 'tha miss'
+    ],
+    tamizh: [
+      'thamile', 'tha mizh', 'the mizh', 'the thing on', 'one thing on', 'one thing'
+    ],
+    thamil: [
+      'thamile', 'tha mizh', 'the thing on', 'one thing on', 'one thing'
+    ],
     rupee: ['rupey', 'ruppee'],
     chlorophyll: ['clorophyll', 'chlorophyl', 'chlorofil'],
     newton: ['newtan', 'nuton', 'newtom'],

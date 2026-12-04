@@ -327,6 +327,7 @@
   var MIC_PROBE_TIMEOUT_MS = 6000;
   var MIC_SETTLE_MS = 400;
   var AUDIO_STALL_MS = 3500;
+  var SPEECH_RESULT_STALL_MS = 3500;
   var DESKTOP_SPEECH_MIN_MS = 7000;
   var DESKTOP_SPEECH_EXTRA_MS = 6000;
 
@@ -476,6 +477,21 @@
     return (i.attempts || 0) < 1 ? 'restart' : 'whisper';
   }
 
+  /* Chrome's English recognizer often fires speechstart for Tamil speech
+     and then emits nothing, or a late English garble. After a short wait
+     with no transcript, try the other language once. */
+  function speechResultStallAction(info) {
+    var i = info || {};
+    if (!i.desktop || !i.holding) return 'none';
+    if (!i.heardSpeech || i.gotResult || i.userDone || i.graded) return 'none';
+    if (i.flipped) return 'none';
+    return 'flip';
+  }
+
+  function otherSttLang(lang) {
+    return lang === 'ta-IN' ? 'en-IN' : 'ta-IN';
+  }
+
   return {
     SILENCE_MS: SILENCE_MS,
     PATIENCE_MS: PATIENCE_MS,
@@ -487,6 +503,7 @@
     IOS_RESTART_MS: IOS_RESTART_MS,
     RESULT_WINDOW_MS: RESULT_WINDOW_MS,
     AUDIO_STALL_MS: AUDIO_STALL_MS,
+    SPEECH_RESULT_STALL_MS: SPEECH_RESULT_STALL_MS,
     MIC_PROBE_TIMEOUT_MS: MIC_PROBE_TIMEOUT_MS,
     MIC_SETTLE_MS: MIC_SETTLE_MS,
     quietMaxTries: quietMaxTries,
@@ -496,6 +513,8 @@
     speechTimeoutMs: speechTimeoutMs,
     probeMic: probeMic,
     audioStallAction: audioStallAction,
+    speechResultStallAction: speechResultStallAction,
+    otherSttLang: otherSttLang,
     answerStopPlan: answerStopPlan,
     blankTranscript: blankTranscript,
     pickDoneText: pickDoneText,
