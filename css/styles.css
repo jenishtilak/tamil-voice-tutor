@@ -1268,3 +1268,84 @@ html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
   font-weight: 800;
   text-align: center;
 }
+
+/* ===== suitup-20261204a: suit-up intro, loading treatment, live mic meter, tap answers ===== */
+.su-root { position: fixed; inset: 0; z-index: 9999; overflow: hidden; background: rgba(0, 0, 0, 0); pointer-events: auto; touch-action: manipulation; cursor: pointer; opacity: 1; }
+.su-root.su-run { animation: su-bg 1.6s linear forwards; }
+.su-plate { position: absolute; display: block; background: linear-gradient(135deg, #2a2a2a 0%, #0d0d0d 70%); border: 0 solid #f26522; box-shadow: 0 0 24px rgba(242, 101, 34, 0.35); opacity: 0; }
+.su-plate b { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 10px #fbbf24; opacity: 0; }
+.su-top { left: 0; right: 0; top: 0; height: 22vh; border-bottom-width: 3px; transform: translateY(-110%); }
+.su-bottom { left: 0; right: 0; bottom: 0; height: 22vh; border-top-width: 3px; transform: translateY(110%); }
+.su-left { left: 0; top: 22vh; bottom: 22vh; width: 16vw; border-right-width: 3px; transform: translateX(-110%); }
+.su-right { right: 0; top: 22vh; bottom: 22vh; width: 16vw; border-left-width: 3px; transform: translateX(110%); }
+.su-top b { left: 50%; bottom: 8px; } .su-bottom b { left: 50%; top: 8px; } .su-left b { right: 8px; top: 50%; } .su-right b { left: 8px; top: 50%; }
+.su-run .su-top { animation: su-in-y-top 0.34s cubic-bezier(.2,.9,.3,1.15) 0s forwards, su-out 0.35s ease-in 1.25s forwards; }
+.su-run .su-right { animation: su-in-x-right 0.34s cubic-bezier(.2,.9,.3,1.15) 0.16s forwards, su-out 0.35s ease-in 1.25s forwards; }
+.su-run .su-bottom { animation: su-in-y-bottom 0.34s cubic-bezier(.2,.9,.3,1.15) 0.32s forwards, su-out 0.35s ease-in 1.25s forwards; }
+.su-run .su-left { animation: su-in-x-left 0.34s cubic-bezier(.2,.9,.3,1.15) 0.48s forwards, su-out 0.35s ease-in 1.25s forwards; }
+.su-run .su-top b { animation: su-bolt 0.3s ease-out 0.3s forwards; }
+.su-run .su-right b { animation: su-bolt 0.3s ease-out 0.46s forwards; }
+.su-run .su-bottom b { animation: su-bolt 0.3s ease-out 0.62s forwards; }
+.su-run .su-left b { animation: su-bolt 0.3s ease-out 0.78s forwards; }
+.su-reactor { position: absolute; left: 50%; top: 46%; width: min(46vw, 46vh, 260px); height: min(46vw, 46vh, 260px); transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+.su-run .su-reactor { animation: su-reactor 1.6s ease-out forwards; }
+.su-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.su-ring-a { animation: spin 6s linear infinite; }
+.su-ring-b { animation: spin 3s linear infinite reverse; }
+.su-ring-c { animation: spin 2s linear infinite; }
+.su-core { position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle, #fff 0%, #fde68a 30%, #f26522 62%, transparent 72%); box-shadow: 0 0 40px 12px rgba(242, 101, 34, 0.7), 0 0 90px 30px rgba(251, 191, 36, 0.35); }
+.su-scan { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, transparent, #fbbf24, #fff, #fbbf24, transparent); box-shadow: 0 0 14px #fbbf24; opacity: 0; }
+.su-run .su-scan { animation: su-scan 0.9s linear 0.3s forwards; }
+.su-label { position: absolute; left: 0; right: 0; top: calc(46% + min(30vw, 30vh, 170px)); margin: 0; text-align: center; color: #fbbf24; font-family: "Share Tech Mono", monospace; letter-spacing: 0.18em; font-size: clamp(0.8rem, 3.2vw, 1.05rem); opacity: 0; }
+.su-run .su-label { animation: su-label 1.6s linear forwards; }
+.su-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 46%, rgba(255,255,255,0.55), rgba(251,191,36,0.3) 40%, transparent 70%); opacity: 0; pointer-events: none; }
+.su-run .su-flash { animation: su-flash 0.4s ease-out 1.05s forwards; }
+.su-run:not(.su-reduced) { animation: su-bg 1.6s linear forwards, su-jolt 0.5s linear 0.3s; }
+.su-skip { transition: opacity 0.15s linear; opacity: 0 !important; animation: none !important; pointer-events: none; }
+@keyframes su-bg { 0% { background: rgba(0,0,0,0); } 18% { background: rgba(0,0,0,0.78); } 78% { background: rgba(0,0,0,0.78); } 100% { background: rgba(0,0,0,0); } }
+@keyframes su-in-y-top { from { transform: translateY(-110%); opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+@keyframes su-in-y-bottom { from { transform: translateY(110%); opacity: 1; } to { transform: translateY(0); opacity: 1; } }
+@keyframes su-in-x-left { from { transform: translateX(-110%); opacity: 1; } to { transform: translateX(0); opacity: 1; } }
+@keyframes su-in-x-right { from { transform: translateX(110%); opacity: 1; } to { transform: translateX(0); opacity: 1; } }
+@keyframes su-out { to { opacity: 0; filter: brightness(2); } }
+@keyframes su-bolt { 0% { opacity: 0; transform: scale(0.2); } 50% { opacity: 1; transform: scale(1.8); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes su-reactor { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); } 30% { opacity: 0.35; transform: translate(-50%, -50%) scale(0.8); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } }
+@keyframes su-scan { 0% { top: 0; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+@keyframes su-label { 0%, 45% { opacity: 0; } 62%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes su-flash { 0% { opacity: 0.8; } 100% { opacity: 0; } }
+@keyframes su-jolt { 0%, 100% { transform: translate(0,0); } 12% { transform: translate(-2px, 1px); } 30% { transform: translate(2px, -1px); } 52% { transform: translate(-1px, 2px); } 74% { transform: translate(1px, -1px); } }
+/* reduced motion: a short fade, no plates, no scan, no shake */
+.su-reduced { background: rgba(0, 0, 0, 0); }
+.su-reduced.su-run { animation: su-fade 0.45s linear forwards; }
+.su-reduced .su-reactor, .su-reduced.su-run .su-reactor { transform: translate(-50%, -50%) scale(0.7); animation: su-fade 0.45s linear forwards; }
+.su-reduced .su-ring { animation: none; }
+.su-reduced .su-label, .su-reduced.su-run .su-label { animation: su-fade 0.45s linear forwards; }
+@keyframes su-fade { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .su-ring, .su-loading .su-scan, .gate.is-loading::after { animation: none; }
+}
+
+/* loading treatment: the same reactor and scan line while voice and lesson get ready */
+.loading .su-loading, .su-loading { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; overflow: hidden; }
+.su-mini { position: relative; left: auto; top: auto; transform: none; opacity: 1; width: 120px; height: 120px; animation: none; }
+.su-loading .su-label { position: static; opacity: 1; animation: su-pulse 1.4s ease-in-out infinite; color: #fbbf24; }
+.su-loading .su-scan { opacity: 1; animation: su-scan 1.8s linear infinite; }
+@keyframes su-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.gate.is-loading::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, rgba(251,191,36,0.85), transparent); box-shadow: 0 0 12px rgba(251,191,36,0.6); animation: su-scan 3.2s linear infinite; pointer-events: none; z-index: 0; }
+.gate.is-loading .reactor { filter: drop-shadow(0 0 14px rgba(242,101,34,0.55)); }
+
+/* live mic meter */
+.level i { height: 12%; transition: height 0.08s linear; }
+.mic-wrap.has-meter .level i { animation: none; }
+.level { gap: 5px; height: 30px; }
+.level i { width: 8px; background: linear-gradient(#4ade80, #16a34a); }
+.mic-db { margin: 0 0 4px; font-size: 0.7rem; color: #fbbf24; font-family: "Share Tech Mono", monospace; min-height: 0; }
+
+/* tap-to-answer: one compact row so the question never gets squashed on a small phone */
+.choices { display: flex; flex-flow: row wrap; gap: 8px; margin: 6px 0 2px; width: 100%; flex-shrink: 0; }
+.choices-title { flex: 0 0 100%; margin: 0; color: #fbbf24; font-size: 0.8rem; font-weight: 700; }
+.choice-btn { flex: 1 1 28%; min-height: 48px; padding: 6px 8px; border-radius: 14px; border: 2px solid #f26522; background: #111; color: #fff; font-size: 0.95rem; line-height: 1.15; font-weight: 800; font-family: inherit; cursor: pointer; text-align: center; overflow-wrap: anywhere; }
+.choice-btn:active { background: #f26522; color: #1a0a00; }
+.lesson .q-card { flex-shrink: 0; }
+.lesson:has(.choices) .bot-slot { display: none; }
+.lesson:has(.choices) .mic-wrap { margin-top: 0; }

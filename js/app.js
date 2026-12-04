@@ -59,7 +59,8 @@ var COPY = {
     answerIs: 'Answer',
     bestStreak: 'Best streak',
     checking: 'Checking…',
-    play: 'Play the summary'
+    play: 'Play the summary',
+    choicesLabel: 'Or tap your answer'
   },
   ta: {
     pick: 'ஒரு பாடத்தைத் தேர்ந்தெடு',
@@ -117,7 +118,8 @@ var COPY = {
     answerIs: 'பதில்',
     bestStreak: 'பெரிய தொடர்ச்சி',
     checking: 'சரிபார்க்கிறேன்…',
-    play: 'சுருக்கத்தைக் கேள்'
+    play: 'சுருக்கத்தைக் கேள்',
+    choicesLabel: 'அல்லது பதிலைத் தட்டுங்கள்'
   }
 };
 
@@ -515,6 +517,65 @@ function onGithubPages() {
   return typeof location !== 'undefined' && /(^|\.)github\.io$/i.test(location.hostname);
 }
 
+/* Live mic-level meter. Reads the level only; never records or sends audio.
+   Phone Chrome gives the recognizer the mic exclusively, so on a phone the
+   meter only reads the stream the Whisper ear already holds. On a laptop with
+   Web Speech it opens one extra read-only stream after the recognizer has the
+   mic. ?meter=0 turns it off. */
+function meterWanted() {
+  return window.TVTMicLevel && !/(?:^|[?&])meter=0(?:&|$)/.test(location.search || '');
+}
+
+function paintLevel(level, rms) {
+  state.micLevel = level;
+  var bars = document.querySelectorAll('#mic-wrap .level i');
+  if (bars.length) {
+    var heights = TVTMicLevel.barHeights(level, bars.length);
+    for (var i = 0; i < bars.length; i++) bars[i].style.height = Math.round(heights[i] * 100) + '%';
+  }
+  var wrap = document.getElementById('mic-wrap');
+  if (wrap) wrap.classList.toggle('has-meter', true);
+  var db = document.getElementById('mic-db');
+  if (db && state.debug) db.textContent = rms > 0 ? Math.round(TVTMicLevel.dbOf(rms)) + ' dB' : '';
+}
+
+function startMeter() {
+  if (state.meterStopTimer) { clearTimeout(state.meterStopTimer); state.meterStopTimer = null; }
+  if (state.meter || state.meterPending || !meterWanted()) return;
+  if (state.micStream) {
+    state.meter = TVTMicLevel.attach(state.micStream, paintLevel);
+    return;
+  }
+  if (!isDesktop() || !state.micGranted) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  state.meterPending = true;
+  navigator.mediaDevices.getUserMedia({ audio: TVTMicLevel.constraints() }).then(function (stream) {
+    state.meterPending = false;
+    if (!state.holding || state.meter) {
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      return;
+    }
+    state.meterStream = stream;
+    state.meter = TVTMicLevel.attach(stream, paintLevel);
+    if (!state.meter) stopMeterNow();
+  }).catch(function () { state.meterPending = false; /* the meter is optional */ });
+}
+
+function stopMeterNow() {
+  if (state.meterStopTimer) { clearTimeout(state.meterStopTimer); state.meterStopTimer = null; }
+  if (state.meter) { try { state.meter.stop(); } catch (err) { /* already stopped */ } state.meter = null; }
+  if (state.meterStream) {
+    state.meterStream.getTracks().forEach(function (track) { try { track.stop(); } catch (err) { /* ended */ } });
+    state.meterStream = null;
+  }
+}
+
+function stopMeterSoon() {
+  if (!state.meter && !state.meterStream) return;
+  if (state.meterStopTimer) return;
+  state.meterStopTimer = setTimeout(stopMeterNow, 1500);
+}
+
 function applyMicMode() {
   var mic = document.getElementById('mic-btn');
   var label = document.getElementById('hold-label');
@@ -529,6 +590,9 @@ function applyMicMode() {
   else if (state.showPulse) mode = 'tap';
   var wrap = document.getElementById('mic-wrap');
   var tag = document.getElementById('hear-tag');
+  if (mode === 'listen' || mode === 'hear' || mode === 'check') startMeter();
+  else if (mode !== 'wait') stopMeterNow();
+  else stopMeterSoon();
   if (wrap) {
     wrap.setAttribute('data-hear', mode);
     wrap.classList.toggle('is-live', !!(state.whisperLive && state.holding));
@@ -941,7 +1005,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=20261202m3';
+    tag.src = 'js/whisper.js?v=20261204a';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -987,7 +1051,7 @@ function ensureMic() {
   if (currentEar() !== 'whisper') return Promise.resolve(null);
   if (state.micStream) return Promise.resolve(state.micStream);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve(null);
-  var audio = {
+  var audio = window.TVTMicLevel ? TVTMicLevel.constraints() : {
     echoCancellation: false,
     noiseSuppression: false,
     autoGainControl: true,
@@ -1259,6 +1323,7 @@ function silenceForSpeech() {
 }
 
 function releaseMic() {
+  stopMeterNow();
   discardCapture();
   if (state.micStream) {
     state.micStream.getTracks().forEach(function (track) { track.stop(); });
@@ -1798,6 +1863,85 @@ function paintDebug(used, whisperText, webText) {
   el.textContent = 'debug · ' + used + ' · whisper: ' + (whisperText || '—') + ' · web: ' + (webText || '—');
 }
 
+/* Tap-to-answer. A student who is not heard, or whose speech was unclear, is
+   never left to shout or repeat: after one gentle retry the lesson offers the
+   right answer plus two others from the same lesson as big buttons. A tap goes
+   through the same grading as a typed answer. */
+function answerText(question) {
+  var a = question && question.answer;
+  if (!a) return '';
+  return state.lang === 'en' ? (a.en || a.ta || '') : (a.ta || a.en || '');
+}
+
+function buildChoices(lesson, question) {
+  var right = answerText(question);
+  var seen = {};
+  seen[right.toLowerCase()] = true;
+  var pool = [];
+  (lesson.questions || []).forEach(function (other) {
+    if (other.id === question.id) return;
+    var text = answerText(other);
+    if (!text || seen[text.toLowerCase()]) return;
+    var wrong = true;
+    try { wrong = (TVTGrade.gradeAnswer(question, text, {}).stars || 0) < 2; } catch (err) { wrong = true; }
+    if (!wrong) return;
+    seen[text.toLowerCase()] = true;
+    pool.push(text);
+  });
+  /* Look-alike choices: a number question gets numbers, a word question gets words. */
+  var isNum = function (text) { return /\d|^(one|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(text); };
+  var same = pool.filter(function (text) { return isNum(text) === isNum(right); });
+  var rest = pool.filter(function (text) { return isNum(text) !== isNum(right); });
+  var picks = shuffle(same).concat(shuffle(rest)).slice(0, 2);
+  var items = shuffle([{ text: right, right: true }].concat(picks.map(function (text) { return { text: text, right: false }; })));
+  return { qid: question.id, lang: state.lang, items: items };
+}
+
+function ensureChoices(session, loc, question) {
+  if (!session.choices || session.choices.qid !== question.id || session.choices.lang !== state.lang) {
+    session.choices = buildChoices(loc.lesson, question);
+  }
+  return session.choices;
+}
+
+function choicesHtml(session, loc, question) {
+  var wanted = (session.choices && session.choices.qid === question.id) || (session.attempt || 0) >= 1;
+  if (!wanted || session.phase !== 'ask') return '';
+  var set = ensureChoices(session, loc, question);
+  if (set.items.length < 2) return '';
+  return '<div class="choices" id="choices" role="group" aria-label="' + esc(ui('choicesLabel')) + '">' +
+    '<p class="choices-title">' + esc(ui('choicesLabel')) + '</p>' +
+    set.items.map(function (item, i) {
+      return '<button type="button" class="choice-btn" data-action="choose-answer" data-i="' + i + '">' + esc(item.text) + '</button>';
+    }).join('') + '</div>';
+}
+
+function offerChoices() {
+  if (state.view !== 'tutor' || !state.tutor) return;
+  var session = state.tutor;
+  var loc = locateLesson(session.lessonId);
+  var question = loc && loc.lesson.questions[session.index];
+  if (!question || session.phase !== 'ask') return;
+  ensureChoices(session, loc, question);
+  var html = choicesHtml(session, loc, question);
+  var old = document.getElementById('choices');
+  if (old) old.remove();
+  if (!html) return;
+  var host = document.getElementById('type-form');
+  if (!host || !host.parentNode) return;
+  var holder = document.createElement('div');
+  holder.innerHTML = html;
+  host.parentNode.insertBefore(holder.firstChild, host);
+}
+
+function pickChoice(index) {
+  var session = state.tutor;
+  if (!session || !session.choices || state.busy) return;
+  var item = session.choices.items[index];
+  if (!item) return;
+  submitAnswer(item.text, [item.text]);
+}
+
 function showTypeFallback() {
   state.userDone = true;
   state.holding = false;
@@ -1817,6 +1961,7 @@ function showTypeFallback() {
     node.hidden = false;
     node.textContent = promptLine('no-speech');
   }
+  try { offerChoices(); } catch (err) { /* typing still works */ }
 }
 
 function highlightType() {
@@ -3643,6 +3788,7 @@ function chromeNoteHtml() {
 }
 
 function loadingHtml() {
+  if (window.TVTSuitUp) return '<div class="loading">' + TVTSuitUp.loadingMarkup(esc(ui('loading'))) + '</div>' + footer();
   return '<p class="loading">' + esc(ui('loading')) + '</p>' + footer();
 }
 
@@ -3774,8 +3920,9 @@ function tutorHtml() {
     '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('play')) + '">' + icon('speaker') + '</button></div>' +
     hint +
-    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    '<div class="mic-wrap" id="mic-wrap" data-hear="wait"><p class="hear-tag" id="hear-tag"><span class="hear-label">Wait… / காத்திருங்கள்</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p><div class="bot-slot">' + faceMarkup() + '</div><div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="mic-db" id="mic-db" aria-hidden="true"></p><div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
     saidHtml() +
+    choicesHtml(session, loc, question) +
     typeHtml() +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + esc(ui('hint')) + '</button>' +
     '<button type="button" class="linkish" data-action="next">' + esc(nextLabel) + '</button></div>' +
@@ -4058,9 +4205,27 @@ function paintGate() {
   if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
 }
 
+/* Decoration only: plays on top of the app, never waits for it and never
+   delays the lesson or the mic. Any failure is ignored. */
+function playSuitUp() {
+  try {
+    if (!window.TVTSuitUp || state.suitUpPlayed) return;
+    state.suitUpPlayed = true;
+    TVTSuitUp.start({
+      document: document,
+      window: window,
+      ctx: uiAudio(),
+      muted: !!state.muted,
+      label: state.lang === 'en' ? 'VOICE TUTOR · ONLINE' : 'குரல் ஆசிரியர் · ONLINE',
+      onEvent: function (what) { noteStt('suitup ' + what); }
+    });
+  } catch (err) { /* the intro must never stop a lesson */ }
+}
+
 function gateStart() {
   prepareDesktopVoice();
   if (!(whisperLib() && whisperLib().isReady()) && !(state.gateOptimistic && !state.gateSawDownload)) return;
+  playSuitUp();
   var go = function () {
     state.view = 'home';
     if (whisperLib() && whisperLib().isReady()) startLesson();
@@ -4076,6 +4241,7 @@ function gateStart() {
 
 function gateType() {
   prepareDesktopVoice();
+  playSuitUp();
   state.typingUntilVoice = true;
   if (whisperLib() && whisperLib().deferBenchmark) whisperLib().deferBenchmark();
   state.greeted = true;
@@ -4207,6 +4373,7 @@ function onClick(event) {
   if (action === 'copy-log') { copyLog(); return; }
   if (action === 'play-rec') { playLastRecording(); return; }
   if (action === 'retry-rec') { retryRecognition(); return; }
+  if (action === 'choose-answer') { pickChoice(Number(el.getAttribute('data-i'))); return; }
   if (action === 'gate-start') { gateStart(); return; }
   if (action === 'gate-type') { gateType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }

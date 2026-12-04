@@ -438,7 +438,7 @@
   function peakNormalize(samples) {
     var stats = audioStats(samples);
     if (!samples.length || stats.peak < 0.000001) return samples;
-    var gain = Math.min(20, 0.9 / stats.peak);
+    var gain = Math.min(40, 0.9 / stats.peak);
     if (gain === 1) return samples;
     var out = new Float32Array(samples.length);
     var i;
@@ -501,7 +501,7 @@
 
   function finishClip(samples) {
     var before = audioStats(samples);
-    if (before.peak < 0.02) {
+    if (before.peak < 0.004) {
       log('Mic is very quiet');
       lastMeta = { quiet: true, peak: before.peak };
       return new Float32Array(0);
@@ -649,7 +649,7 @@
       var copy = new Float32Array(input.length);
       copy.set(input);
       chunks.push(copy);
-      if (onSpeech && rmsOf(copy) >= 0.02) onSpeech();
+      if (onSpeech && rmsOf(copy) >= 0.007) onSpeech();
     };
         source.connect(processor);
     processor.connect(mute);
@@ -790,7 +790,7 @@
           var copy = new Float32Array(incoming.length);
           copy.set(incoming);
           chunks.push(copy);
-          if (onSpeech && rmsOf(copy) >= 0.02) onSpeech();
+          if (onSpeech && rmsOf(copy) >= 0.007) onSpeech();
         };
         var mute = ctx.createGain();
         mute.gain.value = 0;

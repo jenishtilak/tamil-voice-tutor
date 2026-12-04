@@ -8,27 +8,27 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'micfix-20261202m3';
+  var BUILD = 'suitup-20261204a';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
 
   var prompts = {
     'no-speech': {
-      ta: 'கேட்கவில்லை. மீண்டும் முயலுங்கள் அல்லது தட்டச்சு செய்யுங்கள்.',
-      en: "Didn't hear you. Try again or type."
+      ta: 'பரவாயில்லை! மீண்டும் சொல்லலாம், அல்லது கீழே தட்டச்சு செய்யலாம்.',
+      en: 'No problem! Say it once more, or type it below.'
     },
     missed: {
-      ta: 'எதுவும் கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.',
-      en: "I didn't hear anything, please try again."
+      ta: 'பரவாயில்லை, மீண்டும் ஒருமுறை சொல்லுங்கள்.',
+      en: "That's okay, let's try once more."
     },
     catch: {
-      ta: 'கேட்கவில்லை. மீண்டும் சொல்லுங்கள்.',
-      en: "I didn't catch that - say it again."
+      ta: 'பரவாயில்லை, மீண்டும் ஒருமுறை சொல்லுங்கள்.',
+      en: "That's okay, say it once more."
     },
     unclear: {
-      ta: 'வார்த்தைகள் தெளிவாக இல்லை. கொஞ்சம் மெதுவாக மீண்டும் சொல்லுங்கள்.',
-      en: "I couldn't make out the words, please say it again a little slowly."
+      ta: 'பரவாயில்லை! மெதுவாக ஒருமுறை சொல்லுங்கள்.',
+      en: 'No worries! Say it once more, nice and slow.'
     },
     noise: {
       ta: 'சத்தம் அதிகம். அமைதியான இடத்தில் மீண்டும் சொல்லுங்கள்.',
