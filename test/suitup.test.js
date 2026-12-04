@@ -201,8 +201,8 @@ test('wiring: Start taps play the intro, the intro never gates the lesson, scrip
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=quiet-20261205b/);
-  assert.match(html, /js\/miclevel\.js\?v=quiet-20261205b/);
+  assert.match(html, /js\/suitup\.js\?v=ui-20261205a/);
+  assert.match(html, /js\/miclevel\.js\?v=ui-20261205a/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 

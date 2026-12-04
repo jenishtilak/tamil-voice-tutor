@@ -209,6 +209,75 @@
     return { text: alternatives[0] || '', alternatives: alternatives };
   }
 
+
+  /* ---- what the student said, built from a Chrome results list --------
+     Chrome's continuous mode returns EVERY result of the session on each
+     event, one row per utterance. Joining all rows with a space showed and
+     graded "Chennai Chennai" when the student said it twice (or said it
+     once, was not shown, and said it again). Build the text with overlap
+     merging and drop an identical phrase that simply repeats. */
+  var ECHO_GRACE_MS = 900;
+
+  function cleanHeard(text) {
+    return collapseRepeats(wordsOf(text).join(' '));
+  }
+
+  /* A row can only be the tutor's own voice if it first appeared while the
+     tutor was talking or in the instant after. A student who repeats the
+     answer the tutor just said ("say it with me") arrives later and must
+     never be thrown away as echo. */
+  function rowMayBeEcho(row, ttsEndedAt) {
+    if (!row) return false;
+    if (row.wasSpeaking) return true;
+    if (!ttsEndedAt || typeof row.seenAt !== 'number') return false;
+    return row.seenAt <= ttsEndedAt + ECHO_GRACE_MS;
+  }
+
+  /* The tutor's voice can leak into the mic only while it talks and for a
+     moment after. Later, the same words are the student repeating the answer. */
+  var ECHO_WINDOW_MS = 2500;
+  function echoWindowOpen(now, ttsEndedAt, tutorSpeaking) {
+    if (tutorSpeaking) return true;
+    if (!ttsEndedAt) return false;
+    return now - ttsEndedAt <= ECHO_WINDOW_MS;
+  }
+
+  function heardFromResults(rows, opts) {
+    var o = opts || {};
+    var list = rows || [];
+    var kept = [];
+    var dropped = 0;
+    list.forEach(function (row) {
+      var top = row && row.alternatives && row.alternatives[0];
+      if (o.spoken && top && rowMayBeEcho(row, o.ttsEndedAt) && isEcho(top, o.spoken)) {
+        dropped += 1;
+        return;
+      }
+      kept.push(row);
+    });
+    var folded = foldResults(kept, '');
+    var text = cleanHeard(folded.text);
+    var alternatives = [];
+    var seen = {};
+    function add(value) {
+      var clean = cleanHeard(value);
+      var key = keysOf(clean).join(' ');
+      if (!clean || seen[key]) return;
+      seen[key] = true;
+      alternatives.push(clean);
+    }
+    add(text);
+    (folded.alternatives || []).forEach(add);
+    /* Each finished utterance on its own, newest first, so a clean first
+       answer is still gradeable if a later row only adds noise. */
+    kept.slice().reverse().forEach(function (row) {
+      if (row && row.isFinal && row.alternatives) {
+        add(row.alternatives[0]);
+      }
+    });
+    return { text: text, alternatives: alternatives, dropped: dropped, kept: kept.length };
+  }
+
   function recognitionMode(options) {
     var opts = options || {};
     var ios = !!opts.ios;
@@ -528,6 +597,12 @@
     POST_TTS_GAP_PHONE_MS: POST_TTS_GAP_PHONE_MS,
     postSpeechGapMs: postSpeechGapMs,
     isEarlyFragment: isEarlyFragment,
+    ECHO_GRACE_MS: ECHO_GRACE_MS,
+    ECHO_WINDOW_MS: ECHO_WINDOW_MS,
+    echoWindowOpen: echoWindowOpen,
+    cleanHeard: cleanHeard,
+    rowMayBeEcho: rowMayBeEcho,
+    heardFromResults: heardFromResults,
     WHISPER_SILENCE_MS: WHISPER_SILENCE_MS,
     RESTART_MS: RESTART_MS,
     IOS_RESTART_MS: IOS_RESTART_MS,

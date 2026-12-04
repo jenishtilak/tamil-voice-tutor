@@ -700,6 +700,7 @@
   }
 
   function closeAudio() {
+    takePreRoll();
     var record = liveCapture;
     liveCapture = null;
     if (record) record.keepStream = false;
@@ -723,9 +724,23 @@
     preRollSource = null;
   }
 
-  function takePreRoll() {
+  /* Keep only the pre-roll captured after the tutor's voice ended (so none of
+     the tutor's own words reach Whisper), newest 400ms at most. */
+  function sliceActivePreRoll(entries, sinceMs) {
+    var out = [];
+    var i;
+    for (i = 0; i < (entries || []).length; i += 1) {
+      var at = entries[i] && entries[i].at;
+      if (typeof sinceMs === 'number' && typeof at === 'number' && at < sinceMs) continue;
+      if (typeof sinceMs !== 'number') continue;
+      out.push(entries[i]);
+    }
+    return out;
+  }
+
+  function takePreRoll(sinceMs) {
     stopPreRoll();
-    var samples = preRollBuf;
+    var samples = sliceActivePreRoll(preRollBuf, sinceMs);
     var rate = preRollRate;
     preRollBuf = [];
     preRollRate = 0;
@@ -740,6 +755,10 @@
   function startPreRoll(stream) {
     if (!stream) return;
     stopPreRoll();
+    if (preRollCtx) {
+      try { if (preRollCtx.state !== 'closed' && preRollCtx.close) preRollCtx.close(); } catch (e) {}
+      preRollCtx = null;
+    }
     preRollBuf = [];
     try {
       var AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -758,6 +777,7 @@
         var raw = ev.inputBuffer.getChannelData(0);
         var copy = new Float32Array(raw.length);
         copy.set(raw);
+        copy.at = Date.now();
         preRollBuf.push(copy);
         var total = 0;
         var i;
@@ -778,8 +798,7 @@
     }
   }
 
-  function prependPreRoll(chunks, rate) {
-    var taken = takePreRoll();
+  function prependPreRoll(chunks, rate, taken) {
     if (!taken.samples || !taken.samples.length) return chunks;
     var rolled = concatFloats(taken.samples);
     if (!rolled || !rolled.length) return chunks;
@@ -799,6 +818,12 @@
     var source = null;
     var stopProcessor = function () {};
     var recorder = startMediaRecorder(stream);
+    /* Freeze the pre-roll NOW and stop its rolling buffer. Left running it
+       keeps the LAST 400ms of the answer, and prepending that at the end
+       played the end of the answer twice ("Chennai Chennai"). */
+    var preRoll = (opts && typeof opts.preRollSince === 'number')
+      ? takePreRoll(opts.preRollSince)
+      : (takePreRoll(), { samples: [], sampleRate: 0 });
     if (!AC) {
       log('pcm error no AudioContext, recorder only');
       return {
@@ -915,10 +940,10 @@
     });
     return {
       stop: function () {
-        chunks = prependPreRoll(chunks, sampleRate);
+        chunks = prependPreRoll(chunks, sampleRate, preRoll);
         var samples = concatFloats(chunks);
         var rate = sampleRate;
-        log('pcm stop samples=' + samples.length + ' sampleRate=' + rate + ' preroll=1');
+        log('pcm stop samples=' + samples.length + ' sampleRate=' + rate + ' preroll=' + (preRoll.samples ? preRoll.samples.length : 0));
         if (liveCapture) liveCapture.stopProcessor = stopProcessor;
         var record = liveCapture;
         liveCapture = null;
@@ -954,6 +979,7 @@
     startPreRoll: startPreRoll,
     stopPreRoll: stopPreRoll,
     takePreRoll: takePreRoll,
+    sliceActivePreRoll: sliceActivePreRoll,
     closeAudio: closeAudio,
     deferBenchmark: function () { deferBenchmark = true; },
     runDeferredBenchmark: function () {
