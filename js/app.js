@@ -1069,7 +1069,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205a';
+    tag.src = 'js/whisper.js?v=quiet-20261205b';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4367,7 +4367,7 @@ function playSuitUp() {
       document: document,
       window: window,
       ctx: uiAudio(),
-      muted: true, /* visuals only: no sound when Start lesson is tapped */
+      muted: !!state.muted,
       label: state.lang === 'en' ? 'VOICE TUTOR · ONLINE' : 'குரல் ஆசிரியர் · ONLINE',
       onEvent: function (what) { noteStt('suitup ' + what); }
     });

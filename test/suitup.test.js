@@ -59,32 +59,18 @@ function fakeCtx() {
   };
 }
 
-test('the sound plan is a 1.2-2s cinematic suit-up: servos, plate locks, hiss, then power-up hum and ping', function () {
+test('the sound plan is 1.2 to 2 seconds with a whir, four clanks and a power-up hum', function () {
   const plan = suitup.soundPlan();
   assert.ok(plan.total >= 1.2 && plan.total <= 2);
   const kinds = plan.events.map(function (e) { return e.kind; });
-  assert.ok(kinds.filter(function (k) { return k === 'whir'; }).length >= 1);
-  const locks = kinds.filter(function (k) { return k === 'lock'; }).length;
-  assert.ok(locks >= 4 && locks <= 6);
-  assert.ok(kinds.includes('hiss'));
-  assert.ok(kinds.includes('whine'));
+  assert.equal(kinds.filter(function (k) { return k === 'whir'; }).length, 1);
+  assert.equal(kinds.filter(function (k) { return k === 'clank'; }).length, 4);
   assert.ok(kinds.includes('hum'));
-  assert.ok(kinds.includes('ping'));
   plan.events.forEach(function (e) { assert.ok(e.t >= 0 && e.t < plan.total); });
   const whir = plan.events.find(function (e) { return e.kind === 'whir'; });
-  const firstLock = plan.events.find(function (e) { return e.kind === 'lock'; });
-  const hiss = plan.events.find(function (e) { return e.kind === 'hiss'; });
-  const whine = plan.events.find(function (e) { return e.kind === 'whine'; });
+  const firstClank = plan.events.find(function (e) { return e.kind === 'clank'; });
   const hum = plan.events.find(function (e) { return e.kind === 'hum'; });
-  const ping = plan.events.find(function (e) { return e.kind === 'ping'; });
-  assert.ok(whir.t < firstLock.t);
-  assert.ok(firstLock.t < hiss.t);
-  assert.ok(hiss.t < whine.t);
-  assert.ok(whine.t < hum.t);
-  assert.ok(hum.t <= ping.t);
-  const firstWhir = plan.events.filter(function (e) { return e.kind === 'whir'; })[0];
-  assert.ok(firstWhir.to > firstWhir.from);
-  assert.ok(firstWhir.dur <= 0.35);
+  assert.ok(whir.t < firstClank.t && firstClank.t < hum.t);
 });
 
 test('reduced motion keeps only a short quiet hum', function () {
@@ -215,8 +201,8 @@ test('wiring: Start taps play the intro, the intro never gates the lesson, scrip
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=quiet-20261205a/);
-  assert.match(html, /js\/miclevel\.js\?v=quiet-20261205a/);
+  assert.match(html, /js\/suitup\.js\?v=quiet-20261205b/);
+  assert.match(html, /js\/miclevel\.js\?v=quiet-20261205b/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 
@@ -230,8 +216,8 @@ test('css respects prefers-reduced-motion for the intro and ships no external as
   assert.doesNotMatch(src, /new Audio\(|\.mp3|\.wav|\.ogg|fetch\(|XMLHttpRequest/);
   assert.doesNotMatch(src, /kind === 'swish'|kind === 'tap'/);
   assert.match(src, /kind === 'whir'/);
-  assert.match(src, /kind === 'lock'/);
-  assert.match(src, /kind === 'hiss'/);
+  assert.match(src, /kind === 'clank'/);
+  assert.match(src, /kind === 'hum'/);
 });
 
 /* ---- quiet voice: mic constraints, thresholds, meter, tap answers ---- */
