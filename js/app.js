@@ -704,7 +704,8 @@ function tutorEchoSource() {
 }
 
 function rejectEcho(text) {
-  if (!text || !TVTListen.isEcho(text, tutorEchoSource())) return false;
+  if (!text || !TVTListen.echoWindowOpen(Date.now(), state.ttsEndedAt || 0, !!state.tutorSpeaking)) return false;
+  if (!TVTListen.isEcho(text, tutorEchoSource())) return false;
   noteStt('ignored echo');
   state.heard = false;
   state.heardSpeech = false;
@@ -811,6 +812,12 @@ function say(parts, opts) {
   }
   state.lastTutorLine = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
   stopListening();
+  /* every tutor line is a new arm cycle: a stale "armed"/"cued" flag from the
+     last line must not skip opening the mic or the Speak-now cue */
+  state.prearmed = false;
+  state.speakCued = false;
+  state.pendingSpeakCue = false;
+  state.ttsEndedAt = 0;
   state.tutorSpeaking = true;
   applyMicMode();
   var token = state.speakGen;
@@ -883,7 +890,11 @@ function prearmMic(token) {
 }
 
 function cueSpeakNowIfReady() {
-  if (state.tutorSpeaking || state.speakCued) return;
+  if (state.tutorSpeaking) return;
+  if (state.speakCued) {
+    applyMicMode();
+    return;
+  }
   if (!state.audioStarted && !state.micLive) {
     state.pendingSpeakCue = true;
     return;
@@ -2462,7 +2473,11 @@ function startRecognizer(opts) {
   state.suppressCommit = false;
   state.micLive = false;
   state.audioStarted = false;
-  state.beeped = false;
+  if (!opts.restart) {
+    state.beeped = false;
+    state.speakCued = false;
+  }
+  state.micReadyAt = 0;
   state.sessionHasFinal = false;
   state.lastInterim = '';
   setListeningUI(true, heardText());
@@ -2518,37 +2533,60 @@ function startRecognizer(opts) {
     state.hadNomatch = true;
     noteStt('nomatch');
   };
+  var rowSeen = {};
   rec.onresult = function (event) {
-    if ((state.turnEpoch || 0) !== epoch) return;
-    var instant = '';
-    if (event && event.results) {
-      var ri;
-      for (ri = 0; ri < event.results.length; ri++) {
-        var piece = event.results[ri] && event.results[ri][0] && event.results[ri][0].transcript;
-        if (piece) instant += (instant ? ' ' : '') + piece;
-      }
-      instant = instant.replace(/\s+/g, ' ').trim();
+    if ((state.turnEpoch || 0) !== epoch) {
+      noteStt('result ignored, new turn');
+      return;
     }
-    if (instant) paintHeard(instant, 'live');
-    var folded = TVTListen.foldResults(readResults(event), '');
-    state.draftAnswer = folded.text;
-    state.alternatives = folded.alternatives || [];
-    state.finals = folded.text ? [folded.text] : [];
-    state.interimOnly = '';
-    state.bank = [];
+    /* Chrome sends every row of the session on each event. Build ONE clean
+       transcript (rows merged, repeats collapsed, the tutor's own voice
+       dropped) and show it at once. Never join the rows with a plain space:
+       a second "Chennai" would show as "Chennai Chennai". */
     var rows = readResults(event);
+    var now = Date.now();
+    rows.forEach(function (row, idx) {
+      if (!rowSeen[idx]) rowSeen[idx] = { seenAt: now, wasSpeaking: !!state.tutorSpeaking };
+      row.seenAt = rowSeen[idx].seenAt;
+      row.wasSpeaking = rowSeen[idx].wasSpeaking;
+    });
+    var heardNow = TVTListen.heardFromResults(rows, {
+      spoken: tutorEchoSource(),
+      ttsEndedAt: state.ttsEndedAt || 0
+    });
+    var live = heardNow.text;
     var interim = '';
     rows.forEach(function (row) {
       noteStt((row.isFinal ? 'final' : 'interim') + ' "' + (row.alternatives[0] || '') + '" alts="' + row.alternatives.join(' | ') + '"');
-      rememberHeardVariants(row.alternatives);
       if (row.isFinal) state.sessionHasFinal = true;
       else interim = row.alternatives[0] || interim;
     });
-    if (interim) state.lastInterim = interim;
-    var live = instant || folded.text;
+    if (heardNow.dropped) noteStt('ignored echo rows=' + heardNow.dropped);
+    if (!live) {
+      /* only the tutor's own voice so far: stay quiet and keep listening */
+      if (heardNow.dropped) {
+        state.heard = false;
+        state.gotResult = false;
+        state.draftAnswer = '';
+        state.finals = [];
+        state.bank = [];
+        state.interimOnly = '';
+        if (state.silenceTimer) clearTimeout(state.silenceTimer);
+        paintAnswerBox('');
+        setListeningUI(true, '');
+      }
+      return;
+    }
+    rememberHeardVariants(heardNow.alternatives);
+    if (interim && !TVTListen.isEcho(interim, tutorEchoSource())) state.lastInterim = interim;
+    state.draftAnswer = live;
+    state.alternatives = heardNow.alternatives || [];
+    state.finals = [live];
+    state.interimOnly = '';
+    state.bank = [];
     state.accumulated = '';
-    if (rejectEcho(live)) return;
-    if (live && !state.gradedThisTurn && !state.busy && !state.tutorSpeaking) {
+    paintHeard(live, 'live');
+    if (!state.gradedThisTurn && !state.busy && !state.tutorSpeaking) {
       var earlyQ = activeQuestion();
       var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live, gradeExtras(state.alternatives));
       if (early && early.stars >= 2) {
@@ -2558,7 +2596,7 @@ function startRecognizer(opts) {
         return;
       }
     }
-    if (live && !TVTCoach.isBlankAnswer(live)) {
+    if (!TVTCoach.isBlankAnswer(live)) {
       state.gotResult = true;
       state.heard = true;
       state.lastSpeechAt = Date.now();
@@ -2941,7 +2979,7 @@ function finishWhisperTurn() {
     }).then(function (raw) {
       var meta = lib.lastMeta ? lib.lastMeta() : {};
       if (meta && meta.peak < 0.02) showWhisperStatus('Mic is very quiet', true);
-      var text = raw && !(lib.isHallucination && lib.isHallucination(raw)) ? raw : '';
+      var text = raw && !(lib.isHallucination && lib.isHallucination(raw)) ? TVTListen.cleanHeard(raw) : '';
       noteStt('whisper "' + (raw || '') + '"');
       if (text) paintHeard(text, 'final');
       silenceForSpeech();
