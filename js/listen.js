@@ -278,6 +278,21 @@
     return { text: text, alternatives: alternatives, dropped: dropped, kept: kept.length };
   }
 
+  /* What a tap on the mic button does. It must never be a silent no-op:
+     - busy grading / not an asking phase / already finishing: ignore (logged)
+     - listening and something was heard: finish the answer (Done)
+     - everything else (tutor talking, armed or pre-armed with nothing heard,
+       stuck waiting, not listening): stop the tutor and listen again, fresh. */
+  function micTapPlan(info) {
+    var i = info || {};
+    if (i.busy || i.checking) return { action: 'ignore', why: 'busy' };
+    if (i.phaseAsk === false) return { action: 'ignore', why: 'phase' };
+    if (i.finishing || i.doneCommitted) return { action: 'ignore', why: 'finishing' };
+    if (i.holding && !i.talking && (i.hasText || i.heardSpeech)) return { action: 'finish', why: 'heard' };
+    var why = i.talking ? 'tutor-talking' : (i.holding ? (i.micLive ? 'armed-empty' : 'arming') : 'idle');
+    return { action: 'restart', why: why };
+  }
+
   function recognitionMode(options) {
     var opts = options || {};
     var ios = !!opts.ios;
@@ -600,6 +615,7 @@
     ECHO_GRACE_MS: ECHO_GRACE_MS,
     ECHO_WINDOW_MS: ECHO_WINDOW_MS,
     echoWindowOpen: echoWindowOpen,
+    micTapPlan: micTapPlan,
     cleanHeard: cleanHeard,
     rowMayBeEcho: rowMayBeEcho,
     heardFromResults: heardFromResults,

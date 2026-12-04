@@ -664,7 +664,8 @@ function applyMicMode() {
     mic.classList.toggle('is-hot', mode === 'listen' || mode === 'hear');
     mic.classList.toggle('is-speaking', mode === 'speak');
     mic.classList.toggle('is-pulse', mode === 'tap');
-    mic.disabled = mode === 'wait' || mode === 'think' || mode === 'speak';
+    /* only grading blocks a tap; during Wait a tap stops the tutor and listens */
+    mic.disabled = mode === 'think';
     mic.setAttribute('aria-pressed', mode === 'listen' ? 'true' : 'false');
     var aria = mode === 'finish'
       ? (state.lang === 'en' ? 'Finishing' : 'முடிக்கிறேன்')
@@ -3075,17 +3076,52 @@ function showTapPrompt() {
   if (label) label.textContent = ui('tapSpeak');
 }
 
+function restartListeningFromTap(why) {
+  noteStt('mic tap restart ' + why);
+  state.hearFlash = '';
+  discardCapture();
+  /* releaseRecognizer stops the tutor's voice (speakGen + cancel), the
+     recognizer and every stale turn flag; then we listen again from scratch. */
+  return releaseRecognizer().then(function () {
+    if (state.view !== 'tutor' && state.view !== 'quiz') return;
+    state.prearmed = false;
+    state.speakCued = false;
+    state.pendingSpeakCue = false;
+    state.tutorSpeaking = false;
+    state.micTapAt = Date.now();
+    beginFreshListen();
+    state.tutorSpeaking = false;
+    state.showPulse = false;
+    setListeningUI(true, '');
+    openMicOrPulse({ forceFresh: true, tap: true });
+  });
+}
+
 function toggleMic() {
   TVTSpeech.prime();
-  if (state.holding) {
+  var session = liveSession();
+  var engine = window.speechSynthesis;
+  var text = '';
+  try { text = currentAnswerText(); } catch (err) { text = ''; }
+  var plan = TVTListen.micTapPlan({
+    busy: !!state.busy,
+    checking: !!(session && session.checking),
+    phaseAsk: !!session && (state.view === 'quiz' || state.view === 'tutor') ? session.phase === 'ask' : false,
+    talking: !!state.tutorSpeaking || !!(engine && engine.speaking),
+    holding: !!state.holding,
+    micLive: !!state.micLive,
+    hasText: !!(text && !TVTCoach.isBlankAnswer(text)) || !!state.heard,
+    heardSpeech: !!state.heardSpeech,
+    finishing: !!state.finishing,
+    doneCommitted: !!state.doneCommitted
+  });
+  noteStt('mic tap ' + plan.action + ' (' + plan.why + ')');
+  if (plan.action === 'ignore') return;
+  if (plan.action === 'finish') {
     userStop();
     return;
   }
-  var session = liveSession();
-  if (!session || session.checking || state.busy) return;
-  if (state.view === 'quiz' && session.phase !== 'ask') return;
-  if (state.view === 'tutor' && session.phase !== 'ask') return;
-  openMicOrPulse();
+  restartListeningFromTap(plan.why);
 }
 
 function chime() {
