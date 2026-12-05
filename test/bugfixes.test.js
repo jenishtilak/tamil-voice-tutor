@@ -81,4 +81,10 @@ test('desktop Chrome voice fixes: no competing meter stream, prearm resets patie
   assert.match(app, /if \(state\.prearmed && \(state\.recRunning \|\| state\.holding \|\| state\.micLive\)\) \{[\s\S]*?state\.turnOpenedAt = Date\.now\(\);[\s\S]*?armPatience\(\);/);
   // Whisper takes pre-roll when capture starts, not at stop
   assert.match(whisper, /function startPcmCapture\(stream, onSpeech, opts\) \{[\s\S]*?var preRoll = takePreRoll\(\);[\s\S]*?prependPreRoll\(chunks, sampleRate, preRoll\)/);
+  // Desktop Chrome speechstart-without-transcript falls back to Whisper when ready
+  const listen = require('../js/listen.js');
+  assert.equal(listen.speechResultStallAction({
+    desktop: true, holding: true, heardSpeech: true, gotResult: false, userDone: false, graded: false, flipped: true, whisperReady: true
+  }), 'whisper');
+  assert.match(app, /speech without transcript again -> whisper/);
 });

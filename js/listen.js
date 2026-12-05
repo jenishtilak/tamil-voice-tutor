@@ -510,7 +510,7 @@
     var i = info || {};
     if (!i.desktop || !i.holding) return 'none';
     if (!i.heardSpeech || i.gotResult || i.userDone || i.graded) return 'none';
-    if (i.flipped) return 'none';
+    if (i.flipped) return i.whisperReady ? 'whisper' : 'none';
     return 'flip';
   }
 

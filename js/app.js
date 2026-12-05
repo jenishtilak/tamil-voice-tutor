@@ -1135,7 +1135,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205c';
+    tag.src = 'js/whisper.js?v=quiet-20261205d';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1332,8 +1332,21 @@ function armSpeechResultStall(rec) {
       gotResult: !!state.gotResult,
       userDone: !!state.userDone,
       graded: !!state.gradedThisTurn,
-      flipped: !!state.flippedSttLang
+      flipped: !!state.flippedSttLang,
+      whisperReady: !!(whisperLib() && whisperLib().isReady())
     });
+    if (action === 'whisper') {
+      noteStt('speech without transcript again -> whisper');
+      state.stallWhisper = true;
+      state.webSpeechFailed = true;
+      state.sessionWhisper = true;
+      state.earDown = 'no-transcript';
+      state.switchedNotice = true;
+      beginFreshListen();
+      paintEar();
+      openMicOrPulse({ keepPatience: true, forceFresh: true });
+      return;
+    }
     if (action !== 'flip') return;
     var next = TVTListen.otherSttLang(rec.lang || (state.lang === 'en' ? 'en-IN' : 'ta-IN'));
     state.flipSttLang = true;
