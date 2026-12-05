@@ -87,4 +87,6 @@ test('desktop Chrome voice fixes: no competing meter stream, prearm resets patie
     desktop: true, holding: true, heardSpeech: true, gotResult: false, userDone: false, graded: false, flipped: true, whisperReady: true
   }), 'whisper');
   assert.match(app, /speech without transcript again -> whisper/);
+  // Start screen only shows 100% once Whisper is actually ready
+  assert.doesNotMatch(app, /gateOptimistic/);
 });

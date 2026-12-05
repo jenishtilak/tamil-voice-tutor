@@ -1135,7 +1135,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205d';
+    tag.src = 'js/whisper.js?v=quiet-20261205e';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4379,7 +4379,7 @@ function stageTag(id, label, fill) {
 }
 
 function gateHtml() {
-  var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
+  var ready = !!(whisperLib() && whisperLib().isReady());
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
   var segs = '';
@@ -4422,7 +4422,7 @@ function paintGate() {
   if (state.view !== 'gate') return;
   var gate = document.getElementById('gate');
   if (!gate) return;
-  var ready = !!(whisperLib() && whisperLib().isReady()) || (state.gateOptimistic && !state.gateSawDownload);
+  var ready = !!(whisperLib() && whisperLib().isReady());
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
   var bars = stageFill(pct, ready);
@@ -4477,7 +4477,7 @@ function playSuitUp() {
 
 function gateStart() {
   prepareDesktopVoice();
-  if (!(whisperLib() && whisperLib().isReady()) && !(state.gateOptimistic && !state.gateSawDownload)) return;
+  if (!(whisperLib() && whisperLib().isReady())) return;
   var startBtn = document.getElementById('gate-start');
   if (startBtn) {
     startBtn.classList.add('is-press');
@@ -4784,7 +4784,6 @@ function boot() {
   } else {
     state.useWhisper = true;
   }
-  state.gateOptimistic = !!state.progress.whisperCached;
   if (needsWhisperNow() || TVTSpeech.recognitionSupported()) {
     state.view = 'gate';
     state.tipIndex = 0;
@@ -4796,10 +4795,6 @@ function boot() {
       state.allowTypingStart = true;
       paintGate();
     }, 20000);
-    setTimeout(function () {
-      if (!(whisperLib() && whisperLib().isReady())) state.gateOptimistic = false;
-      paintGate();
-    }, 1500);
     loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
   } else if (state.useWhisper || state.forceWhisper) {
     state.switchedNotice = !!state.progress.useWhisper;
