@@ -130,7 +130,7 @@
     var ua = facts.ua || '';
     var mobile = /Android|iPhone|iPad|iPod/i.test(ua);
     var lowMem = typeof facts.deviceMemory === 'number' && facts.deviceMemory <= 4;
-    var lowCpu = typeof facts.hardwareConcurrency === 'number' && facts.hardwareConcurrency <= 8;
+    var lowCpu = typeof facts.hardwareConcurrency === 'number' && facts.hardwareConcurrency <= 4;
     if (mobile || lowMem || lowCpu) return 'Xenova/whisper-tiny';
     if (typeof facts.benchmarkMs === 'number' && facts.benchmarkMs > 2000) return 'Xenova/whisper-tiny';
     return 'Xenova/whisper-base';

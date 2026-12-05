@@ -1076,12 +1076,13 @@ function discardCapture() {
 
 function beginCapture() {
   if (!state.micStream || state.capture || !window.TVTWhisper || !TVTWhisper.startPcmCapture) return;
+  var startedAt = Date.now();
   var speechStartedAt = 0;
   var lastWatchAt = 0;
   var floorRms = 0;
-  var samplesSeen = 0;
   var maxTimer = null;
   var MAX_SPEECH_MS = 6500;
+  var CALIBRATE_MS = 300;
   function clearMax() {
     if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
   }
@@ -1089,14 +1090,18 @@ function beginCapture() {
     if (state.userDone || state.finalizing || state.tutorSpeaking) return;
     var now = Date.now();
     if (typeof rms === 'number' && rms > 0) {
-      samplesSeen += 1;
+      if (now - startedAt < CALIBRATE_MS) {
+        floorRms = floorRms ? (floorRms * 0.7 + rms * 0.3) : rms;
+        return;
+      }
       if (!floorRms || rms < floorRms) floorRms = rms;
-      else floorRms = floorRms * 0.995 + rms * 0.005;
-      if (samplesSeen > 15 && speechStartedAt && rms < floorRms * 1.6) return;
+      else floorRms = floorRms * 0.99 + rms * 0.01;
+      var speechThresh = Math.max(0.007, floorRms * 2.0);
+      if (rms < speechThresh) return;
     }
     if (!speechStartedAt) {
       speechStartedAt = now;
-      noteStt('whisper speech rms=' + (typeof rms === 'number' ? rms.toFixed(4) : '?'));
+      noteStt('whisper speech rms=' + (typeof rms === 'number' ? rms.toFixed(4) : '?') + ' floor=' + floorRms.toFixed(4));
       maxTimer = setTimeout(function () {
         maxTimer = null;
         if (!state.holding || state.tutorSpeaking || state.userDone) return;
@@ -1173,7 +1178,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205f';
+    tag.src = 'js/whisper.js?v=quiet-20261205g';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
