@@ -778,8 +778,8 @@
     }
   }
 
-  function prependPreRoll(chunks, rate) {
-    var taken = takePreRoll();
+  function prependPreRoll(chunks, rate, preCaptured) {
+    var taken = preCaptured || takePreRoll();
     if (!taken.samples || !taken.samples.length) return chunks;
     var rolled = concatFloats(taken.samples);
     if (!rolled || !rolled.length) return chunks;
@@ -794,6 +794,7 @@
 
   function startPcmCapture(stream, onSpeech, opts) {
     var AC = window.AudioContext || window.webkitAudioContext;
+    var preRoll = takePreRoll();
     var chunks = [];
     var ctx = null;
     var source = null;
@@ -915,7 +916,7 @@
     });
     return {
       stop: function () {
-        chunks = prependPreRoll(chunks, sampleRate);
+        chunks = prependPreRoll(chunks, sampleRate, preRoll);
         var samples = concatFloats(chunks);
         var rate = sampleRate;
         log('pcm stop samples=' + samples.length + ' sampleRate=' + rate + ' preroll=1');

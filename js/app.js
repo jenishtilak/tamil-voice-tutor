@@ -574,6 +574,10 @@ function paintLevel(level, rms) {
   if (db && state.debug) db.textContent = rms > 0 ? Math.round(TVTMicLevel.dbOf(rms)) + ' dB' : '';
 }
 
+function meterExtraWanted() {
+  return /(?:^|[?&])meter=1(?:&|$)/.test(location.search || '');
+}
+
 function startMeter() {
   if (state.meterStopTimer) { clearTimeout(state.meterStopTimer); state.meterStopTimer = null; }
   if (state.meter || state.meterPending || !meterWanted()) return;
@@ -581,7 +585,11 @@ function startMeter() {
     state.meter = TVTMicLevel.attach(state.micStream, paintLevel);
     return;
   }
-  if (!isDesktop() || !state.micGranted) return;
+  /* Never open a second competing getUserMedia stream while Web Speech
+     SpeechRecognition is active unless explicitly opted in with ?meter=1.
+     On desktop Chrome, a parallel raw getUserMedia stream can reconfigure or
+     starve the mic input used by SpeechRecognition. */
+  if (!isDesktop() || !state.micGranted || !meterExtraWanted()) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
   state.meterPending = true;
   navigator.mediaDevices.getUserMedia({ audio: TVTMicLevel.constraints() }).then(function (stream) {
@@ -603,6 +611,8 @@ function stopMeterNow() {
     state.meterStream.getTracks().forEach(function (track) { try { track.stop(); } catch (err) { /* ended */ } });
     state.meterStream = null;
   }
+  var wrap = document.getElementById('mic-wrap');
+  if (wrap) wrap.classList.remove('has-meter');
 }
 
 function stopMeterSoon() {
@@ -696,12 +706,17 @@ function rejectEcho(text) {
   if (!text || !TVTListen.isEcho(text, tutorEchoSource())) return false;
   noteStt('ignored echo');
   state.heard = false;
+  state.heardSpeech = false;
   state.gotResult = false;
   state.draftAnswer = '';
   state.finals = [];
   state.bank = [];
   state.interimOnly = '';
   if (state.silenceTimer) clearTimeout(state.silenceTimer);
+  if (state.resultStallTimer) {
+    clearTimeout(state.resultStallTimer);
+    state.resultStallTimer = null;
+  }
   paintAnswerBox('');
   setListeningUI(true, '');
   return true;
@@ -947,6 +962,20 @@ function sayThenListen(parts, opts) {
       }
       if (state.prearmed && (state.recRunning || state.holding || state.micLive)) {
         noteStt('mic already armed');
+        if (!keepPatience) {
+          state.reprompted = false;
+          state.turnOpenedAt = Date.now();
+        } else {
+          state.repromptAt = Date.now();
+        }
+        if (!state.heard) {
+          state.heardSpeech = false;
+          if (state.resultStallTimer) {
+            clearTimeout(state.resultStallTimer);
+            state.resultStallTimer = null;
+          }
+          armPatience();
+        }
         cueSpeakNowIfReady();
         if (currentEar() === 'whisper' && !state.capture) openMicOrPulse({ keepPatience: keepPatience, forceFresh: true });
         return info;
@@ -1106,7 +1135,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205b';
+    tag.src = 'js/whisper.js?v=quiet-20261205c';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2412,6 +2441,10 @@ function startRecognizer(opts) {
   };
   rec.onsoundstart = function () { noteStt('soundstart'); };
   rec.onspeechstart = function () {
+    if (state.tutorSpeaking) {
+      noteStt('speechstart ignored, tutor speaking');
+      return;
+    }
     state.heardSpeech = true;
     noteStt('speechstart');
     applyMicMode();
@@ -2572,9 +2605,16 @@ function startRecognizer(opts) {
       commitHeard();
       return;
     }
-    if (!state.heardSpeech && !state.heard && state.turnOpenedAt && Date.now() - state.turnOpenedAt >= TVTListen.PATIENCE_MS) {
-      repromptGently();
-      return;
+    if (!state.heardSpeech && !state.heard) {
+      var patienceChoice = TVTListen.decide(listenSnapshot(), Date.now());
+      if (patienceChoice === 'reprompt') {
+        repromptGently();
+        return;
+      }
+      if (patienceChoice === 'type') {
+        showTypeFallback();
+        return;
+      }
     }
     if (TVTListen.shouldRestart(listenSnapshot(), Date.now())) {
       if (gradeStuck('restart')) return;

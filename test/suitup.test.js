@@ -201,8 +201,8 @@ test('wiring: Start taps play the intro, the intro never gates the lesson, scrip
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=quiet-20261205b/);
-  assert.match(html, /js\/miclevel\.js\?v=quiet-20261205b/);
+  assert.match(html, /js\/suitup\.js\?v=quiet-20261205c/);
+  assert.match(html, /js\/miclevel\.js\?v=quiet-20261205c/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 
@@ -283,9 +283,9 @@ test('meter attach reads an analyser, reports levels and closes everything on st
   assert.equal(micLevel.attach(null, function () {}, {}), null);
 });
 
-test('meter wiring: phone never opens an extra mic stream, desktop only after permission', function () {
+test('meter wiring: phone never opens an extra mic stream, desktop only with explicit opt-in after permission', function () {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  assert.match(app, /function startMeter\(\) \{[\s\S]*?if \(state\.micStream\) \{[\s\S]*?\}\s*if \(!isDesktop\(\) \|\| !state\.micGranted\) return;/);
+  assert.match(app, /function startMeter\(\) \{[\s\S]*?if \(state\.micStream\) \{[\s\S]*?\}[\s\S]*?if \(!isDesktop\(\) \|\| !state\.micGranted \|\| !meterExtraWanted\(\)\) return;/);
   assert.match(app, /meter=0/);
 });
 

@@ -378,8 +378,8 @@ test('cache-bust matches the build id on every script and stylesheet tag', funct
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const versions = new Set((html.match(/\?v=([\w-]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w-]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'quiet-20261205b');
-  assert.ok(versions.has('quiet-20261205b'));
+  assert.equal(speech.BUILD, 'quiet-20261205c');
+  assert.ok(versions.has('quiet-20261205c'));
 });
 
 test('desktop English recognizer uses en-IN and stops after a grade', function () {

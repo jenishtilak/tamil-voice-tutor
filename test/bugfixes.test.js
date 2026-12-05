@@ -67,3 +67,18 @@ test('app.js guards early start, restores alert banners, clears tipTimer, and cl
   assert.match(app, /Stars ' \+ info\.starSum \+ ' out of ' \+ maxStars/);
   assert.match(css, /\.btn-secondary\.is-on/);
 });
+
+test('desktop Chrome voice fixes: no competing meter stream, prearm resets patience/echo, and Whisper captures pre-roll at start', function () {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const whisper = fs.readFileSync(path.join(root, 'js/whisper.js'), 'utf8');
+  // Meter only opens a second getUserMedia stream if ?meter=1 is explicitly requested
+  assert.match(app, /if \(!isDesktop\(\) \|\| !state\.micGranted \|\| !meterExtraWanted\(\)\) return;/);
+  // Tutor speech during pre-arming cannot trip heardSpeech or resultStallTimer
+  assert.match(app, /rec\.onspeechstart = function \(\) \{\s*if \(state\.tutorSpeaking\)/);
+  // Echo rejection also clears heardSpeech and resultStallTimer
+  assert.match(app, /function rejectEcho\(text\) \{[\s\S]*?state\.heardSpeech = false;[\s\S]*?clearTimeout\(state\.resultStallTimer\)/);
+  // Pre-armed sayThenListen refreshes turnOpenedAt and arms patience
+  assert.match(app, /if \(state\.prearmed && \(state\.recRunning \|\| state\.holding \|\| state\.micLive\)\) \{[\s\S]*?state\.turnOpenedAt = Date\.now\(\);[\s\S]*?armPatience\(\);/);
+  // Whisper takes pre-roll when capture starts, not at stop
+  assert.match(whisper, /function startPcmCapture\(stream, onSpeech, opts\) \{[\s\S]*?var preRoll = takePreRoll\(\);[\s\S]*?prependPreRoll\(chunks, sampleRate, preRoll\)/);
+});
