@@ -1076,19 +1076,57 @@ function discardCapture() {
 
 function beginCapture() {
   if (!state.micStream || state.capture || !window.TVTWhisper || !TVTWhisper.startPcmCapture) return;
-  var cap = TVTWhisper.startPcmCapture(state.micStream, function () {
+  var speechStartedAt = 0;
+  var lastWatchAt = 0;
+  var floorRms = 0;
+  var samplesSeen = 0;
+  var maxTimer = null;
+  var MAX_SPEECH_MS = 6500;
+  function clearMax() {
+    if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+  }
+  var cap = TVTWhisper.startPcmCapture(state.micStream, function (rms) {
     if (state.userDone || state.finalizing || state.tutorSpeaking) return;
+    var now = Date.now();
+    if (typeof rms === 'number' && rms > 0) {
+      samplesSeen += 1;
+      if (!floorRms || rms < floorRms) floorRms = rms;
+      else floorRms = floorRms * 0.995 + rms * 0.005;
+      if (samplesSeen > 15 && speechStartedAt && rms < floorRms * 1.6) return;
+    }
+    if (!speechStartedAt) {
+      speechStartedAt = now;
+      noteStt('whisper speech rms=' + (typeof rms === 'number' ? rms.toFixed(4) : '?'));
+      maxTimer = setTimeout(function () {
+        maxTimer = null;
+        if (!state.holding || state.tutorSpeaking || state.userDone) return;
+        noteStt('whisper max-duration -> finish');
+        stopSilenceWatch();
+        finishWhisperTurn();
+      }, MAX_SPEECH_MS);
+    }
     state.heard = true;
-    state.lastSpeechAt = Date.now();
+    state.heardSpeech = true;
+    state.lastSpeechAt = now;
     if (state.silenceTimer) clearTimeout(state.silenceTimer);
-    beginSilenceWatch(TVTListen.WHISPER_SILENCE_MS);
+    if (now - lastWatchAt >= 250) {
+      lastWatchAt = now;
+      beginSilenceWatch(TVTListen.WHISPER_SILENCE_MS);
+    }
     state.silenceTimer = setTimeout(function () {
+      clearMax();
       if (!state.holding || state.tutorSpeaking || state.userDone) return;
+      noteStt('whisper silence -> finish');
       stopSilenceWatch();
       finishWhisperTurn();
     }, TVTListen.WHISPER_SILENCE_MS);
   }, { keepStream: isDesktop() && !!state.keepMicHot });
-  state.capture = cap;
+  state.capture = {
+    stop: function () {
+      clearMax();
+      return cap.stop();
+    }
+  };
 }
 
 function isAndroid() {
@@ -1135,7 +1173,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205e';
+    tag.src = 'js/whisper.js?v=quiet-20261205f';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1873,6 +1911,11 @@ function armPatience() {
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.patienceTimer = setTimeout(function () {
     if (state.userDone || state.heard || state.finalizing || state.heardSpeech) return;
+    if (state.capture && !state.rec) {
+      noteStt('whisper patience -> finish');
+      finishWhisperTurn();
+      return;
+    }
     if (state.recRunning || state.holding) {
       var live = state.rec;
       if (live) {

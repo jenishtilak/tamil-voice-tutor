@@ -649,7 +649,7 @@
       var copy = new Float32Array(input.length);
       copy.set(input);
       chunks.push(copy);
-      if (onSpeech && rmsOf(copy) >= 0.007) onSpeech();
+      if (onSpeech && rmsOf(copy) >= 0.007) onSpeech(rmsOf(copy));
     };
         source.connect(processor);
     processor.connect(mute);
@@ -881,7 +881,7 @@
           var copy = new Float32Array(incoming.length);
           copy.set(incoming);
           chunks.push(copy);
-          if (onSpeech && rmsOf(copy) >= 0.007) onSpeech();
+          if (onSpeech && rmsOf(copy) >= 0.007) onSpeech(rmsOf(copy));
         };
         var mute = ctx.createGain();
         mute.gain.value = 0;

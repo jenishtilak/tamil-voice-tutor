@@ -89,4 +89,7 @@ test('desktop Chrome voice fixes: no competing meter stream, prearm resets patie
   assert.match(app, /speech without transcript again -> whisper/);
   // Start screen only shows 100% once Whisper is actually ready
   assert.doesNotMatch(app, /gateOptimistic/);
+  // Whisper capture has max-duration safety cap and patience finish so it never hangs
+  assert.match(app, /whisper max-duration -> finish/);
+  assert.match(app, /whisper patience -> finish/);
 });
