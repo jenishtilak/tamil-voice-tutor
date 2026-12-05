@@ -1318,7 +1318,7 @@ button.tag.go:active { transform: skewX(-18deg) scale(0.96); }
   border-color: rgba(74, 222, 128, 0.35);
   border-top-color: #86efac;
   border-style: solid;
-  animation: spin 1.6s linear infinite;
+  animation: spin-center 1.6s linear infinite;
 }
 
 .mic.is-speaking {
@@ -1335,7 +1335,7 @@ button.tag.go:active { transform: skewX(-18deg) scale(0.96); }
 .mic-wrap[data-hear="check"] .mic::before {
   border-color: var(--orange);
   border-top-color: transparent;
-  animation: spin 0.9s linear infinite;
+  animation: spin-center 0.9s linear infinite;
 }
 .mic-wrap[data-hear="yes"] .mic {
   background: var(--green-soft);
@@ -1957,6 +1957,10 @@ details.summary-text p {
    ========================================================================== */
 
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin-center {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
 @keyframes eq { 0%, 100% { height: 18%; } 50% { height: 92%; } }
 @keyframes blink { 0%, 8%, 100% { transform: scaleY(1); } 4% { transform: scaleY(0.12); } }
 @keyframes wake {

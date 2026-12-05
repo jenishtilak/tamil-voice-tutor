@@ -627,6 +627,7 @@ function applyMicMode() {
   var banner = document.getElementById('turn-banner');
   var mode = 'idle';
   if (state.hearFlash === 'yes' || state.hearFlash === 'again') mode = state.hearFlash;
+  else if (state.whisperBusy) mode = 'check';
   else if (state.busy || state.finishing) mode = 'think';
   else if (state.checkingSilence && state.holding) mode = 'check';
   else if (state.tutorSpeaking || (state.holding && !state.micLive)) mode = 'wait';
@@ -1076,13 +1077,13 @@ function discardCapture() {
 
 function beginCapture() {
   if (!state.micStream || state.capture || !window.TVTWhisper || !TVTWhisper.startPcmCapture) return;
-  var startedAt = Date.now();
+  var firstFrameAt = 0;
   var speechStartedAt = 0;
-  var lastWatchAt = 0;
+  var loudStreak = 0;
   var floorRms = 0;
   var maxTimer = null;
   var MAX_SPEECH_MS = 6500;
-  var CALIBRATE_MS = 300;
+  var CALIBRATE_MS = 400;
   function clearMax() {
     if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
   }
@@ -1090,23 +1091,30 @@ function beginCapture() {
     if (state.userDone || state.finalizing || state.tutorSpeaking) return;
     var now = Date.now();
     if (typeof rms === 'number' && rms > 0) {
-      if (now - startedAt < CALIBRATE_MS) {
-        floorRms = floorRms ? (floorRms * 0.7 + rms * 0.3) : rms;
+      if (!firstFrameAt) firstFrameAt = now;
+      if (now - firstFrameAt < CALIBRATE_MS) {
+        if (rms > floorRms) floorRms = rms;
         return;
       }
-      if (!floorRms || rms < floorRms) floorRms = rms;
-      else floorRms = floorRms * 0.99 + rms * 0.01;
-      var speechThresh = Math.max(0.007, floorRms * 2.0);
-      if (rms < speechThresh) return;
+      var speechThresh = Math.max(0.025, floorRms * 1.8);
+      if (rms < speechThresh) {
+        loudStreak = 0;
+        if (!speechStartedAt && rms < floorRms) floorRms = floorRms * 0.95 + rms * 0.05;
+        return;
+      }
+      loudStreak += 1;
+      if (!speechStartedAt && loudStreak < 4) return;
     }
     if (!speechStartedAt) {
       speechStartedAt = now;
       noteStt('whisper speech rms=' + (typeof rms === 'number' ? rms.toFixed(4) : '?') + ' floor=' + floorRms.toFixed(4));
+      state.heard = true;
+      state.heardSpeech = true;
+      applyMicMode();
       maxTimer = setTimeout(function () {
         maxTimer = null;
         if (!state.holding || state.tutorSpeaking || state.userDone) return;
         noteStt('whisper max-duration -> finish');
-        stopSilenceWatch();
         finishWhisperTurn();
       }, MAX_SPEECH_MS);
     }
@@ -1114,15 +1122,10 @@ function beginCapture() {
     state.heardSpeech = true;
     state.lastSpeechAt = now;
     if (state.silenceTimer) clearTimeout(state.silenceTimer);
-    if (now - lastWatchAt >= 250) {
-      lastWatchAt = now;
-      beginSilenceWatch(TVTListen.WHISPER_SILENCE_MS);
-    }
     state.silenceTimer = setTimeout(function () {
       clearMax();
       if (!state.holding || state.tutorSpeaking || state.userDone) return;
       noteStt('whisper silence -> finish');
-      stopSilenceWatch();
       finishWhisperTurn();
     }, TVTListen.WHISPER_SILENCE_MS);
   }, { keepStream: isDesktop() && !!state.keepMicHot });
@@ -1178,7 +1181,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205h';
+    tag.src = 'js/whisper.js?v=quiet-20261205i';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
