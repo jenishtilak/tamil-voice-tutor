@@ -1178,7 +1178,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=quiet-20261205g';
+    tag.src = 'js/whisper.js?v=quiet-20261205h';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -3048,7 +3048,7 @@ function toggleMic() {
 }
 
 function chime() {
-  if (isAndroid()) {
+  if (isAndroid() || state.capture || currentEar() === 'whisper') {
     try { if (navigator.vibrate) navigator.vibrate(30); } catch (err) { /* visual cue only */ }
     return;
   }
