@@ -100,6 +100,7 @@ var COPY = {
     optGreat: '✨ Great job!',
     optTapNudge: 'Not sure? Tap one.',
     ideasLabel: 'Ideas',
+    moreN: '+{n} more',
     briefSay: 'Say what you know. Each star is one idea.',
     briefTap: 'Tap a star to see that idea.',
     briefAll: 'All ideas covered!',
@@ -202,6 +203,7 @@ var COPY = {
     optGreat: '✨ அருமை!',
     optTapNudge: 'தெரியவில்லையா? ஒன்றைத் தட்டுங்கள்.',
     ideasLabel: 'கருத்துகள்',
+    moreN: '+{n} மேலும்',
     briefSay: 'தெரிந்ததைச் சொல்லுங்கள். ஒவ்வொரு நட்சத்திரமும் ஒரு கருத்து.',
     briefTap: 'நட்சத்திரத்தைத் தட்டினால் அந்தக் கருத்து தெரியும்.',
     briefAll: 'எல்லாக் கருத்துகளும் சொல்லியாயிற்று!',
@@ -1270,7 +1272,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209e';
+    tag.src = 'js/whisper.js?v=vivamain-20261209f';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4359,8 +4361,10 @@ function homeHtml() {
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
     '<div class="cta-stack">' +
     '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
+    '<div class="cta-row">' +
     '<button type="button" class="btn-secondary" data-action="quiz">' + icon('flame') + '<span>' + esc(ui('quiz')) + '</span><span class="quiz-pill-meta">' + esc(quizMeta) + '</span></button>' +
     '<button type="button" class="btn-secondary btn-blaster" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('star') + '<span>' + esc(ui('blaster')) + '</span><span class="quiz-pill-meta">' + esc(blasterMeta()) + '</span></button>' +
+    '</div>' +
     whisper + '</div>' + builtWithHtml() + '</section>';
 }
 
@@ -4439,16 +4443,22 @@ function tutorHtml() {
     debug + '</section>';
 }
 
+/* The recap shows the first few items; the full report is in the shared summary. */
+var REPORT_SHOW = 4;
+
 function reportHtml(recap) {
   var rep = recap.summary || {};
   var lang = state.lang === 'en' ? 'en' : 'ta';
-  var strong = (rep.strong || []).map(function (x) { return '<li>' + esc(lang === 'en' ? x.en : x.ta) + '</li>'; }).join('');
-  var practise = (rep.practise || []).map(function (x) {
+  var strongAll = rep.strong || [];
+  var strong = strongAll.slice(0, REPORT_SHOW).map(function (x) { return '<li>' + esc(lang === 'en' ? x.en : x.ta) + '</li>'; }).join('') +
+    (strongAll.length > REPORT_SHOW ? '<li class="more">' + esc(ui('moreN').replace('{n}', String(strongAll.length - REPORT_SHOW))) + '</li>' : '');
+  var practiseAll = rep.practise || [];
+  var practise = practiseAll.slice(0, REPORT_SHOW).map(function (x) {
     if (x.points && x.points.total) {
       return '<li>' + esc(t(x.prompt)) + ' <em>(' + esc(ui('ideasLabel') + ' ' + x.points.got + '/' + x.points.total) + ')</em> <b>' + esc(t(x.answer)) + '</b></li>';
     }
     return '<li>' + esc(t(x.prompt)) + ' <b>' + esc(ui('answerIs')) + ': ' + esc(t(x.answer)) + '</b></li>';
-  }).join('');
+  }).join('') + (practiseAll.length > REPORT_SHOW ? '<li class="more">' + esc(ui('moreN').replace('{n}', String(practiseAll.length - REPORT_SHOW))) + '</li>' : '');
   return '<div class="report" id="parent-report">' +
     '<div class="report-card covered"><h2>' + esc(ui('covered')) + '</h2><p>' + esc(rep.covered ? rep.covered[lang] : '') + '</p></div>' +
     '<div class="report-card good"><h2>' + esc(ui('explainedWell')) + '</h2>' + (strong ? '<ul>' + strong + '</ul>' : '<p>' + esc(ui('noneYet')) + '</p>') + '</div>' +
@@ -4477,11 +4487,13 @@ function recapHtml() {
     '<p class="score-label">' + esc(ui('score')) + '</p>' +
     '<div class="star-row">' + starsHtml(recap.rating) + '</div>' +
     '<div class="tag-row">' + tags + '</div></div>' +
-    reportHtml(recap) +
-    '<div class="cta-stack">' +
+    '<div class="cta-stack recap-actions">' +
     '<a class="btn-wa" id="send-parent" data-wa="1" href="' + esc(recap.summary.waUrl) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + '<span>' + esc(ui('send')) + '</span></a>' +
     '<button type="button" class="btn-secondary" id="play-summary" data-action="play-summary">' + icon('speaker') + '<span>' + esc(ui('play')) + '</span></button>' +
     '<button type="button" class="btn-secondary btn-blaster" id="recap-blaster" data-action="blaster" data-lesson="' + esc(recap.lesson.id) + '">' + icon('star') + '<span>' + esc(ui('blasterPlay')) + '</span></button>' +
+    '</div>' +
+    reportHtml(recap) +
+    '<div class="cta-stack recap-more">' +
     '<details class="summary-text"><summary>' + esc(ui('readSummary')) + '</summary><p>' + esc(recap.summary.ta) + '</p><p>' + esc(recap.summary.en) + '</p></details>' +
     '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
     '</div></section>';
