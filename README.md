@@ -31,8 +31,8 @@ The key stays on the server. The note changes to “AI grading is on”. If the 
 ## What a child can do
 
 1. **Pick a lesson.** Big cards for class, subject, and lesson, plus a தமிழ் / English toggle. Classes without lessons yet say “Soon”.
-2. **Tutor session.** The question is shown in large type and spoken aloud. The child holds the round mic and answers in Tamil, English, or a mix. The app matches key points, including misspellings and Tamil/English synonyms, then speaks feedback in Tamil and awards 0–3 stars. A missing point opens a hint. Try again, or type if the mic is blocked.
-3. **Recap.** Score, stars, and the points to revise. **Send to parent** speaks a Tamil summary of about 20 seconds and opens a `wa.me` link with the same summary.
+2. **Tutor session.** The question is shown in large type and spoken aloud. The child holds the round mic and answers in Tamil, English, or a mix. The app matches key points, including misspellings and Tamil/English synonyms, then speaks feedback in Tamil and awards 0–3 stars. Spoken viva: a wrong or partial answer gets one gentle guiding question built from the lesson's own hint, then a second try. If the second try still misses, the tutor kindly says the answer and moves to the next question (it never waits or loops). You can also type or tap a choice if the mic is blocked.
+3. **Recap and parent report.** Score, stars, and three cards: what was covered, what the child explained well, and what to practise. A short Tamil summary for the parent is spoken automatically. **Share on WhatsApp** is a plain `wa.me/?text=` link with the same summary: WhatsApp opens and the parent presses send; the app itself sends nothing. Classes 1–10 are shown by default; a class whose content fails the built-in check stays hidden.
 4. **Voice Quiz Game – 2 min.** Rapid questions, a streak counter, and a daily high score in `localStorage`.
 
 There is no login and no database. Lessons are JSON. Progress stays on the device.

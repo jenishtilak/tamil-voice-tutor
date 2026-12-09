@@ -2078,3 +2078,48 @@ details.summary-text p {
     animation: none !important;
   }
 }
+
+/* viva: gentle hint and kind-answer states, in the carbon + teal/gold palette */
+.mic-wrap[data-hear="hint"] .hear-tag {
+  background: rgba(45, 212, 191, 0.14);
+  border-color: rgba(45, 212, 191, 0.5);
+  color: #99f6e4;
+  animation: pop-in 0.3s var(--ease);
+}
+.mic-wrap[data-hear="hint"] .mic::before { border-color: var(--teal); }
+.mic-wrap[data-hear="answer"] .hear-tag {
+  background: var(--gold-soft);
+  border-color: var(--gold-border);
+  color: #fde68a;
+  animation: pop-in 0.3s var(--ease);
+}
+.mic-wrap[data-hear="answer"] .mic::before { border-color: var(--gold); }
+.mic-wrap[data-hear="hint"] .think-gear,
+.mic-wrap[data-hear="answer"] .think-gear,
+.mic-wrap[data-hear="hint"] .smile.think,
+.mic-wrap[data-hear="answer"] .smile.think { display: none; }
+.mic-wrap[data-hear="hint"] .smile.soft,
+.mic-wrap[data-hear="answer"] .smile.soft { display: block; }
+
+/* viva: parent report cards on the recap */
+.report { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; flex-shrink: 0; }
+.report-card {
+  background: var(--surface);
+  border: 1px solid var(--line, rgba(250, 244, 236, 0.14));
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+}
+.report-card h2 {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+.report-card ul { margin: 0; padding-left: 18px; }
+.report-card li, .report-card p { margin: 3px 0; line-height: 1.45; color: var(--ink); font-weight: 600; }
+.report-card.good { border-color: rgba(45, 212, 191, 0.45); }
+.report-card.good h2 { color: #99f6e4; }
+.report-card.practise { border-color: var(--gold-border); background: var(--gold-soft); }
+.report-card.practise h2 { color: #fde68a; }

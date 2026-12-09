@@ -64,7 +64,10 @@ test('app.js guards early start, restores alert banners, clears tipTimer, and cl
   assert.match(app, /if \(state\.view !== 'gate' && state\.tipTimer\) \{\s*clearInterval\(state\.tipTimer\);/);
   assert.match(app, /function afterRender\(\) \{[\s\S]*?showVoiceBanner\(\);[\s\S]*?showMicMessage\(state\.micProblemKind\);/);
   assert.match(app, /function playSummary\(\) \{\s*if \(!state\.recap \|\| state\.recap\.playing\) return;/);
-  assert.match(app, /Stars ' \+ info\.starSum \+ ' out of ' \+ maxStars/);
+  /* the parent summary moved from app.js buildSummary into coach.js parentReport; same stars-out-of-max wording */
+  const coachSrc = fs.readFileSync(path.join(root, 'js/coach.js'), 'utf8');
+  assert.match(coachSrc, /Stars ' \+ starSum \+ ' out of ' \+ maxStars/);
+  assert.match(app, /TVTCoach\.parentReport\(/);
   assert.match(css, /\.btn-secondary\.is-on/);
 });
 

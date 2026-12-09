@@ -22,7 +22,14 @@ var COPY = {
     retry: 'Try again',
     next: 'Next',
     recap: 'Recap',
-    send: 'Send to parent',
+    send: 'Share on WhatsApp',
+    covered: 'Covered today',
+    explainedWell: 'Explained well',
+    toPractise: 'To practise',
+    noneYet: 'Needed a little help on every question today.',
+    allClear: 'Nothing new. Everything was clear.',
+    statusHint: 'Hint',
+    statusAnswer: 'Good try',
     revise: 'Questions to revise',
     home: 'Home',
     soon: 'Soon',
@@ -44,7 +51,7 @@ var COPY = {
     questionWord: 'Question',
     questionsCount: '{n} questions',
     quizStopped: 'Quiz stopped',
-    parentOpened: 'WhatsApp opened with the summary.',
+    parentOpened: 'WhatsApp opens with the summary. Press send there.',
     parentBlocked: 'The WhatsApp window was blocked. Copy the summary instead.',
     copied: 'Summary copied.',
     copyLabel: 'Copy summary',
@@ -98,7 +105,14 @@ var COPY = {
     retry: 'மீண்டும் முயற்சி',
     next: 'அடுத்து',
     recap: 'சுருக்கம்',
-    send: 'பெற்றோருக்கு அனுப்பு',
+    send: 'வாட்ஸ்அப்பில் பகிர்',
+    covered: 'இன்று படித்தது',
+    explainedWell: 'நன்றாக விளக்கியது',
+    toPractise: 'பயிற்சி செய்ய',
+    noneYet: 'இன்று எல்லாக் கேள்விகளுக்கும் கொஞ்சம் உதவி தேவைப்பட்டது.',
+    allClear: 'எல்லாம் தெளிவாக இருந்தது.',
+    statusHint: 'குறிப்பு',
+    statusAnswer: 'நல்ல முயற்சி',
     revise: 'திருத்த வேண்டியவை',
     home: 'முகப்பு',
     soon: 'விரைவில்',
@@ -120,7 +134,7 @@ var COPY = {
     questionWord: 'கேள்வி',
     questionsCount: '{n} கேள்விகள்',
     quizStopped: 'வினாடி வினா நிறுத்தப்பட்டது',
-    parentOpened: 'வாட்ஸ்அப்பில் சுருக்கம் திறக்கப்பட்டது.',
+    parentOpened: 'வாட்ஸ்அப்பில் சுருக்கம் திறக்கும். அங்கே அனுப்பு அழுத்துங்கள்.',
     parentBlocked: 'சாளரம் திறக்கவில்லை. சுருக்கத்தை நகலெடுங்கள்.',
     copied: 'சுருக்கம் நகலெடுக்கப்பட்டது.',
     copyLabel: 'சுருக்கத்தை நகலெடு',
@@ -311,9 +325,22 @@ function showAllClasses() {
   return !!(state.showAll || state.debug);
 }
 
+/* Classes 1-10 are on by default; a class whose content fails the check stays hidden. */
+var playableCache = {};
+function classVisible(cls) {
+  if (!cls) return false;
+  if (showAllClasses()) return true;
+  if (!(cls.id in playableCache)) {
+    var problems = TVTCoach.classProblems(cls);
+    playableCache[cls.id] = problems.length === 0;
+    if (problems.length && window.console) console.warn('Hidden class ' + cls.id + ': ' + problems.join('; '));
+  }
+  return playableCache[cls.id];
+}
+
 function classesSorted() {
   var list = state.content.classes.slice().sort(function (a, b) { return a.level - b.level; });
-  if (!showAllClasses()) list = list.filter(function (cls) { return cls.level === 1; });
+  list = list.filter(classVisible);
   return list;
 }
 
@@ -344,8 +371,8 @@ function ensureSelection() {
     }
   }
   if (!cls) cls = classes.filter(function (item) { return item.id === 'c1'; })[0] || classes[0];
-  if (!showAllClasses() && cls.level !== 1) {
-    cls = classes.filter(function (item) { return item.level === 1; })[0] || cls;
+  if (!classVisible(cls)) {
+    cls = classes.filter(classVisible)[0] || cls;
   }
   state.classId = cls.id;
   var sub = null;
@@ -626,7 +653,7 @@ function applyMicMode() {
   var label = document.getElementById('hold-label');
   var banner = document.getElementById('turn-banner');
   var mode = 'idle';
-  if (state.hearFlash === 'yes' || state.hearFlash === 'again') mode = state.hearFlash;
+  if (state.hearFlash === 'yes' || state.hearFlash === 'again' || state.hearFlash === 'hint' || state.hearFlash === 'answer') mode = state.hearFlash;
   else if (state.whisperBusy) mode = 'check';
   else if (state.busy || state.finishing) mode = 'think';
   else if (state.checkingSilence && state.holding) mode = 'check';
@@ -653,7 +680,9 @@ function applyMicMode() {
       think: ui('statusThink'),
       check: ui('statusCheck'),
       yes: ui('statusYes'),
-      again: ui('statusAgain')
+      again: ui('statusAgain'),
+      hint: ui('statusHint'),
+      answer: ui('statusAnswer')
     };
     var hearLabel = tag.querySelector('.hear-label');
     if (hearLabel) hearLabel.textContent = tagText[mode] || '';
@@ -3433,20 +3462,21 @@ function handleTutorAnswer(best) {
     previousMatched: session.matchedIds || [],
     explained: !!session.explained
   });
-  var kind = plan.feedback || 'try-again';
-  if ((best.stars || 0) < 2 && kind === 'correct') {
-    kind = 'try-again';
-    plan.feedback = kind;
-    plan.action = 'retry';
-    plan.advance = false;
-    plan.stars = 0;
-    var againTa = question.answer && (question.answer.ta || question.answer.en) || '';
-    var againEn = question.answer && (question.answer.en || question.answer.ta) || '';
-    plan.speech = { ta: 'மீண்டும் முயலுங்கள். பதில் ' + againTa + '.', en: 'Try again. The answer is ' + againEn + '.' };
+  if (plan.feedback === 'correct' && (best.stars || 0) < 2) {
+    /* never praise a low grade: treat it as a miss (hint first, then the answer) */
+    plan = TVTCoach.planReply({
+      question: question,
+      transcript: transcript,
+      graded: { stars: 0, matchedIds: [], detail: best.detail || [] },
+      attempt: session.attempt || 0,
+      hintUsed: !!session.hintUsed,
+      previousMatched: session.matchedIds || []
+    });
   }
+  var kind = plan.feedback || 'hint';
   noteStt('feedback=' + kind);
   state.saidAnswer = '';
-  if (kind === 'try-again' || kind === 'sayitwithme') {
+  if (kind === 'hint') {
     state.saidText = '';
     state.saidMode = '';
     state.saidAt = 0;
@@ -3460,36 +3490,35 @@ function handleTutorAnswer(best) {
     if (!state.saidText) state.saidText = transcript;
     state.saidMode = 'final';
   }
-  if ((kind === 'try-again' || kind === 'sayitwithme') && question.answer) {
+  if (kind === 'answer' && question.answer) {
     var expect = state.lang === 'en' ? (question.answer.en || question.answer.ta) : (question.answer.ta || question.answer.en);
     if (expect) state.saidAnswer = (state.lang === 'en' ? 'Answer' : 'பதில்') + ': ' + expect;
-    paintHeard('', 'clear');
   }
   state.busy = false;
-  state.hearFlash = kind === 'correct' ? 'yes' : 'again';
+  state.hearFlash = kind === 'correct' ? 'yes' : kind === 'answer' ? 'answer' : 'hint';
   if (kind === 'correct') playHud('correct');
-  else if (kind === 'try-again') playHud('again');
   applyMicMode();
   var flashedAt = Date.now();
   function clearFlash() {
-    /* desktop: keep CORRECT / TRY AGAIN on screen until the tutor line is done */
+    /* desktop: keep the flash on screen until the tutor line is done */
     if (isDesktop() && state.tutorSpeaking && Date.now() - flashedAt < 12000) {
       setTimeout(clearFlash, 300);
       return;
     }
-    if (state.hearFlash === 'yes' || state.hearFlash === 'again') state.hearFlash = '';
+    if (state.hearFlash === 'yes' || state.hearFlash === 'hint' || state.hearFlash === 'answer') state.hearFlash = '';
     applyMicMode();
   }
   setTimeout(clearFlash, 1200);
   session.matchedIds = plan.matchedIds || [];
-  session.note = (!transcript && plan.action === 'guide') ? 'no-speech' : '';
+  session.note = '';
   session.chat = TVTCoach.appendHeard(session.chat, transcript, state.lang, bubbleText(plan.speech));
   var said = session.chat[session.chat.length - 2];
   if (said && said.role === 'student') said.keywords = best.detail || [];
   var tutorLine = session.chat[session.chat.length - 1];
   if (tutorLine && tutorLine.role === 'tutor') tutorLine.stars = plan.advance ? plan.stars : 0;
   var token = state.speakGen;
-  if (kind === 'correct') {
+  if (plan.advance) {
+    /* correct, or the kind answer after the hint try: speak it, then the next question */
     session.phase = 'feedback';
     session.last = { stars: plan.stars, raw: transcript, matchedIds: plan.matchedIds, missedIds: plan.missedIds };
     render();
@@ -3499,12 +3528,9 @@ function handleTutorAnswer(best) {
     });
     return;
   }
-  if (kind === 'sayitwithme') {
-    session.explained = true;
-    session.attempt = 2;
-  } else {
-    session.attempt = 1;
-  }
+  /* one gentle hint, then a second try */
+  session.attempt = 1;
+  session.hintUsed = true;
   session.phase = 'ask';
   session.last = null;
   render();
@@ -3556,7 +3582,9 @@ function lockAndContinue(stars, transcript, plan) {
     stars: stars,
     raw: transcript,
     matchedIds: plan.matchedIds || [],
-    missedIds: plan.missedIds || []
+    missedIds: plan.missedIds || [],
+    hinted: !!session.hintUsed,
+    revealed: !!plan.revealed
   });
   if (session.results.length >= lesson.questions.length) {
     finishLesson();
@@ -3684,43 +3712,6 @@ function quitQuiz() {
   else goHome();
 }
 
-function buildSummary(info) {
-  var number = info.lesson.number;
-  var reviseLine = 'எல்லாப் புள்ளிகளும் தெளிவாக உள்ளன. மிகவும் அருமை.';
-  var reviseEn = 'Every point was clear.';
-  if (info.revise.length) {
-    var first = info.revise[0];
-    reviseLine = 'இன்னும் பயிற்சி வேண்டியது, பாடம் ' + number + ' கேள்வி ' + first.index + '. பதில் ' + first.answer.ta + '.';
-    reviseEn = 'Please revise question ' + first.index + ': ' + first.answer.en + '.';
-    if (info.revise.length > 1) {
-      reviseLine += ' மேலும் ' + (info.revise.length - 1) + ' புள்ளிகள் உள்ளன.';
-      reviseEn += ' ' + (info.revise.length - 1) + ' more points need a look.';
-    }
-  }
-  var maxStars = (info.total || 0) * 3;
-  var ta = [
-    'வணக்கம் அம்மா, அப்பா.',
-    'நான் இன்று குரல் ஆசிரியர் செயலியில் படித்தேன்.',
-    info.cls.label.ta + ', ' + info.sub.label.ta + '.',
-    'பாடம் ' + number + '. ' + info.lesson.title.ta + '.',
-    info.total + ' கேள்விகளில் நான் ' + info.correct + ' சரியாகச் சொன்னேன்.',
-    maxStars ? (maxStars + ' நட்சத்திரங்களில் ' + info.starSum + ' நட்சத்திரங்கள்.') : ('நட்சத்திரங்கள் ' + info.starSum + '.'),
-    reviseLine,
-    'தயவுசெய்து இன்று மாலையில் இந்தப் புள்ளியை என்னுடன் கொஞ்சம் பேசுங்கள்.',
-    'நன்றி.'
-  ].join(' ');
-  var en = [
-    'Hello.',
-    'Today I practised with the Tamil Voice Tutor.',
-    info.cls.label.en + ', ' + info.sub.label.en + '.',
-    'Lesson ' + number + ': ' + info.lesson.title.en + '.',
-    'Score ' + info.correct + ' out of ' + info.total + '.',
-    maxStars ? ('Stars ' + info.starSum + ' out of ' + maxStars + '.') : ('Stars ' + info.starSum + '.'),
-    reviseEn
-  ].join(' ');
-  return { ta: ta, en: en, wa: ta + '\n\n' + en };
-}
-
 function finishLesson() {
   var session = state.tutor;
   var loc = locateLesson(session.lessonId);
@@ -3740,7 +3731,7 @@ function finishLesson() {
     var question = lesson.questions[index];
     revise.push({ index: index + 1, prompt: question.prompt, answer: question.answer });
   });
-  var summary = buildSummary({ cls: loc.cls, sub: loc.sub, lesson: lesson, correct: correct, total: total, starSum: starSum, revise: revise });
+  var summary = TVTCoach.parentReport({ cls: loc.cls, sub: loc.sub, lesson: lesson, results: results });
   state.recap = {
     cls: loc.cls,
     sub: loc.sub,
@@ -3769,6 +3760,10 @@ function finishLesson() {
   });
   state.view = 'recap';
   render();
+  /* speak the short Tamil report for the parent right away */
+  setTimeout(function () {
+    if (state.view === 'recap' && state.recap && state.recap.summary === summary) playSummary();
+  }, 400);
 }
 
 function playSummary() {
@@ -3789,11 +3784,9 @@ function playSummary() {
 }
 
 function shareSummary() {
+  /* the link opens WhatsApp with the text; the parent presses send. The app sends nothing. */
   if (!state.recap) return;
-  playSummary();
-  var url = 'https://wa.me/?text=' + encodeURIComponent(state.recap.summary.wa);
-  var popup = window.open(url, '_blank', 'noopener,noreferrer');
-  toast(popup ? ui('parentOpened') : ui('parentBlocked'));
+  toast(ui('parentOpened'));
 }
 
 function copySummary() {
@@ -3856,7 +3849,7 @@ function chooseClass(id) {
   for (i = 0; i < list.length; i++) {
     if (list[i].id === id) cls = list[i];
   }
-  if (!cls || (!showAllClasses() && cls.level !== 1)) return;
+  if (!cls || !classVisible(cls)) return;
   if (!classHasLessons(cls)) {
     state.emptyClass = id;
     render();
@@ -3873,7 +3866,7 @@ function chooseClass(id) {
 function chooseLesson(id) {
   var found = locateLesson(id);
   if (!found) return;
-  if (!showAllClasses() && found.cls.level !== 1) return;
+  if (!classVisible(found.cls)) return;
   state.classId = found.cls.id;
   state.subjectId = found.sub.id;
   state.emptyClass = '';
@@ -4318,6 +4311,20 @@ function tutorHtml() {
     debug + '</section>';
 }
 
+function reportHtml(recap) {
+  var rep = recap.summary || {};
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var strong = (rep.strong || []).map(function (x) { return '<li>' + esc(lang === 'en' ? x.en : x.ta) + '</li>'; }).join('');
+  var practise = (rep.practise || []).map(function (x) {
+    return '<li>' + esc(t(x.prompt)) + ' <b>' + esc(ui('answerIs')) + ': ' + esc(t(x.answer)) + '</b></li>';
+  }).join('');
+  return '<div class="report" id="parent-report">' +
+    '<div class="report-card covered"><h2>' + esc(ui('covered')) + '</h2><p>' + esc(rep.covered ? rep.covered[lang] : '') + '</p></div>' +
+    '<div class="report-card good"><h2>' + esc(ui('explainedWell')) + '</h2>' + (strong ? '<ul>' + strong + '</ul>' : '<p>' + esc(ui('noneYet')) + '</p>') + '</div>' +
+    '<div class="report-card practise"><h2>' + esc(ui('toPractise')) + '</h2>' + (practise ? '<ul>' + practise + '</ul>' : '<p>' + esc(ui('allClear')) + '</p>') + '</div>' +
+    '</div>';
+}
+
 function recapHtml() {
   var recap = state.recap;
   var tags = (recap.results || []).map(function (item, index) {
@@ -4339,9 +4346,9 @@ function recapHtml() {
     '<p class="score-label">' + esc(ui('score')) + '</p>' +
     '<div class="star-row">' + starsHtml(recap.rating) + '</div>' +
     '<div class="tag-row">' + tags + '</div></div>' +
-    (revise ? '<div class="revise-box"><p class="revise-head">' + esc(ui('revise')) + '</p><div class="revise-items">' + revise + '</div></div>' : '') +
+    reportHtml(recap) +
     '<div class="cta-stack">' +
-    '<button type="button" class="btn-wa" id="send-parent" data-action="send-parent">' + icon('wa') + '<span>' + esc(ui('send')) + '</span></button>' +
+    '<a class="btn-wa" id="send-parent" data-wa="1" href="' + esc(recap.summary.waUrl) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + '<span>' + esc(ui('send')) + '</span></a>' +
     '<button type="button" class="btn-secondary" id="play-summary" data-action="play-summary">' + icon('speaker') + '<span>' + esc(ui('play')) + '</span></button>' +
     '<details class="summary-text"><summary>' + esc(ui('readSummary')) + '</summary><p>' + esc(recap.summary.ta) + '</p><p>' + esc(recap.summary.en) + '</p></details>' +
     '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
@@ -4758,6 +4765,7 @@ function onTypeSubmit(event) {
 }
 
 function onClick(event) {
+  if (event.target.closest('a[data-wa]')) { shareSummary(); return; }
   var el = event.target.closest('[data-action]');
   if (!el) return;
   var action = el.getAttribute('data-action');
