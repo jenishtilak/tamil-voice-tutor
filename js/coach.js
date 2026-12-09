@@ -18,8 +18,12 @@
     if (!n) return true;
     if (/[0-9]/.test(n)) return false;
     var core = n.replace(/[^\p{L}\p{N}]/gu, '');
+    /* On a choice question a bare letter such as "b" is a real answer. */
+    if (core.length === 1 && letterHook && /^[a-eஅஆஇஈஉ]$/.test(core) && letterHook()) return false;
     return core.length < 2;
   }
+  var letterHook = null;
+  function setLetterHook(fn) { letterHook = typeof fn === 'function' ? fn : null; }
 
   function isDontKnow(text) {
     var n = normalize(text);
@@ -51,6 +55,7 @@
       return lang === 'en' ? 'Can you say a little more?' : 'இன்னும் கொஞ்சம் சொல்லுங்கள்.';
     }
     if (/[?？]$/.test(hint)) return hint;
+    if (question.type === 'mcq' || question.type === 'tf' || question.type === 'match') return hint;
     if (lang === 'en') return hint.replace(/[.]+$/, '') + '. Can you tell me?';
     return hint.replace(/[.]+$/, '') + ' இதைச் சொல்ல முடியுமா?';
   }
@@ -190,12 +195,14 @@
   function giveAnswer(question, matched, missed) {
     var answerTa = question.answer && (question.answer.ta || question.answer.en) || '';
     var answerEn = question.answer && (question.answer.en || question.answer.ta) || '';
+    var whyTa = question.explain && question.explain.ta ? ' ' + question.explain.ta : '';
+    var whyEn = question.explain && question.explain.en ? ' ' + question.explain.en : '';
     return withFeedback({
       action: 'answer',
       stars: matched.length ? 1 : 0,
       speech: lines(
-        'நல்ல முயற்சி. சரியான பதில், ' + answerTa + '. அடுத்த கேள்விக்குப் போகலாம்.',
-        'Good try. The answer is ' + answerEn + ". Let's go on."
+        'நல்ல முயற்சி. சரியான பதில், ' + answerTa + '.' + whyTa + ' அடுத்த கேள்விக்குப் போகலாம்.',
+        'Good try. The answer is ' + answerEn + '.' + whyEn + " Let's go on."
       ),
       matchedIds: matched,
       missedIds: missed,
@@ -223,6 +230,37 @@
     return obj.ta || obj.en || '';
   }
 
+  /* A brief answer is practised by the ideas that were missed, not by the whole model answer. */
+  function practiseAnswer(q, item) {
+    var answer = q && q.answer;
+    if (q && q.type === 'brief' && item && item.missedIds && item.missedIds.length) {
+      var ta = [];
+      var en = [];
+      (q.keyPoints || []).forEach(function (point) {
+        if (item.missedIds.indexOf(point.id) < 0 || !point.full) return;
+        ta.push(point.full.ta || point.full.en || '');
+        en.push(point.full.en || point.full.ta || '');
+      });
+      if (ta.length) return { ta: ta.join(' '), en: en.join(' ') };
+    }
+    return answer;
+  }
+
+  /* What a parent reads for an answer the child got right. A brief answer shows its idea words, not the long model answer. */
+  function strongAnswer(q, item) {
+    if (q && q.type === 'brief' && item && item.matchedIds && item.matchedIds.length) {
+      var ta = [];
+      var en = [];
+      (q.keyPoints || []).forEach(function (point) {
+        if (item.matchedIds.indexOf(point.id) < 0 || !point.label) return;
+        ta.push(point.label.ta || point.label.en || '');
+        en.push(point.label.en || point.label.ta || '');
+      });
+      if (ta.length) return { ta: ta.join(', '), en: en.join(', ') };
+    }
+    return q && q.answer;
+  }
+
   /* Parent report after a viva: what was covered, what the child explained well,
      what to practise. Plain templates from the lesson, so it works offline. */
   function parentReport(info) {
@@ -232,14 +270,21 @@
     var strong = [];
     var practise = [];
     var hinted = 0;
+    var ideasGot = 0;
+    var ideasTotal = 0;
     results.forEach(function (item, i) {
       var q = questions[i];
       if (!q) return;
       if (item.hinted || item.revealed) hinted += 1;
       if ((item.stars || 0) >= 2) {
-        strong.push({ index: i + 1, ta: pick(q.answer, 'ta'), en: pick(q.answer, 'en'), firstTry: (item.stars || 0) >= 3 });
+        var shown = strongAnswer(q, item);
+        strong.push({ index: i + 1, ta: pick(shown, 'ta'), en: pick(shown, 'en'), firstTry: (item.stars || 0) >= 3 });
       } else {
-        practise.push({ index: i + 1, prompt: q.prompt, answer: q.answer });
+        practise.push({ index: i + 1, prompt: q.stem || q.prompt, answer: practiseAnswer(q, item), points: item.points || null });
+      }
+      if (item.points && item.points.total) {
+        ideasGot += item.points.got || 0;
+        ideasTotal += item.points.total;
       }
     });
     var total = results.length;
@@ -262,11 +307,17 @@
       : 'Every question needed a little help today.';
     var practiseTa = practise.length
       ? 'பயிற்சி செய்ய வேண்டியது: ' + practise.slice(0, 2).map(function (x) {
+        if (x.points && x.points.total) {
+          return pick(x.prompt, 'ta') + ' (' + x.points.total + ' இல் ' + x.points.got + ' கருத்துகள்.) விட்டுப்போனவை: ' + pick(x.answer, 'ta');
+        }
         return pick(x.prompt, 'ta') + ' பதில், ' + pick(x.answer, 'ta') + '.';
       }).join(' ')
       : 'பயிற்சி: எல்லாம் தெளிவாக இருந்தது. மிக நன்று.';
     var practiseEn = practise.length
       ? 'To practise: ' + practise.slice(0, 2).map(function (x) {
+        if (x.points && x.points.total) {
+          return pick(x.prompt, 'en') + ' (' + x.points.got + ' of ' + x.points.total + ' ideas.) Missed: ' + pick(x.answer, 'en');
+        }
         return pick(x.prompt, 'en') + ' Answer: ' + pick(x.answer, 'en') + '.';
       }).join(' ')
       : 'To practise: nothing new, everything was clear.';
@@ -280,6 +331,7 @@
       'இன்று படித்தது: ' + coveredTa + '.',
       total + ' கேள்விகளில் ' + correct + ' கேள்விகளுக்கு உங்கள் பிள்ளை சரியாகப் பதில் சொன்னது.',
       maxStars ? (maxStars + ' நட்சத்திரங்களில் ' + starSum + ' நட்சத்திரங்கள்.') : '',
+      ideasTotal ? ('சுருக்கமான விடைகளில் ' + ideasTotal + ' கருத்துகளில் ' + ideasGot + ' கருத்துகளைச் சொன்னது.') : '',
       strongTa,
       practiseTa,
       practise.length ? 'இன்று மாலை இதைப் பற்றி உங்கள் பிள்ளையிடம் கேளுங்கள். நன்றி.' : 'நன்றி.'
@@ -289,6 +341,7 @@
       'Covered today: ' + coveredEn + '.',
       'Your child answered ' + correct + ' of ' + total + ' questions correctly.',
       maxStars ? ('Stars ' + starSum + ' out of ' + maxStars + '.') : '',
+      ideasTotal ? ('In the answers in brief, your child covered ' + ideasGot + ' of ' + ideasTotal + ' key ideas.') : '',
       strongEn,
       practiseEn,
       practise.length ? 'Please ask your child about this this evening. Thank you.' : 'Thank you.'
@@ -306,7 +359,9 @@
       total: total,
       starSum: starSum,
       maxStars: maxStars,
-      hinted: hinted
+      hinted: hinted,
+      ideasGot: ideasGot,
+      ideasTotal: ideasTotal
     };
   }
 
@@ -330,7 +385,22 @@
           ['ta', 'en'].forEach(function (lang) {
             var result = grade.gradeAnswer(q, q.answer[lang]);
             if (!result || (result.stars || 0) < 2) problems.push(id + ' ' + lang + ' answer does not grade');
+            if (q.type === 'brief' && result && (result.missedIds || []).length) problems.push(id + ' ' + lang + ' model answer misses key points');
           });
+          if (q.type === 'mcq' || q.type === 'tf' || q.type === 'match') {
+            var opts = q.options || [];
+            if (opts.length < 2) problems.push(id + ' options');
+            else if (typeof q.correct !== 'number' || !opts[q.correct]) problems.push(id + ' correct option');
+            else ['ta', 'en'].forEach(function (lang) {
+              if (!opts.every(function (o) { return o && o[lang]; })) problems.push(id + ' option text ' + lang);
+              if (opts[q.correct][lang] !== q.answer[lang]) problems.push(id + ' answer is not the correct option ' + lang);
+            });
+          }
+          if (q.type === 'brief') {
+            (q.keyPoints || []).forEach(function (point) {
+              if (!point.label || !point.label.ta || !point.label.en || !point.full || !point.full.ta || !point.full.en) problems.push(id + ' ' + point.id + ' idea text');
+            });
+          }
         });
       });
     });
@@ -347,11 +417,14 @@
 
   return {
     isBlankAnswer: isBlankAnswer,
+    setLetterHook: setLetterHook,
     isDontKnow: isDontKnow,
     guidingQuestion: guidingQuestion,
     planReply: planReply,
     parentReport: parentReport,
     classProblems: classProblems,
+    practiseAnswer: practiseAnswer,
+    strongAnswer: strongAnswer,
     classPlayable: classPlayable,
     youSaid: youSaid,
     appendHeard: appendHeard,

@@ -2370,3 +2370,150 @@ details.summary-text p {
 @media (prefers-reduced-motion: reduce) {
   .bl-star.is-wobble, .bl-star.is-reveal, .bl-end-sky span { animation: none; }
 }
+
+/* ==========================================================================
+   Textbook exercise types: Choose / True or False / Match options, and the
+   Answer in brief star field. Options follow the Read mode choose screen of
+   StudyBuddy (kicker tag, lettered cards, green glow and pop for right, red
+   shake for a miss) in this app's carbon, orange, gold and teal.
+   ========================================================================== */
+.q-main { min-width: 0; }
+.mq-q-tag {
+  display: inline-block;
+  margin: 0 0 6px;
+  color: var(--gold);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.q-card.is-typed .q-text { font-size: clamp(1.02rem, 4.2vw, 1.28rem); line-height: 1.4; }
+
+.opt-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.opt-grid.is-tf { grid-template-columns: 1fr 1fr; gap: 10px; }
+.opt-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(255, 244, 232, 0.08), rgba(255, 244, 232, 0.03));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
+}
+.opt-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--gold-border);
+  background: linear-gradient(145deg, rgba(255, 244, 232, 0.13), rgba(255, 244, 232, 0.05));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32), 0 0 14px rgba(251, 191, 36, 0.16);
+}
+.opt-card:active:not(:disabled) { transform: scale(0.98); }
+.opt-card:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.opt-badge {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 244, 232, 0.1);
+  border: 1px solid rgba(255, 244, 232, 0.2);
+  color: var(--gold);
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+.opt-text {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(0.92rem, 3.8vw, 1.02rem);
+  font-weight: 700;
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.opt-card.tf-true { border-color: var(--green-border); color: #86efac; background: linear-gradient(145deg, rgba(34, 197, 94, 0.16), rgba(21, 128, 61, 0.06)); }
+.opt-card.tf-false { border-color: var(--red-border); color: #fca5a5; background: linear-gradient(145deg, rgba(239, 68, 68, 0.16), rgba(185, 28, 28, 0.06)); }
+.opt-grid.is-tf .opt-card { justify-content: center; min-height: 58px; }
+.opt-grid.is-tf .opt-text { flex: none; font-size: 1.1rem; font-weight: 900; }
+.opt-card.is-used { opacity: 0.4; cursor: default; }
+.opt-card:disabled { cursor: default; }
+.opt-card.correct {
+  background: linear-gradient(145deg, rgba(46, 204, 113, 0.3), rgba(39, 174, 96, 0.16)) !important;
+  border-color: #2ecc71 !important;
+  color: var(--ink) !important;
+  box-shadow: 0 0 24px rgba(46, 204, 113, 0.45) !important;
+  animation: opt-pop 0.35s ease forwards;
+}
+.opt-card.correct .opt-badge { background: #2ecc71; border-color: #2ecc71; color: #0d1e13; }
+.opt-card.wrong {
+  background: rgba(231, 76, 60, 0.18) !important;
+  border-color: #e74c3c !important;
+  color: var(--ink-secondary) !important;
+  opacity: 0.7;
+}
+.opt-card.wrong.is-new { animation: opt-shake 0.35s ease; }
+.opt-card.wrong .opt-badge { background: #e74c3c; border-color: #e74c3c; color: #fff; }
+@keyframes opt-pop { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+@keyframes opt-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.opt-msg {
+  margin: 0;
+  min-height: 1.3em;
+  text-align: center;
+  color: #ff8fa3;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.opt-msg.is-good { color: #7cffb2; }
+.fx-banner {
+  position: fixed;
+  z-index: 80;
+  transform: translateX(-50%);
+  color: #7cffb2;
+  font-size: 1.5rem;
+  font-weight: 900;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  animation: bl-float 1s ease-out forwards;
+}
+.bl-spark.fx-fixed { position: fixed; z-index: 80; }
+
+/* Answer in brief: stars in the Answer Blaster look, one per key point. */
+.br-field { margin: 0; }
+.br-star { animation: br-bob 3.4s ease-in-out infinite; }
+@keyframes br-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.bl-star.br-hit {
+  animation: none;
+  opacity: 0.95;
+  border-color: var(--teal);
+  box-shadow: 0 0 16px rgba(45, 212, 191, 0.35);
+  background: radial-gradient(circle at 20% 30%, rgba(45, 212, 191, 0.3), rgba(27, 23, 20, 0.92) 70%);
+}
+.bl-star.br-hit .bl-star-glyph {
+  color: #04211c;
+  background: radial-gradient(circle at 35% 30%, #99f6e4, var(--teal) 55%, #0f9d8c);
+  box-shadow: 0 0 12px rgba(45, 212, 191, 0.7);
+}
+.dots.dots-many { gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 62%; row-gap: 4px; }
+.dots.dots-many i { width: 8px; height: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .br-star, .opt-card.correct, .opt-card.wrong.is-new { animation: none; }
+}

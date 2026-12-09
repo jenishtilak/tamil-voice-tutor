@@ -95,6 +95,14 @@ var COPY = {
     blasterDone: 'Blaster complete!',
     blasterReport: 'See the parent report',
     blasterRight: 'Right answers',
+    optNotQuite: 'Not quite. Try another option.',
+    optCorrect: 'Correct! ✓',
+    optGreat: '✨ Great job!',
+    optTapNudge: 'Not sure? Tap one.',
+    ideasLabel: 'Ideas',
+    briefSay: 'Say what you know. Each star is one idea.',
+    briefTap: 'Tap a star to see that idea.',
+    briefAll: 'All ideas covered!',
     builtWith: 'Built with Wispr Flow'
   },
   ta: {
@@ -189,6 +197,14 @@ var COPY = {
     blasterDone: 'Blaster முடிந்தது!',
     blasterReport: 'பெற்றோர் அறிக்கையைப் பார்',
     blasterRight: 'சரியான பதில்கள்',
+    optNotQuite: 'சரியில்லை. வேறொரு விடையை முயலுங்கள்.',
+    optCorrect: 'சரி! ✓',
+    optGreat: '✨ அருமை!',
+    optTapNudge: 'தெரியவில்லையா? ஒன்றைத் தட்டுங்கள்.',
+    ideasLabel: 'கருத்துகள்',
+    briefSay: 'தெரிந்ததைச் சொல்லுங்கள். ஒவ்வொரு நட்சத்திரமும் ஒரு கருத்து.',
+    briefTap: 'நட்சத்திரத்தைத் தட்டினால் அந்தக் கருத்து தெரியும்.',
+    briefAll: 'எல்லாக் கருத்துகளும் சொல்லியாயிற்று!',
     builtWith: 'Built with Wispr Flow'
   }
 };
@@ -1085,7 +1101,8 @@ function showVoiceBanner() {
 
 function speakQuestion(question, opts) {
   if (!question) return Promise.resolve();
-  return say({ ta: question.prompt.ta, en: question.prompt.en }, opts || { rate: 0.92 });
+  var used = state.view === 'tutor' && state.tutor ? state.tutor.matchUsed : [];
+  return say(TVTExercise.spokenFor(question, { used: used || [] }), opts || { rate: 0.92 });
 }
 
 function clearListenTimers() {
@@ -1153,7 +1170,8 @@ function beginCapture() {
   var loudStreak = 0;
   var floorRms = 0;
   var maxTimer = null;
-  var MAX_SPEECH_MS = 6500;
+  var capQuestion = activeQuestion();
+  var MAX_SPEECH_MS = capQuestion && TVTExercise.isBrief(capQuestion) ? 25000 : 6500;
   var CALIBRATE_MS = 400;
   function clearMax() {
     if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
@@ -1252,7 +1270,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209c';
+    tag.src = 'js/whisper.js?v=vivamain-20261209d';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2191,6 +2209,7 @@ function buildChoices(lesson, question) {
   var pool = [];
   (lesson.questions || []).forEach(function (other) {
     if (other.id === question.id) return;
+    if ((other.type || '') !== (question.type || '')) return;
     var text = answerText(other);
     if (!text || seen[text.toLowerCase()]) return;
     var wrong = true;
@@ -2216,6 +2235,7 @@ function ensureChoices(session, loc, question) {
 }
 
 function choicesHtml(session, loc, question) {
+  if (TVTExercise.isOptionType(question) || TVTExercise.isBrief(question)) return '';
   var wanted = (session.choices && session.choices.qid === question.id) || (session.attempt || 0) >= 1;
   if (!wanted || session.phase !== 'ask') return '';
   var set = ensureChoices(session, loc, question);
@@ -3410,6 +3430,18 @@ async function submitAnswer(text, alts) {
     best.raw = String(text || '').trim();
     noteStt('grade heard="' + best.raw + '" q=' + (question.id || '') + ' stars=' + (best.stars || 0));
     logGrade(best);
+    var optionPick = null;
+    if (state.view === 'tutor' && TVTExercise.isOptionType(question)) {
+      optionPick = pickedOption(question, text, alts);
+      if (optionPick.index >= 0) {
+        best = TVTExercise.gradeChoice(question, optionPick.index);
+        best.raw = optionPick.tapped ? TVTExercise.optionLabel(question, optionPick.index, state.lang) : String(text || '').trim();
+        /* a bare letter such as "b" is a real answer here, so show it with its option */
+        if (TVTCoach.isBlankAnswer(best.raw)) best.raw = TVTExercise.letterOf(optionPick.index, state.lang) + ', ' + TVTExercise.optionLabel(question, optionPick.index, state.lang);
+        best.optionIndex = optionPick.index;
+        noteStt('option ' + optionPick.via + ' -> ' + optionPick.index);
+      }
+    }
     var blasterMatch = null;
     if (state.view === 'blaster') {
       blasterMatch = blasterMatchHeard(best.raw, alts);
@@ -3417,7 +3449,7 @@ async function submitAnswer(text, alts) {
     }
     var early = TVTListen.isEarlyFragment({
       text: best.raw,
-      stars: best.stars || 0,
+      stars: optionPick && optionPick.index >= 0 ? Math.max(best.stars || 0, 2) : (best.stars || 0),
       firstOfTurn: state.firstResultOfTurn !== false,
       retried: !!state.earlyRetried,
       resultAt: Date.now(),
@@ -3438,6 +3470,14 @@ async function submitAnswer(text, alts) {
       whisperLib().runDeferredBenchmark();
     }
     if (state.view === 'tutor') {
+      if (optionPick && optionPick.index < 0) {
+        handleOptionUnclear(best.raw);
+        return;
+      }
+      if (TVTExercise.isBrief(question)) {
+        handleBriefAnswer(best.raw, alts);
+        return;
+      }
       handleTutorAnswer(best);
       return;
     }
@@ -3493,6 +3533,14 @@ function handleTutorAnswer(best) {
   clearHeard();
   var transcript = best && best.raw ? best.raw : '';
   if (TVTCoach.isBlankAnswer(transcript)) return;
+  var isOption = TVTExercise.isOptionType(question);
+  if (isOption) {
+    session.optUnclear = 0;
+    if (typeof best.optionIndex === 'number' && best.optionIndex !== question.correct) {
+      session.optTried = (session.optTried || []).concat([best.optionIndex]);
+      session.optLast = best.optionIndex;
+    }
+  }
   var plan = TVTCoach.planReply({
     question: question,
     transcript: transcript,
@@ -3535,6 +3583,7 @@ function handleTutorAnswer(best) {
     if (expect) state.saidAnswer = (state.lang === 'en' ? 'Answer' : 'பதில்') + ': ' + expect;
   }
   state.busy = false;
+  if (isOption) session.optMsg = kind === 'correct' ? 'optGreat' : kind === 'hint' ? 'optNotQuite' : '';
   state.hearFlash = kind === 'correct' ? 'yes' : kind === 'answer' ? 'answer' : 'hint';
   if (kind === 'correct') playHud('correct');
   applyMicMode();
@@ -3562,6 +3611,7 @@ function handleTutorAnswer(best) {
     session.phase = 'feedback';
     session.last = { stars: plan.stars, raw: transcript, matchedIds: plan.matchedIds, missedIds: plan.missedIds };
     render();
+    if (isOption) optionFeedbackFx(kind === 'correct');
     say(plan.speech).then(function (info) {
       if (!info || info.ignored || token !== state.speakGen || state.view !== 'tutor') return;
       lockAndContinue(plan.stars, transcript, plan);
@@ -3618,14 +3668,20 @@ function maybeCoach(question, transcript, plan) {
 function lockAndContinue(stars, transcript, plan) {
   var session = state.tutor;
   var lesson = locateLesson(session.lessonId).lesson;
-  session.results.push({
+  var doneQuestion = lesson.questions[session.index];
+  var item = {
     stars: stars,
     raw: transcript,
     matchedIds: plan.matchedIds || [],
     missedIds: plan.missedIds || [],
     hinted: !!session.hintUsed,
     revealed: !!plan.revealed
-  });
+  };
+  if (plan.points) item.points = plan.points;
+  session.results.push(item);
+  if (doneQuestion && doneQuestion.type === 'match') {
+    session.matchUsed = (session.matchUsed || []).concat([doneQuestion.correct]);
+  }
   if (session.results.length >= lesson.questions.length) {
     finishLesson();
     return;
@@ -3653,9 +3709,19 @@ function askCurrentQuestion() {
   state.saidMode = '';
   state.saidAnswer = '';
   clearHeard();
+  session.optTried = [];
+  session.optLast = -1;
+  session.optMsg = '';
+  session.optUnclear = 0;
+  session.briefShown = [];
+  session.briefOver = false;
+  session.brief = TVTExercise.isBrief(question) ? TVTExercise.briefNew() : null;
+  if (question.type !== 'match') session.matchUsed = [];
+  if (!session.matchUsed) session.matchUsed = [];
+  state.tapOption = null;
   session.chat = [{ role: 'tutor', text: t(question.prompt) }];
   render();
-  sayThenListen({ ta: question.prompt.ta, en: question.prompt.en }, { rate: 0.92 });
+  sayThenListen(TVTExercise.spokenFor(question, { used: session.matchUsed }), { rate: 0.92 });
 }
 
 function applyQuizAnswer(best) {
@@ -3769,7 +3835,7 @@ function finishLesson() {
   results.forEach(function (item, index) {
     if (item.stars >= 2) return;
     var question = lesson.questions[index];
-    revise.push({ index: index + 1, prompt: question.prompt, answer: question.answer });
+    revise.push({ index: index + 1, prompt: question.stem || question.prompt, answer: TVTCoach.practiseAnswer(question, item), points: item.points || null });
   });
   var summary = TVTCoach.parentReport({ cls: loc.cls, sub: loc.sub, lesson: lesson, results: results });
   state.recap = {
@@ -4039,7 +4105,8 @@ function startQuiz() {
   var lesson = currentBundle().lesson;
   state.quiz = freshAskSession(!TVTSpeech.recognitionSupported());
   state.quiz.lessonId = lesson.id;
-  state.quiz.queue = shuffle(lesson.questions);
+  state.quiz.queue = shuffle(lesson.questions.filter(TVTExercise.gameOk));
+  if (!state.quiz.queue.length) { state.quiz = null; goHome(); return; }
   state.quiz.cursor = 0;
   state.quiz.score = 0;
   state.quiz.streak = 0;
@@ -4113,7 +4180,18 @@ function onNext() {
   stopListening();
   var lesson = locateLesson(session.lessonId).lesson;
   if (session.results.length === session.index) {
-    session.results.push({ stars: 0, raw: '', skipped: true, matchedIds: [], missedIds: [] });
+    var skipped = { stars: 0, raw: '', skipped: true, matchedIds: [], missedIds: [] };
+    var skipQ = lesson.questions[session.index];
+    if (skipQ && TVTExercise.isBrief(skipQ) && session.brief && session.brief.hit.length) {
+      skipped.stars = TVTExercise.briefStars(session.brief, skipQ);
+      skipped.matchedIds = session.brief.hit.slice();
+      skipped.missedIds = TVTExercise.briefLeft(session.brief, skipQ);
+      skipped.points = { got: session.brief.hit.length, total: TVTExercise.briefTotal(skipQ) };
+    } else if (skipQ && TVTExercise.isBrief(skipQ)) {
+      skipped.missedIds = (skipQ.keyPoints || []).map(function (point) { return point.id; });
+      skipped.points = { got: 0, total: TVTExercise.briefTotal(skipQ) };
+    }
+    session.results.push(skipped);
   }
   if (session.results.length >= lesson.questions.length) {
     finishLesson();
@@ -4339,9 +4417,12 @@ function tutorHtml() {
     : '';
   return '<section class="lesson"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
-    '<div class="progress-row"><p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots" aria-hidden="true">' + dots + '</div></div>' +
-    '<div class="q-card"><p class="q-text">' + esc(t(question.prompt)) + '</p>' +
+    '<div class="progress-row"><p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots' + (total > 12 ? ' dots-many' : '') + '" aria-hidden="true">' + dots + '</div></div>' +
+    '<div class="q-card' + (TVTExercise.isTyped(question) ? ' is-typed' : '') + '"><div class="q-main">' +
+    (TVTExercise.isTyped(question) ? '<p class="mq-q-tag">' + esc(TVTExercise.kindLabel(question, state.lang)) + '</p>' : '') +
+    '<p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
+    exerciseHtml(session, question) +
     hint +
     '<div class="mic-wrap" id="mic-wrap" data-hear="wait">' +
     '<div class="mic-head"><div class="bot-slot">' + faceMarkup() + '</div>' +
@@ -4351,7 +4432,7 @@ function tutorHtml() {
     '<div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
     saidHtml() +
     choicesHtml(session, loc, question) +
-    typeHtml() +
+    (TVTExercise.isOptionType(question) ? '' : typeHtml()) +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + icon('bulb') + '<span>' + esc(ui('hint')) + '</span></button>' +
     '<button type="button" class="linkish" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon('chevron') + '</button></div>' +
     debug + '</section>';
@@ -4362,6 +4443,9 @@ function reportHtml(recap) {
   var lang = state.lang === 'en' ? 'en' : 'ta';
   var strong = (rep.strong || []).map(function (x) { return '<li>' + esc(lang === 'en' ? x.en : x.ta) + '</li>'; }).join('');
   var practise = (rep.practise || []).map(function (x) {
+    if (x.points && x.points.total) {
+      return '<li>' + esc(t(x.prompt)) + ' <em>(' + esc(ui('ideasLabel') + ' ' + x.points.got + '/' + x.points.total) + ')</em> <b>' + esc(t(x.answer)) + '</b></li>';
+    }
     return '<li>' + esc(t(x.prompt)) + ' <b>' + esc(ui('answerIs')) + ': ' + esc(t(x.answer)) + '</b></li>';
   }).join('');
   return '<div class="report" id="parent-report">' +
@@ -4456,6 +4540,309 @@ function quizEndHtml() {
 }
 
 /* ==========================================================================
+   Textbook exercise types (js/exercise.js has the rules).
+   Choose / True or False / Match: plain answer options, tap or say them.
+   Answer in brief: the Answer Blaster look, one star per key point.
+   ========================================================================== */
+
+/* Lets a one-letter answer such as "b" through on a choice question (see coach.isBlankAnswer). */
+TVTCoach.setLetterHook(function () {
+  var q = state.view === 'tutor' ? activeQuestion() : null;
+  return !!(q && TVTExercise.isOptionType(q));
+});
+
+function pickedOption(question, text, alts) {
+  var session = state.tutor;
+  if (state.tapOption != null) {
+    var tapped = state.tapOption;
+    state.tapOption = null;
+    return { index: tapped, via: 'tap', tapped: true };
+  }
+  var heard = [text].concat(alts || []).concat(state.interimHeard || []);
+  if (state.lastInterim) heard.push(state.lastInterim);
+  var found = TVTExercise.matchOption(question, heard, (session && session.matchUsed) || []);
+  return found;
+}
+
+function pickOption(index) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (state.view !== 'tutor' || !session || !question || !TVTExercise.isOptionType(question)) return;
+  if (session.phase !== 'ask' || state.busy) return;
+  if ((session.optTried || []).indexOf(index) >= 0 || (session.matchUsed || []).indexOf(index) >= 0) return;
+  state.tapOption = index;
+  state.gradedThisTurn = false;
+  submitAnswer(TVTExercise.optionLabel(question, index, state.lang), []);
+}
+
+/* The child spoke, but no option matched. Not a miss, until it happens three times. */
+function handleOptionUnclear(raw) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  state.gradedThisTurn = false;
+  state.busy = false;
+  if (!session || !question) return;
+  if (TVTCoach.isBlankAnswer(raw)) { showHeardLine('catch'); return; }
+  session.optUnclear = (session.optUnclear || 0) + 1;
+  if (TVTCoach.isDontKnow(raw) || session.optUnclear >= TVTExercise.MAX_UNCLEAR) {
+    session.optUnclear = 0;
+    state.gradedThisTurn = true;
+    state.busy = true;
+    var miss = TVTExercise.gradeChoice(question, -1);
+    miss.raw = raw;
+    handleTutorAnswer(miss);
+    return;
+  }
+  var line = TVTExercise.noOptionSpeech(question);
+  session.chat = TVTCoach.appendHeard(session.chat, raw, state.lang, bubbleText(line));
+  session.optMsg = session.optUnclear >= TVTExercise.NUDGE_AFTER ? 'optTapNudge' : '';
+  state.saidText = '';
+  state.saidMode = '';
+  render();
+  sayThenListen(line);
+}
+
+function optionsHtml(session, question) {
+  var type = TVTExercise.typeOf(question);
+  var tried = session.optTried || [];
+  var used = session.matchUsed || [];
+  var locked = session.phase === 'feedback';
+  var cards = (question.options || []).map(function (option, i) {
+    var cls = '';
+    if (type === 'tf') cls += i === 0 ? ' tf-true' : ' tf-false';
+    if (used.indexOf(i) >= 0) cls += ' is-used';
+    if (tried.indexOf(i) >= 0) cls += ' wrong' + (session.optLast === i ? ' is-new' : '');
+    if (locked && i === question.correct) cls += ' correct';
+    var off = locked || used.indexOf(i) >= 0 || tried.indexOf(i) >= 0;
+    var badge = type === 'tf'
+      ? (state.lang === 'en' ? (i === 0 ? 'T' : 'F') : (i === 0 ? 'ச' : 'த'))
+      : TVTExercise.letterOf(i, state.lang === 'en' ? 'en' : 'ta');
+    return '<button type="button" class="opt-card' + cls + '" id="opt-' + i + '" data-action="pick-option" data-i="' + i + '"' +
+      (off ? ' disabled aria-disabled="true"' : '') + '>' +
+      '<span class="opt-badge" aria-hidden="true">' + esc(badge) + '</span>' +
+      '<span class="opt-text">' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span></button>';
+  }).join('');
+  return '<div class="opt-grid' + (type === 'tf' ? ' is-tf' : '') + '" id="opt-grid" role="group" aria-label="' + esc(TVTExercise.kindLabel(question, state.lang)) + '">' + cards + '</div>' +
+    '<p class="opt-msg' + (session.optMsg === 'optGreat' ? ' is-good' : '') + '" id="opt-msg" role="status">' + esc(session.optMsg ? ui(session.optMsg) : '') + '</p>';
+}
+
+/* Right: green glow, a pop, sparkles and "Correct!". Reveal: the right card just glows. */
+function optionFeedbackFx(good) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question) return;
+  var node = document.getElementById('opt-' + question.correct);
+  if (!node) return;
+  if (!good) return;
+  var r = node.getBoundingClientRect();
+  burstAt(r.left + r.width / 2, r.top + r.height / 2);
+  var banner = document.createElement('div');
+  banner.className = 'fx-banner';
+  banner.textContent = ui('optCorrect');
+  banner.style.left = (r.left + r.width / 2) + 'px';
+  banner.style.top = (r.top - 6) + 'px';
+  document.body.appendChild(banner);
+  setTimeout(function () { banner.remove(); }, 1000);
+  blasterSfx('pop');
+}
+
+function burstAt(x, y) {
+  var cols = ['#fbbf24', '#f26522', '#2dd4bf', '#faf4ec'];
+  var n;
+  for (n = 0; n < 14; n++) {
+    var sp = document.createElement('div');
+    sp.className = 'bl-spark fx-fixed' + (n % 3 === 0 ? ' is-star' : '');
+    sp.textContent = n % 3 === 0 ? '★' : '';
+    sp.style.left = x + 'px';
+    sp.style.top = y + 'px';
+    sp.style.color = cols[n % 4];
+    if (n % 3) sp.style.background = cols[n % 4];
+    document.body.appendChild(sp);
+    var a = n / 14 * Math.PI * 2;
+    var d = 34 + Math.random() * 40;
+    if (sp.animate) {
+      var anim = sp.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d).toFixed(1) + 'px),calc(-50% + ' + (Math.sin(a) * d).toFixed(1) + 'px)) scale(.4)', opacity: 0 }
+      ], { duration: 650, easing: 'ease-out' });
+      anim.onfinish = (function (el) { return function () { el.remove(); }; })(sp);
+    } else {
+      setTimeout((function (el) { return function () { el.remove(); }; })(sp), 650);
+    }
+  }
+}
+
+/* ---- Answer in brief: the star field ---- */
+function briefFieldHtml(session, question) {
+  var b = session.brief || (session.brief = TVTExercise.briefNew());
+  var shown = session.briefShown || [];
+  var points = question.keyPoints || [];
+  var n = points.length;
+  var other = state.lang === 'en' ? 'ta' : 'en';
+  var rows = Math.ceil(n / 2);
+  var height = rows * 58 + 62;
+  var stars = points.map(function (point, i) {
+    var row = Math.floor(i / 2);
+    var alone = n % 2 === 1 && i === n - 1;
+    var x = alone ? 0.5 : (i % 2 ? 1 : 0);
+    var hit = shown.indexOf(point.id) >= 0;
+    var open = !hit && b.hit.indexOf(point.id) < 0;
+    var cls = '';
+    if (hit) cls = ' br-hit';
+    else if (open && (b.tapped.indexOf(point.id) >= 0 || session.briefOver)) cls = ' is-reveal';
+    var main = t(point.label);
+    var sub = TVTBlaster.pick(point.label, other);
+    return '<button type="button" class="bl-star br-star' + cls + '" id="bl-' + esc(point.id) + '" data-action="brief-star" data-id="' + esc(point.id) + '"' +
+      ' style="left:calc((100% - var(--tw)) * ' + x + ');top:' + (8 + row * 58) + 'px;animation-delay:' + (-i * 0.6).toFixed(1) + 's"' +
+      ' aria-label="' + esc(main) + '">' +
+      '<span class="bl-star-glyph" aria-hidden="true">' + (hit ? '✓' : '★') + '</span>' +
+      '<span class="bl-star-text"><b>' + esc(main) + '</b>' + (sub && sub !== main ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
+  }).join('');
+  return '<div class="bl-field br-field" id="bl-field" style="--tw:47%;height:' + height + 'px">' + stars +
+    '<div class="bl-ship" id="bl-ship" aria-hidden="true">🚀</div></div>' +
+    '<p class="bl-note' + (shown.length ? ' is-on' : '') + '" id="br-note" role="status">' + esc(ui('ideasLabel') + ': ' + shown.length + ' / ' + n) +
+    ' · ' + esc(shown.length === n ? ui('briefAll') : ui('briefTap')) + '</p>';
+}
+
+function exerciseHtml(session, question) {
+  if (TVTExercise.isOptionType(question)) return optionsHtml(session, question);
+  if (TVTExercise.isBrief(question)) return briefFieldHtml(session, question);
+  return '';
+}
+
+/* Fire at each newly covered star, one after another. DOM only (the mic may be about to open). */
+function animateBriefHits(ids, question) {
+  var session = state.tutor;
+  (ids || []).forEach(function (id, i) {
+    setTimeout(function () {
+      if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
+      var node = document.getElementById('bl-' + id);
+      if (!node) return;
+      blasterFire(id);
+      setTimeout(function () {
+        if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
+        blasterBurst(id, '+1');
+        blasterSfx('pop');
+        setTimeout(function () {
+          node.classList.remove('is-pop');
+          node.classList.add('br-hit');
+          var glyph = node.querySelector('.bl-star-glyph');
+          if (glyph) glyph.textContent = '✓';
+          session.briefShown = (session.briefShown || []).concat([id]);
+          var note = document.getElementById('br-note');
+          if (note) {
+            var total = TVTExercise.briefTotal(question);
+            note.textContent = ui('ideasLabel') + ': ' + session.briefShown.length + ' / ' + total + ' · ' +
+              (session.briefShown.length === total ? ui('briefAll') : ui('briefTap'));
+            note.classList.add('is-on');
+          }
+        }, 520);
+      }, 140);
+    }, 120 + i * 620);
+  });
+}
+
+function briefPlan(question, b, st) {
+  var left = TVTExercise.briefLeft(b, question);
+  return {
+    stars: TVTExercise.briefStars(b, question),
+    matchedIds: b.hit.slice(),
+    missedIds: (question.keyPoints || []).map(function (point) { return point.id; }).filter(function (id) { return b.hit.indexOf(id) < 0; }),
+    revealed: st === 'reveal',
+    points: { got: b.hit.length, total: TVTExercise.briefTotal(question) },
+    left: left
+  };
+}
+
+function briefFinish(question, transcript, speech, st) {
+  var session = state.tutor;
+  var b = session.brief;
+  var plan = briefPlan(question, b, st);
+  session.hintUsed = b.tries > 1;
+  session.briefOver = true;
+  session.phase = 'feedback';
+  session.last = { stars: plan.stars, raw: transcript, matchedIds: plan.matchedIds, missedIds: plan.missedIds };
+  var token = state.speakGen;
+  var line = session.chat.length ? session.chat[session.chat.length - 1] : null;
+  if (line && line.role === 'tutor') line.stars = plan.stars;
+  return function () {
+    say(speech).then(function (info) {
+      if (!info || info.ignored || token !== state.speakGen || state.view !== 'tutor') return;
+      lockAndContinue(plan.stars, transcript, plan);
+    });
+  };
+}
+
+function handleBriefAnswer(raw, alts) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  state.busy = false;
+  if (!session || !question) return;
+  if (TVTCoach.isBlankAnswer(raw)) { state.gradedThisTurn = false; showHeardLine('catch'); return; }
+  clearHeard();
+  var b = session.brief || (session.brief = TVTExercise.briefNew());
+  session.briefShown = b.hit.slice();
+  var res = TVTExercise.briefHear(b, question, raw, gradeExtras(alts));
+  var st = TVTExercise.briefState(b, question);
+  var kind = st === 'full' ? 'full' : st === 'reveal' ? 'reveal' : 'more';
+  var speech = TVTExercise.briefSpeech(kind, b, question, res.newly);
+  noteStt('brief heard="' + raw + '" new=' + res.newly.join(',') + ' got=' + b.hit.length + '/' + TVTExercise.briefTotal(question) + ' state=' + (st || 'more'));
+  session.chat = TVTCoach.appendHeard(session.chat, raw, state.lang, bubbleText(speech));
+  state.saidAnswer = '';
+  if (st) { state.saidText = raw; state.saidMode = 'final'; }
+  else {
+    state.saidText = ''; state.saidMode = ''; state.saidAt = 0; state.lastInterim = ''; state.interimHeard = [];
+    state.draftAnswer = ''; state.accumulated = ''; state.finals = []; state.interimOnly = '';
+  }
+  state.hearFlash = res.newly.length ? 'yes' : 'hint';
+  if (res.newly.length) playHud('correct');
+  setTimeout(function () {
+    if (state.hearFlash === 'yes' || state.hearFlash === 'hint') state.hearFlash = '';
+    applyMicMode();
+  }, 1200);
+  var go = null;
+  if (st) {
+    go = briefFinish(question, b.said.join(' '), speech, st);
+  } else {
+    session.phase = 'ask';
+    session.hintUsed = false;
+  }
+  render();
+  animateBriefHits(res.newly, question);
+  if (st) {
+    var lastHit = res.newly.length;
+    setTimeout(go, lastHit ? Math.min(lastHit * 620, 1300) : 0);
+    return;
+  }
+  sayThenListen(speech);
+}
+
+/* A tap on a star shows that idea (read out, not counted as said). */
+function tapBriefStar(id) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (state.view !== 'tutor' || !session || !question || !TVTExercise.isBrief(question)) return;
+  if (session.phase !== 'ask' || state.busy) return;
+  var b = session.brief || (session.brief = TVTExercise.briefNew());
+  if (!TVTExercise.briefTap(b, question, id)) return;
+  releaseRecognizer().then(function () {
+    var st = TVTExercise.briefState(b, question);
+    if (st) {
+      var speech = TVTExercise.briefSpeech('reveal', b, question, []);
+      var go = briefFinish(question, b.said.join(' '), speech, 'reveal');
+      session.briefShown = b.hit.slice();
+      render();
+      go();
+      return;
+    }
+    var node = document.getElementById('bl-' + id);
+    if (node) node.classList.add('is-reveal');
+    blasterSfx('reveal');
+    sayThenListen(TVTExercise.briefSpeech('tap', b, question, [id]));
+  });
+}
+
+/* ==========================================================================
    Answer Blaster. A short voice game on the current lesson (look and feel
    from Word Blaster on joshistudies.in: night sky, rocket, gold beam,
    sparkles). Logic and rules live in js/blaster.js; this part draws it and
@@ -4510,7 +4897,7 @@ function blasterPool(lessonId) {
   var pool = [];
   (loc.cls.subjects || []).forEach(function (sub) {
     (sub.lessons || []).forEach(function (lesson) {
-      if (lesson.id !== lessonId) pool = pool.concat(lesson.questions || []);
+      if (lesson.id !== lessonId) pool = pool.concat((lesson.questions || []).filter(TVTExercise.gameOk));
     });
   });
   return pool;
@@ -4558,6 +4945,10 @@ function startBlaster(lessonId) {
     }
   }
   var lesson = currentBundle() && currentBundle().lesson;
+  if (lesson && lesson.questions) {
+    /* only questions that work as a spoken answer (options, true/false, match and brief have their own screens) */
+    lesson = Object.assign({}, lesson, { questions: lesson.questions.filter(TVTExercise.gameOk) });
+  }
   if (!lesson || !lesson.questions || !lesson.questions.length) { goHome(); return; }
   if (state.recap && state.recap.tick) clearInterval(state.recap.tick);
   var session = freshAskSession(!TVTSpeech.recognitionSupported());
@@ -5418,6 +5809,8 @@ function onClick(event) {
   if (action === 'play-rec') { playLastRecording(); return; }
   if (action === 'retry-rec') { retryRecognition(); return; }
   if (action === 'choose-answer') { pickChoice(Number(el.getAttribute('data-i'))); return; }
+  if (action === 'pick-option') { pickOption(Number(el.getAttribute('data-i'))); return; }
+  if (action === 'brief-star') { tapBriefStar(el.getAttribute('data-id')); return; }
   if (action === 'gate-start') { gateStart(); return; }
   if (action === 'gate-type') { gateType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }

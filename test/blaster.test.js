@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const blaster = require('../js/blaster.js');
 const grade = require('../js/grade.js');
+const exercise = require('../js/exercise.js');
 const content = require('../data/content.json');
 
 const root = path.join(__dirname, '..');
@@ -19,7 +20,10 @@ function lessons() {
   const list = [];
   content.classes.forEach(function (cls) {
     cls.subjects.forEach(function (sub) {
-      sub.lessons.forEach(function (lesson) { list.push(lesson); });
+      /* the game gets only the questions that work as a spoken answer (the app does the same) */
+      sub.lessons.forEach(function (lesson) {
+        list.push(Object.assign({}, lesson, { questions: lesson.questions.filter(exercise.gameOk) }));
+      });
     });
   });
   return list;
@@ -280,7 +284,7 @@ test('app: Answer Blaster on the selection screen and the recap, named Answer Bl
   assert.match(app, /blaster: 'Answer Blaster'/);
   assert.match(app, /if \(action === 'blaster'\) \{ startBlaster\(el\.getAttribute\('data-lesson'\)\); return; \}/);
   assert.doesNotMatch(app + css, /shooter|Shooter|gun|kill/);
-  assert.match(html, /js\/blaster\.js\?v=vivamain-20261209c/);
+  assert.match(html, /js\/blaster\.js\?v=vivamain-20261209d/);
   assert.ok(html.indexOf('js/blaster.js') < html.indexOf('js/app.js'));
 });
 

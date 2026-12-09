@@ -25,10 +25,12 @@ test('lesson bank matches the hackathon brief', function () {
   const c9 = content.classes.find(function (cls) { return cls.id === 'c9'; });
   assert.ok(c9);
   assert.equal(c9.subjects.length, 1);
-  assert.equal(c9.subjects[0].lessons.length, 3);
-  c9.subjects[0].lessons.forEach(function (lesson) {
+  assert.equal(c9.subjects[0].lessons.length, 4);
+  c9.subjects[0].lessons.slice(0, 3).forEach(function (lesson) {
     assert.equal(lesson.questions.length, 5, lesson.id);
   });
+  /* lesson 4 is the History Unit 1 exercise (26 textbook questions, see test/history-unit1.test.js) */
+  assert.equal(c9.subjects[0].lessons[3].id, 'c9-ss-l4');
   const levels = content.classes.map(function (cls) { return cls.level; });
   assert.deepEqual(levels, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
