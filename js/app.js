@@ -1222,7 +1222,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209a';
+    tag.src = 'js/whisper.js?v=vivamain-20261209b';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4616,13 +4616,12 @@ function gateStart() {
     try { startBtn.blur(); } catch (err) { /* visual only */ }
   }
   playSuitUp();
+  /* After the intro, open the class and lesson selection; the lesson starts
+     when the child presses Start there. */
   var go = function () {
     state.view = 'home';
-    if (whisperLib() && whisperLib().isReady()) startLesson();
-    else {
-      state.typingUntilVoice = true;
-      startLesson();
-    }
+    state.sheet = null;
+    render();
   };
   state.greeted = true;
   if (isDesktop()) requestMicPermission();
@@ -4645,7 +4644,8 @@ function gateType() {
   if (isDesktop()) requestMicPermission();
   setTimeout(function () {
     state.view = 'home';
-    startLesson();
+    state.sheet = null;
+    render();
   }, 180);
 }
 
