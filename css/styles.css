@@ -2123,3 +2123,250 @@ details.summary-text p {
 .report-card.good h2 { color: #99f6e4; }
 .report-card.practise { border-color: var(--gold-border); background: var(--gold-soft); }
 .report-card.practise h2 { color: #fde68a; }
+
+/* ==========================================================================
+   Answer Blaster (voice game). Night-sky field, rocket, gold beam and
+   sparkles adapted from Word Blaster on joshistudies.in, in the carbon /
+   orange / gold / teal palette. Stars, not weapons.
+   ========================================================================== */
+
+.built-with {
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.gate .built-with { margin-top: 6px; }
+
+.btn-secondary.btn-blaster {
+  border-color: var(--gold-border);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(242, 101, 34, 0.12));
+  color: #fff3d6;
+}
+.btn-secondary.btn-blaster:hover {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.22), rgba(242, 101, 34, 0.18));
+}
+.btn-secondary.btn-blaster svg { color: var(--gold); }
+
+.bar-title.gold { color: var(--gold); }
+
+.blaster-screen { gap: 8px; }
+.blaster-screen .progress-row { justify-content: space-between; }
+.bl-points {
+  margin: 0;
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.bl-q { border-top-color: var(--gold); padding: 12px 12px 12px 16px; }
+.bl-q .q-text { font-size: clamp(1rem, 4.4vw, 1.2rem); }
+
+.bl-clock-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 236, 210, 0.1);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.bl-clock-track i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+
+.bl-field {
+  --bl-ship: 46px;
+  --tw: 54%;
+  --th: 50px;
+  position: relative;
+  width: 100%;
+  height: clamp(262px, 40vh, 320px);
+  flex-shrink: 0;
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(1.5px 1.5px at 20% 30%, #ffffff99, transparent),
+    radial-gradient(1px 1px at 70% 15%, #ffffffaa, transparent),
+    radial-gradient(1.5px 1.5px at 40% 80%, #ffffff77, transparent),
+    radial-gradient(1px 1px at 85% 60%, #ffffff99, transparent),
+    radial-gradient(1px 1px at 10% 70%, #ffffff88, transparent),
+    radial-gradient(1px 1px at 55% 45%, #ffffff66, transparent),
+    radial-gradient(1.5px 1.5px at 92% 88%, #fbbf2488, transparent),
+    radial-gradient(circle at 50% 120%, rgba(242, 101, 34, 0.28), transparent 60%),
+    linear-gradient(180deg, #07060a, #14100d 65%, #241710);
+}
+
+.bl-star {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tw);
+  height: var(--th);
+  padding: 4px 10px 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--gold-border);
+  border-radius: 999px;
+  background: radial-gradient(circle at 20% 30%, rgba(251, 191, 36, 0.32), rgba(27, 23, 20, 0.92) 70%);
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.22), inset 0 -4px 0 rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  will-change: left, top, transform;
+  transition: opacity 0.35s ease, filter 0.35s ease, border-color 0.2s ease;
+}
+.bl-star:active { filter: brightness(1.25); }
+.bl-star:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.bl-star-glyph {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  color: #2b1700;
+  background: radial-gradient(circle at 35% 30%, #fde68a, var(--gold) 55%, #d97706);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+}
+.bl-star-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.12;
+}
+.bl-star-text b {
+  font-size: clamp(0.82rem, 3.5vw, 0.98rem);
+  font-weight: 800;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.bl-star-text small {
+  font-size: 0.7rem;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bl-star.is-wobble { animation: bl-wobble 0.6s ease-in-out; border-color: var(--teal-border); }
+.bl-star.is-gone { opacity: 0.18; filter: grayscale(1); pointer-events: none; }
+.bl-star.is-dim { opacity: 0.25; pointer-events: none; }
+.bl-star.is-reveal {
+  pointer-events: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.35), 0 0 28px rgba(251, 191, 36, 0.6);
+  animation: bl-glow 1s ease-in-out infinite alternate;
+}
+.bl-star.is-pop { pointer-events: none; animation: bl-pop 0.5s ease-out forwards; }
+@keyframes bl-wobble {
+  0%, 100% { rotate: 0deg; }
+  20% { rotate: -7deg; }
+  40% { rotate: 6deg; }
+  60% { rotate: -4deg; }
+  80% { rotate: 2deg; }
+}
+@keyframes bl-glow { from { filter: brightness(1); } to { filter: brightness(1.3); } }
+@keyframes bl-pop { 40% { scale: 1.2; opacity: 1; } 100% { scale: 1.7; opacity: 0; } }
+
+.bl-ship {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-45deg);
+  font-size: 32px;
+  line-height: 1;
+  transition: left 0.15s ease-out;
+  filter: drop-shadow(0 0 8px rgba(242, 101, 34, 0.85));
+  pointer-events: none;
+}
+.bl-beam {
+  position: absolute;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold), #fff);
+  box-shadow: 0 0 12px var(--gold);
+  pointer-events: none;
+  animation: bl-beam 0.3s ease-out forwards;
+}
+@keyframes bl-beam { to { opacity: 0; } }
+.bl-spark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+}
+.bl-spark.is-star {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+}
+.bl-float {
+  position: absolute;
+  z-index: 3;
+  transform: translateX(-50%);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 1.2rem;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  animation: bl-float 0.9s ease-out forwards;
+}
+@keyframes bl-float { to { translate: 0 -46px; opacity: 0; } }
+
+.bl-note {
+  margin: 0;
+  min-height: 1.4em;
+  text-align: center;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.bl-note.is-on { color: var(--teal); }
+.bl-heard {
+  margin: -4px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.blaster-screen .mic-wrap.bl-mic { padding-top: 6px; padding-bottom: 6px; }
+.blaster-screen .mic-wrap.bl-mic .level { display: none; }
+
+.bl-end-sky {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  color: var(--gold);
+  font-size: 1.4rem;
+}
+.bl-end-sky span { animation: bl-twinkle 1.6s ease-in-out infinite alternate; }
+.bl-end-sky span:nth-child(2) { animation-delay: 0.3s; color: var(--orange); }
+.bl-end-sky span:nth-child(4) { animation-delay: 0.6s; color: var(--teal); }
+@keyframes bl-twinkle { from { opacity: 0.35; transform: scale(0.85); } to { opacity: 1; transform: scale(1.15); } }
+.blaster-end .end-score { color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-star.is-wobble, .bl-star.is-reveal, .bl-end-sky span { animation: none; }
+}

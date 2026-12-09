@@ -84,7 +84,18 @@ var COPY = {
     statusCheck: 'Checking…',
     statusYes: 'Correct!',
     statusAgain: 'Try again',
-    choicesLabel: 'Or tap your answer'
+    choicesLabel: 'Or tap your answer',
+    blaster: 'Answer Blaster',
+    blasterMeta: '5 rounds',
+    blasterPlay: 'Play Answer Blaster with this lesson',
+    blasterSay: 'Say the answer, or tap a star',
+    blasterTapNudge: 'Not sure? Tap the star you think is right.',
+    blasterHeard: 'Heard',
+    blasterRound: 'Round',
+    blasterDone: 'Blaster complete!',
+    blasterReport: 'See the parent report',
+    blasterRight: 'Right answers',
+    builtWith: 'Built with Wispr Flow'
   },
   ta: {
     appTitle: 'குரல் ஆசிரியர்',
@@ -167,7 +178,18 @@ var COPY = {
     statusCheck: 'சரிபார்க்கிறேன்…',
     statusYes: 'சரி!',
     statusAgain: 'மீண்டும் முயற்சி',
-    choicesLabel: 'அல்லது பதிலைத் தட்டுங்கள்'
+    choicesLabel: 'அல்லது பதிலைத் தட்டுங்கள்',
+    blaster: 'Answer Blaster',
+    blasterMeta: '5 சுற்றுகள்',
+    blasterPlay: 'இந்தப் பாடத்தில் Answer Blaster விளையாடு',
+    blasterSay: 'பதிலைச் சொல்லுங்கள், அல்லது நட்சத்திரத்தைத் தட்டுங்கள்',
+    blasterTapNudge: 'சந்தேகமா? சரி என்று நினைக்கும் நட்சத்திரத்தைத் தட்டுங்கள்.',
+    blasterHeard: 'கேட்டது',
+    blasterRound: 'சுற்று',
+    blasterDone: 'Blaster முடிந்தது!',
+    blasterReport: 'பெற்றோர் அறிக்கையைப் பார்',
+    blasterRight: 'சரியான பதில்கள்',
+    builtWith: 'Built with Wispr Flow'
   }
 };
 
@@ -184,6 +206,7 @@ var state = {
   progress: null,
   tutor: null,
   quiz: null,
+  blaster: null,
   recap: null,
   holding: false,
   rec: null,
@@ -393,8 +416,14 @@ function currentBundle() {
   return locateLesson(state.lessonId);
 }
 
+/* Views where the mic, the tutor's voice and the answer pipeline run. */
+function voiceView() {
+  return state.view === 'tutor' || state.view === 'quiz' || state.view === 'blaster';
+}
+
 function activeQuestion() {
   if (state.view === 'quiz' && state.quiz) return state.quiz.queue[state.quiz.cursor];
+  if (state.view === 'blaster' && state.blaster && state.blaster.game.round) return state.blaster.game.round.question;
   if ((state.view === 'tutor' || state.view === 'recap') && state.tutor) {
     var loc = locateLesson(state.tutor.lessonId);
     if (!loc) return null;
@@ -406,6 +435,7 @@ function activeQuestion() {
 function liveSession() {
   if (state.view === 'quiz') return state.quiz;
   if (state.view === 'tutor') return state.tutor;
+  if (state.view === 'blaster') return state.blaster;
   return null;
 }
 
@@ -860,7 +890,7 @@ function say(parts, opts) {
   if (isDesktop()) {
     request.onTail = function () {
       if (token !== state.speakGen) return;
-      if (state.view !== 'tutor' && state.view !== 'quiz') return;
+      if (!voiceView()) return;
       prearmMic(token);
     };
   }
@@ -986,7 +1016,7 @@ function sayThenListen(parts, opts) {
     if (token !== state.speakGen) return info;
     return waitUntilQuiet().then(function (quiet) {
       if (token !== state.speakGen) return info;
-      if (state.view !== 'tutor' && state.view !== 'quiz') return info;
+      if (!voiceView()) return info;
       var engine = window.speechSynthesis;
       var plan = TVTListen.micAfterSpeech({
         speaking: !!(engine && engine.speaking),
@@ -1222,7 +1252,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209b';
+    tag.src = 'js/whisper.js?v=vivamain-20261209c';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1385,7 +1415,7 @@ function armAudioStall(rec) {
     if (action === 'restart') {
       beginFreshListen();
       setTimeout(function () {
-        if (state.rec || state.tutorSpeaking || (state.view !== 'tutor' && state.view !== 'quiz')) return;
+        if (state.rec || state.tutorSpeaking || !voiceView()) return;
         openMicOrPulse({ keepPatience: true, forceFresh: true });
       }, 350);
       return;
@@ -1442,7 +1472,7 @@ function armSpeechResultStall(rec) {
     beginFreshListen();
     setTimeout(function () {
       if (state.rec || state.tutorSpeaking || state.gradedThisTurn || state.userDone) return;
-      if (state.view !== 'tutor' && state.view !== 'quiz') return;
+      if (!voiceView()) return;
       openMicOrPulse({ keepPatience: true, forceFresh: true });
     }, 350);
   }, TVTListen.SPEECH_RESULT_STALL_MS);
@@ -1520,7 +1550,7 @@ function onWhisperProgress(pct, status, errText) {
     state.prepPct = 100;
     state.gateReady = true;
     persist(function (data) { data.whisperCached = true; });
-    if (state.typingUntilVoice && (state.view === 'tutor' || state.view === 'quiz') && !state.tutorSpeaking && !state.holding) {
+    if (state.typingUntilVoice && voiceView() && !state.tutorSpeaking && !state.holding) {
       noteStt('voice ready');
       openMicOrPulse();
     }
@@ -1542,6 +1572,7 @@ function hudLine() {
   var step = '';
   if (state.view === 'tutor' && state.tutor) step = '   Q ' + (state.tutor.index + 1);
   else if (state.view === 'quiz' && state.quiz) step = '   QUIZ';
+  else if (state.view === 'blaster' && state.blaster) step = '   BLASTER';
   return 'EAR: ' + ear + '   LANG: ' + lang + '   ' + model + step;
 }
 
@@ -2076,7 +2107,7 @@ function relisten() {
   state.finals = [];
   state.interimOnly = '';
   state.listenError = '';
-  if (state.view !== 'tutor' && state.view !== 'quiz') return;
+  if (!voiceView()) return;
   if (currentEar() === 'whisper') startWhisperTurn({ restart: true });
   else if (currentEar() === 'webspeech') startRecognizer({ restart: true });
   else showTypeFallback();
@@ -2714,7 +2745,7 @@ function startRecognizer(opts) {
         state.recRunning = false;
         state.rec = null;
       }
-      if (!state.userDone && !state.finalizing && !state.doneCommitted && (state.view === 'tutor' || state.view === 'quiz')) {
+      if (!state.userDone && !state.finalizing && !state.doneCommitted && voiceView()) {
         state.holding = true;
         state.restarts = (state.restarts || 0) + 1;
         noteStt('restart ' + state.restarts);
@@ -3112,7 +3143,7 @@ function restartListeningFromTap(why) {
   /* releaseRecognizer stops the tutor's voice (speakGen + cancel), the
      recognizer and every stale turn flag; then we listen again from scratch. */
   return releaseRecognizer().then(function () {
-    if (state.view !== 'tutor' && state.view !== 'quiz') return;
+    if (!voiceView()) return;
     state.prearmed = false;
     state.speakCued = false;
     state.pendingSpeakCue = false;
@@ -3135,7 +3166,7 @@ function toggleMic() {
   var plan = TVTListen.micTapPlan({
     busy: !!state.busy,
     checking: !!(session && session.checking),
-    phaseAsk: !!session && (state.view === 'quiz' || state.view === 'tutor') ? session.phase === 'ask' : false,
+    phaseAsk: !!session && voiceView() ? session.phase === 'ask' : false,
     talking: !!state.tutorSpeaking || !!(engine && engine.speaking),
     holding: !!state.holding,
     micLive: !!state.micLive,
@@ -3235,7 +3266,7 @@ function startWhisperTurn(opts) {
 
 function openMicOrPulse(opts) {
   opts = opts || {};
-  if (state.view !== 'tutor' && state.view !== 'quiz') return;
+  if (!voiceView()) return;
   if (!opts.restart) {
     if (!opts.keepPatience) {
       state.reprompted = false;
@@ -3255,7 +3286,7 @@ function openMicOrPulse(opts) {
   if (ear === 'whisper') {
     noteStt('ear switch reason=' + (state.earDown || (state.forceWhisper ? 'query' : (TVTSpeech.recognitionSupported() ? 'session' : 'no-webspeech'))));
     loadWhisperScript().then(function () {
-      if (state.tutorSpeaking || (state.view !== 'tutor' && state.view !== 'quiz')) return;
+      if (state.tutorSpeaking || !voiceView()) return;
       startWhisperTurn(opts);
     }).catch(function () {
       showVoiceNote('chrome');
@@ -3379,6 +3410,11 @@ async function submitAnswer(text, alts) {
     best.raw = String(text || '').trim();
     noteStt('grade heard="' + best.raw + '" q=' + (question.id || '') + ' stars=' + (best.stars || 0));
     logGrade(best);
+    var blasterMatch = null;
+    if (state.view === 'blaster') {
+      blasterMatch = blasterMatchHeard(best.raw, alts);
+      if (blasterMatch) best.stars = Math.max(best.stars || 0, 2);
+    }
     var early = TVTListen.isEarlyFragment({
       text: best.raw,
       stars: best.stars || 0,
@@ -3403,6 +3439,10 @@ async function submitAnswer(text, alts) {
     }
     if (state.view === 'tutor') {
       handleTutorAnswer(best);
+      return;
+    }
+    if (state.view === 'blaster') {
+      blasterHeard(best, blasterMatch);
       return;
     }
     if (best.kind === 'empty') {
@@ -3971,6 +4011,7 @@ function startLesson() {
       loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
     }
     cleanupQuizTimers();
+    cleanupBlaster();
     state.quiz = null;
     state.tutor = freshAskSession(!TVTSpeech.recognitionSupported());
     state.tutor.lessonId = lesson.id;
@@ -3994,6 +4035,7 @@ function startQuiz() {
   stopListening();
   TVTSpeech.cancel();
   cleanupQuizTimers();
+  cleanupBlaster();
   var lesson = currentBundle().lesson;
   state.quiz = freshAskSession(!TVTSpeech.recognitionSupported());
   state.quiz.lessonId = lesson.id;
@@ -4031,6 +4073,8 @@ function goHome() {
   stopListening();
   TVTSpeech.cancel();
   cleanupQuizTimers();
+  cleanupBlaster();
+  state.blaster = null;
   if (state.recap && state.recap.tick) clearInterval(state.recap.tick);
   state.quiz = null;
   state.view = 'home';
@@ -4118,7 +4162,8 @@ function setLang(lang) {
   stopListening();
   render();
   var asking = (state.view === 'tutor' && state.tutor && state.tutor.phase === 'ask') ||
-    (state.view === 'quiz' && state.quiz && !state.quiz.over && state.quiz.phase === 'ask');
+    (state.view === 'quiz' && state.quiz && !state.quiz.over && state.quiz.phase === 'ask') ||
+    (state.view === 'blaster' && state.blaster && state.blaster.phase === 'ask');
   if (asking && activeQuestion()) sayThenListen({ ta: activeQuestion().prompt.ta, en: activeQuestion().prompt.en });
 }
 
@@ -4236,7 +4281,8 @@ function homeHtml() {
     '<div class="cta-stack">' +
     '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
     '<button type="button" class="btn-secondary" data-action="quiz">' + icon('flame') + '<span>' + esc(ui('quiz')) + '</span><span class="quiz-pill-meta">' + esc(quizMeta) + '</span></button>' +
-    whisper + '</div></section>';
+    '<button type="button" class="btn-secondary btn-blaster" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('star') + '<span>' + esc(ui('blaster')) + '</span><span class="quiz-pill-meta">' + esc(blasterMeta()) + '</span></button>' +
+    whisper + '</div>' + builtWithHtml() + '</section>';
 }
 
 function sheetHtml() {
@@ -4350,6 +4396,7 @@ function recapHtml() {
     '<div class="cta-stack">' +
     '<a class="btn-wa" id="send-parent" data-wa="1" href="' + esc(recap.summary.waUrl) + '" target="_blank" rel="noopener noreferrer">' + icon('wa') + '<span>' + esc(ui('send')) + '</span></a>' +
     '<button type="button" class="btn-secondary" id="play-summary" data-action="play-summary">' + icon('speaker') + '<span>' + esc(ui('play')) + '</span></button>' +
+    '<button type="button" class="btn-secondary btn-blaster" id="recap-blaster" data-action="blaster" data-lesson="' + esc(recap.lesson.id) + '">' + icon('star') + '<span>' + esc(ui('blasterPlay')) + '</span></button>' +
     '<details class="summary-text"><summary>' + esc(ui('readSummary')) + '</summary><p>' + esc(recap.summary.ta) + '</p><p>' + esc(recap.summary.en) + '</p></details>' +
     '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
     '</div></section>';
@@ -4406,6 +4453,574 @@ function quizEndHtml() {
     '<button type="button" class="go" data-action="play-again">' + icon('play') + '<span>' + esc(ui('playAgain')) + '</span></button>' +
     '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
     '</div>' + footer() + '</section>';
+}
+
+/* ==========================================================================
+   Answer Blaster. A short voice game on the current lesson (look and feel
+   from Word Blaster on joshistudies.in: night sky, rocket, gold beam,
+   sparkles). Logic and rules live in js/blaster.js; this part draws it and
+   plugs it into the same mic, recognizer and grader as the lesson.
+   Rules: the screen is never re-rendered while the mic is open (render()
+   stops listening), so hits, misses and the clock paint the DOM directly.
+   ========================================================================== */
+
+function blasterMeta() {
+  var best = state.progress && state.progress.blasterBest && state.progress.blasterBest[state.lessonId];
+  return ui('blasterMeta') + (best ? ' · ★ ' + best : '');
+}
+
+function builtWithHtml() {
+  return '<p class="built-with">' + esc(ui('builtWith')) + '</p>';
+}
+
+function blasterSfx(kind) {
+  try {
+    var ctx = uiAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var tone = function (freq, start, dur, type, endFreq, vol) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, now + start);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, now + start + dur);
+      g.gain.setValueAtTime(0.0001, now + start);
+      g.gain.exponentialRampToValueAtTime(vol || 0.1, now + start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(now + start);
+      o.stop(now + start + dur + 0.03);
+    };
+    var arp = function (notes, gap, dur, type, vol) {
+      notes.forEach(function (f, n) { tone(f, n * gap, dur, type, null, vol); });
+    };
+    if (kind === 'zap') { tone(1400, 0, 0.14, 'triangle', 420, 0.06); tone(880, 0.02, 0.12, 'sine', 1320, 0.08); }
+    else if (kind === 'pop') arp([523, 659, 784, 1047], 0.08, 0.2, 'triangle', 0.12);
+    else if (kind === 'soft') { tone(392, 0, 0.18, 'sine', 349, 0.07); tone(330, 0.16, 0.22, 'sine', 311, 0.06); }
+    else if (kind === 'reveal') arp([440, 554, 659], 0.12, 0.26, 'sine', 0.09);
+    else if (kind === 'done') arp([523, 659, 784, 1047, 1319], 0.09, 0.26, 'triangle', 0.12);
+    else if (kind === 'launch') tone(160, 0, 0.4, 'triangle', 820, 0.05);
+  } catch (err) { /* sound only */ }
+}
+
+function blasterPool(lessonId) {
+  var loc = locateLesson(lessonId);
+  if (!loc || !loc.cls) return [];
+  var pool = [];
+  (loc.cls.subjects || []).forEach(function (sub) {
+    (sub.lessons || []).forEach(function (lesson) {
+      if (lesson.id !== lessonId) pool = pool.concat(lesson.questions || []);
+    });
+  });
+  return pool;
+}
+
+function cleanupBlaster() {
+  var b = state.blaster;
+  if (!b) return;
+  b.gen = (b.gen || 0) + 1;
+  if (b.raf) { try { cancelAnimationFrame(b.raf); } catch (err) { /* gone */ } }
+  b.raf = 0;
+  (b.timers || []).forEach(function (id) { clearTimeout(id); });
+  b.timers = [];
+}
+
+/* setTimeout that does nothing if the game was left or restarted. */
+function blasterLater(fn, ms) {
+  var b = state.blaster;
+  if (!b) return;
+  var gen = b.gen;
+  var id = setTimeout(function () {
+    if (!state.blaster || state.blaster !== b || b.gen !== gen) return;
+    fn();
+  }, ms);
+  b.timers.push(id);
+}
+
+function startBlaster(lessonId) {
+  state.speakGen += 1;
+  TVTSpeech.prime();
+  silenceForSpeech();
+  if (currentEar() === 'whisper') {
+    loadWhisperScript().then(function (api) { api.warmUp(onWhisperProgress); }).catch(function () {});
+  }
+  stopListening();
+  TVTSpeech.cancel();
+  cleanupQuizTimers();
+  cleanupBlaster();
+  if (lessonId) {
+    var found = locateLesson(lessonId);
+    if (found) {
+      state.classId = found.cls.id;
+      state.subjectId = found.sub.id;
+      state.lessonId = found.lesson.id;
+    }
+  }
+  var lesson = currentBundle() && currentBundle().lesson;
+  if (!lesson || !lesson.questions || !lesson.questions.length) { goHome(); return; }
+  if (state.recap && state.recap.tick) clearInterval(state.recap.tick);
+  var session = freshAskSession(!TVTSpeech.recognitionSupported());
+  session.lessonId = lesson.id;
+  session.game = TVTBlaster.createGame(lesson, { rounds: TVTBlaster.ROUNDS, pool: blasterPool(lesson.id) });
+  session.motion = TVTBlaster.layout(session.game.round.targets);
+  session.timers = [];
+  session.gen = 1;
+  session.lastFrame = 0;
+  session.heardLine = '';
+  state.blaster = session;
+  state.quiz = null;
+  state.view = 'blaster';
+  state.sheet = null;
+  rememberSelection();
+  blasterSfx('launch');
+  blasterLoop();
+  blasterAsk();
+}
+
+function blasterAsk() {
+  var b = state.blaster;
+  if (!b || !b.game.round) return;
+  b.phase = 'ask';
+  b.note = '';
+  b.heardLine = '';
+  releaseStuckFlags();
+  resetEarForQuestion();
+  state.whisperLive = false;
+  state.saidText = '';
+  state.saidMode = '';
+  state.saidAnswer = '';
+  clearHeard();
+  render();
+  var q = b.game.round.question;
+  sayThenListen({ ta: q.prompt.ta, en: q.prompt.en }, { rate: 1 });
+}
+
+/* Animation and the round clock, one frame loop for the whole game. */
+function blasterLoop() {
+  var b = state.blaster;
+  if (!b) return;
+  var gen = b.gen;
+  var frame = function (now) {
+    if (!state.blaster || state.blaster !== b || b.gen !== gen) return;
+    var dt = b.lastFrame ? now - b.lastFrame : 16;
+    b.lastFrame = now;
+    if (state.view === 'blaster' && b.game.round) {
+      TVTBlaster.step(b.motion, dt);
+      paintBlasterMotion();
+      var paused = b.phase !== 'ask' || !!state.tutorSpeaking || !!state.busy || !!state.finalizing ||
+        (!!state.heardSpeech && !!state.holding);
+      var timeout = TVTBlaster.tick(b.game, dt, paused);
+      paintBlasterClock();
+      if (timeout) blasterReveal(timeout);
+    }
+    b.raf = requestAnimationFrame(frame);
+  };
+  b.raf = requestAnimationFrame(frame);
+}
+
+function paintBlasterMotion() {
+  var b = state.blaster;
+  var field = document.getElementById('bl-field');
+  if (!b || !field) return;
+  b.motion.forEach(function (m) {
+    var node = document.getElementById('bl-' + m.id);
+    if (!node) return;
+    var bob = Math.sin(m.phase) * 4;
+    node.style.left = 'calc((100% - var(--tw)) * ' + m.x.toFixed(4) + ')';
+    node.style.top = 'calc(8px + (100% - var(--bl-ship) - var(--th) - 8px) * ' + m.lane.toFixed(4) + ')';
+    node.style.transform = 'translateY(' + bob.toFixed(1) + 'px)';
+  });
+}
+
+function paintBlasterClock() {
+  var b = state.blaster;
+  var bar = document.getElementById('bl-clock');
+  if (!b || !bar || !b.game.round) return;
+  var left = TVTBlaster.timeLeft(b.game) / b.game.roundMs;
+  bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left)).toFixed(3) + ')';
+}
+
+function paintBlaster() {
+  paintBlasterMotion();
+  paintBlasterClock();
+  var b = state.blaster;
+  if (b && b.heardLine) paintBlasterHeard(b.heardLine);
+}
+
+function paintBlasterHeard(text) {
+  var el = document.getElementById('bl-heard');
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text ? ui('blasterHeard') + ': “' + text + '”' : '';
+}
+
+function blasterNote(text) {
+  var b = state.blaster;
+  if (b) b.noteText = text || '';
+  var el = document.getElementById('bl-note');
+  if (el) {
+    el.textContent = text || '';
+    el.classList.toggle('is-on', !!text);
+  }
+}
+
+function blasterMatchHeard(text, alts) {
+  var b = state.blaster;
+  if (!b || !b.game.round || b.phase !== 'ask') return null;
+  var list = [text].concat(alts || []);
+  return TVTBlaster.matchHeard(TVTGrade, b.game.round, list);
+}
+
+/* An answer came in from the mic (or the type box, if ever shown). */
+function blasterHeard(best, match) {
+  var b = state.blaster;
+  if (!b || b.phase !== 'ask' || !b.game.round) return;
+  var raw = best && best.raw ? best.raw : '';
+  b.answers = (b.answers || 0) + 1;
+  if (TVTCoach.isBlankAnswer(raw)) {
+    sayThenListen(TVTSpeech.prompts['no-speech'] || TVTSpeech.prompts.missed);
+    return;
+  }
+  b.heardLine = raw;
+  paintBlasterHeard(raw);
+  noteStt('blaster heard="' + raw + '" -> ' + (match ? (match.target.right ? 'right ' : 'other ') + match.target.id : 'no star'));
+  if (match) {
+    blasterHit(match.target.id, 'voice');
+    return;
+  }
+  var out = TVTBlaster.noMatch(b.game);
+  if (out.type === 'nudge') blasterNote(ui('blasterTapNudge'));
+  sayThenListen(out.type === 'nudge'
+    ? { ta: 'நட்சத்திரங்களில் ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', en: 'Say one of the stars, or tap it.' }
+    : { ta: 'எந்த நட்சத்திரம்? மீண்டும் சொல்லுங்கள்.', en: 'Which star? Say it again.' });
+}
+
+/* A tap on a star: works any time in a live round, even while the tutor is
+   talking or the mic is open, for noisy rooms or a mic that fails. */
+function blasterTap(id) {
+  var b = state.blaster;
+  if (!b || state.view !== 'blaster' || b.phase !== 'ask' || state.busy) return;
+  b.phase = 'resolving';
+  noteStt('blaster tap ' + id);
+  releaseRecognizer().then(function () {
+    if (state.blaster !== b) return;
+    b.phase = 'ask';
+    blasterHit(id, 'tap');
+  });
+}
+
+function blasterHit(id, via) {
+  var b = state.blaster;
+  if (!b || !b.game.round) return;
+  var out = TVTBlaster.hit(b.game, id, via);
+  if (out.type === 'ignored') {
+    if (b.phase === 'ask' && !listeningNow() && !state.tutorSpeaking) sayThenListen({ ta: 'இன்னொன்றைச் சொல்லுங்கள்.', en: 'Say another one.' });
+    return;
+  }
+  blasterFire(id);
+  var score = document.getElementById('bl-score');
+  if (score) score.textContent = String(b.game.score);
+  if (out.type === 'correct') {
+    b.phase = 'reveal';
+    blasterSfx('pop');
+    blasterLater(function () {
+      blasterBurst(id, '+' + out.points);
+      blasterSfx('zap');
+    }, 200);
+    var name = t(out.target.label);
+    var cheeredAt = Date.now();
+    blasterNote((out.firstTry ? '★ ' : '') + ui('correctBang') + ' ' + name);
+    say(out.firstTry
+      ? { ta: 'சூப்பர்! ' + TVTBlaster.pick(out.target.label, 'ta') + '.', en: 'Super! ' + TVTBlaster.pick(out.target.label, 'en') + '.' }
+      : { ta: 'சரி! ' + TVTBlaster.pick(out.target.label, 'ta') + '.', en: 'Yes! ' + TVTBlaster.pick(out.target.label, 'en') + '.' })
+      .then(function () {
+        blasterLater(blasterNext, Math.max(400, 1800 - (Date.now() - cheeredAt)));
+      });
+    return;
+  }
+  if (out.type === 'miss') {
+    blasterSfx('soft');
+    blasterLater(function () { blasterWobble(id); }, 200);
+    blasterNote(state.lang === 'en' ? 'Not that one. Try another!' : 'அது இல்லை. இன்னொன்றை முயற்சி செய்!');
+    sayThenListen({ ta: 'அது இல்லை. இன்னொன்றை முயற்சி செய்!', en: 'Not that one. Try another!' });
+    return;
+  }
+  /* second miss: show the answer kindly */
+  blasterLater(function () { blasterWobble(id); }, 200);
+  blasterReveal(out);
+}
+
+/* Kind reveal after two misses or when the round's time is up. */
+function blasterReveal(out) {
+  var b = state.blaster;
+  if (!b) return;
+  b.phase = 'reveal';
+  var right = out && out.right;
+  if (listeningNow() || state.holding || state.rec) {
+    releaseRecognizer().then(function () { blasterRevealPaint(right); });
+    return;
+  }
+  blasterRevealPaint(right);
+}
+
+function blasterRevealPaint(right) {
+  var b = state.blaster;
+  if (!b || !right) return;
+  state.speakGen += 1;
+  TVTSpeech.cancel();
+  blasterSfx('reveal');
+  var node = document.getElementById('bl-' + right.id);
+  if (node) node.classList.add('is-reveal');
+  document.querySelectorAll('.bl-star').forEach(function (el) {
+    if (el.id !== 'bl-' + right.id) el.classList.add('is-dim');
+  });
+  blasterNote(ui('answerIs') + ': ' + t(right.label));
+  var ta = TVTBlaster.pick(right.label, 'ta');
+  var en = TVTBlaster.pick(right.label, 'en');
+  var started = Date.now();
+  say({ ta: 'பரவாயில்லை! சரியான பதில் ' + ta + '.', en: "That's okay! The answer is " + en + '.' }).then(function () {
+    var wait = Math.max(600, 2400 - (Date.now() - started));
+    blasterLater(blasterNext, wait);
+  });
+}
+
+function blasterNext() {
+  var b = state.blaster;
+  if (!b) return;
+  var out = TVTBlaster.next(b.game);
+  if (out.type === 'ignored') return;
+  if (out.type === 'done') { endBlaster(); return; }
+  b.motion = TVTBlaster.layout(b.game.round.targets);
+  b.noteText = '';
+  blasterAsk();
+}
+
+function endBlaster() {
+  var b = state.blaster;
+  if (!b) return;
+  cleanupBlaster();
+  releaseMic();
+  stopListening();
+  state.speakGen += 1;
+  TVTSpeech.cancel();
+  b.summary = TVTBlaster.summary(b.game);
+  var sum = b.summary;
+  var prevBest = (state.progress && state.progress.blasterBest && state.progress.blasterBest[b.lessonId]) || 0;
+  b.isNew = sum.score > prevBest && sum.score > 0;
+  persist(function (data) {
+    if (!data.blasterBest) data.blasterBest = {};
+    data.blasterBest[b.lessonId] = Math.max(data.blasterBest[b.lessonId] || 0, sum.score);
+  });
+  state.view = 'blasterend';
+  render();
+  blasterSfx('done');
+  say({
+    ta: 'அருமை! நீ ' + sum.total + ' இல் ' + sum.correct + ' சரியாகச் சொன்னாய். ' + sum.score + ' புள்ளிகள்.',
+    en: 'Well done! You got ' + sum.correct + ' out of ' + sum.total + '. ' + sum.score + ' points.'
+  });
+}
+
+function quitBlaster() {
+  var b = state.blaster;
+  if (b && b.game && b.game.played.length) {
+    /* the rounds played still count; the rest are left out of the report */
+    b.game.over = true;
+    b.game.round = null;
+    endBlaster();
+    return;
+  }
+  goHome();
+}
+
+/* The game's rounds go into the same recap and parent report as a lesson. */
+function openBlasterRecap() {
+  var b = state.blaster;
+  if (!b || !b.summary) return;
+  var loc = locateLesson(b.lessonId);
+  if (!loc) return;
+  var sum = b.summary;
+  var results = sum.results.slice();
+  var revise = [];
+  results.forEach(function (item, index) {
+    if (item.stars >= 2) return;
+    var question = sum.lesson.questions[index];
+    revise.push({ index: index + 1, prompt: question.prompt, answer: question.answer });
+  });
+  var report = TVTCoach.parentReport({ cls: loc.cls, sub: loc.sub, lesson: sum.lesson, results: results });
+  stopListening();
+  state.speakGen += 1;
+  TVTSpeech.cancel();
+  state.recap = {
+    cls: loc.cls,
+    sub: loc.sub,
+    lesson: sum.lesson,
+    results: results,
+    correct: sum.correct,
+    total: sum.total,
+    starSum: results.reduce(function (n, r) { return n + r.stars; }, 0),
+    rating: sum.stars,
+    revise: revise,
+    summary: report,
+    seconds: estimateSeconds(report.ta),
+    playing: false,
+    tick: null,
+    fromBlaster: true
+  };
+  state.view = 'recap';
+  render();
+  setTimeout(function () {
+    if (state.view === 'recap' && state.recap && state.recap.summary === report) playSummary();
+  }, 400);
+}
+
+/* ---- effects (DOM only, safe while the mic is open) ---- */
+function blasterCenter(node, field) {
+  var r = node.getBoundingClientRect();
+  var f = field.getBoundingClientRect();
+  return { x: r.left - f.left + r.width / 2, y: r.top - f.top + r.height / 2, h: r.height };
+}
+
+function blasterFire(id) {
+  var field = document.getElementById('bl-field');
+  var node = document.getElementById('bl-' + id);
+  var ship = document.getElementById('bl-ship');
+  if (!field || !node || !ship) return;
+  var c = blasterCenter(node, field);
+  ship.style.left = c.x + 'px';
+  var top = c.y + c.h / 2;
+  var bottom = field.clientHeight - 46;
+  if (bottom - top > 4) {
+    var beam = document.createElement('div');
+    beam.className = 'bl-beam';
+    beam.style.left = c.x + 'px';
+    beam.style.top = top + 'px';
+    beam.style.height = (bottom - top) + 'px';
+    field.appendChild(beam);
+    setTimeout(function () { beam.remove(); }, 320);
+  }
+  blasterSfx('zap');
+}
+
+function blasterBurst(id, label) {
+  var field = document.getElementById('bl-field');
+  var node = document.getElementById('bl-' + id);
+  if (!field || !node) return;
+  var c = blasterCenter(node, field);
+  node.classList.add('is-pop');
+  var cols = ['#fbbf24', '#f26522', '#2dd4bf', '#faf4ec'];
+  var n;
+  for (n = 0; n < 14; n++) {
+    var sp = document.createElement('div');
+    sp.className = 'bl-spark' + (n % 3 === 0 ? ' is-star' : '');
+    sp.textContent = n % 3 === 0 ? '★' : '';
+    sp.style.left = c.x + 'px';
+    sp.style.top = c.y + 'px';
+    sp.style.color = cols[n % 4];
+    if (n % 3) sp.style.background = cols[n % 4];
+    field.appendChild(sp);
+    var a = n / 14 * Math.PI * 2;
+    var d = 34 + Math.random() * 40;
+    if (sp.animate) {
+      var anim = sp.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d).toFixed(1) + 'px),calc(-50% + ' + (Math.sin(a) * d).toFixed(1) + 'px)) scale(.4)', opacity: 0 }
+      ], { duration: 650, easing: 'ease-out' });
+      anim.onfinish = (function (el) { return function () { el.remove(); }; })(sp);
+    } else {
+      setTimeout((function (el) { return function () { el.remove(); }; })(sp), 650);
+    }
+  }
+  if (label) {
+    var fl = document.createElement('div');
+    fl.className = 'bl-float';
+    fl.textContent = label;
+    fl.style.left = c.x + 'px';
+    fl.style.top = (c.y - 10) + 'px';
+    field.appendChild(fl);
+    setTimeout(function () { fl.remove(); }, 900);
+  }
+}
+
+function blasterWobble(id) {
+  var node = document.getElementById('bl-' + id);
+  if (!node) return;
+  node.classList.add('is-wobble');
+  setTimeout(function () {
+    node.classList.remove('is-wobble');
+    node.classList.add('is-gone');
+  }, 700);
+}
+
+/* ---- screens ---- */
+function blasterHtml() {
+  var b = state.blaster;
+  var game = b.game;
+  var round = game.round;
+  var q = round.question;
+  var dots = '';
+  var i;
+  for (i = 0; i < game.order.length; i++) {
+    var p = game.played[i];
+    var cls = p ? (p.status === 'correct' ? 'done' : 'helped') : (i === game.cursor ? 'on' : '');
+    dots += '<i class="' + cls + '"></i>';
+  }
+  var other = state.lang === 'en' ? 'ta' : 'en';
+  var stars = round.targets.map(function (target) {
+    var main = t(target.label);
+    var sub = TVTBlaster.pick(target.label, other);
+    var state2 = target.gone ? ' is-gone' : (round.status === 'revealed' ? (target.right ? ' is-reveal' : ' is-dim') : '');
+    if (round.status === 'correct' && target.right) state2 = ' is-pop';
+    return '<button type="button" class="bl-star' + state2 + '" id="bl-' + esc(target.id) + '" data-action="blast" data-id="' + esc(target.id) + '" aria-label="' + esc(main) + '">' +
+      '<span class="bl-star-glyph" aria-hidden="true">★</span>' +
+      '<span class="bl-star-text"><b>' + esc(main) + '</b>' + (sub && sub !== main ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
+  }).join('');
+  return '<section class="lesson blaster-screen">' +
+    '<header class="bar"><button type="button" class="icon-btn" data-action="blaster-quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title gold">' + esc(ui('blaster')) + '</h1>' + langSwitchHtml() + '</header>' +
+    '<div class="progress-row"><p class="step">' + esc(ui('blasterRound') + ' ' + (game.cursor + 1) + ' / ' + game.order.length) + '</p>' +
+    '<div class="dots" aria-hidden="true">' + dots + '</div>' +
+    '<p class="bl-points"><span id="bl-score">' + game.score + '</span> ★</p></div>' +
+    '<div class="q-card bl-q"><p class="q-text">' + esc(t(q.prompt)) + '</p>' +
+    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
+    '<div class="bl-clock-track" aria-hidden="true"><i id="bl-clock"></i></div>' +
+    '<div class="bl-field" id="bl-field" style="--n:' + round.targets.length + '">' + stars +
+    '<div class="bl-ship" id="bl-ship" aria-hidden="true">🚀</div></div>' +
+    '<p class="bl-note' + (b.noteText ? ' is-on' : '') + '" id="bl-note" role="status">' + esc(b.noteText || ui('blasterSay')) + '</p>' +
+    '<p class="bl-heard" id="bl-heard" hidden></p>' +
+    noteHtml(b) +
+    '<div class="mic-wrap bl-mic" id="mic-wrap" data-hear="wait">' +
+    '<div class="mic-head"><div class="bot-slot">' + faceMarkup() + '</div>' +
+    '<p class="hear-tag" id="hear-tag"><span class="hear-label">' + esc(ui('statusWait')) + '</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div>' +
+    '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
+    saidHtml() +
+    '</section>';
+}
+
+function blasterEndHtml() {
+  var b = state.blaster;
+  var sum = b.summary || TVTBlaster.summary(b.game);
+  var tags = sum.results.map(function (item, index) {
+    var ok = item.stars >= 2;
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '★' : '·') + '</span>';
+  }).join('');
+  return '<section class="hud-screen is-happy blaster-end">' +
+    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title gold">' + esc(ui('blasterDone')) + '</h1>' + langSwitchHtml() + '</header>' +
+    '<div class="bl-end-sky" aria-hidden="true"><span>★</span><span>✦</span><span>★</span><span>✧</span><span>★</span></div>' +
+    '<div class="score-card"><p class="end-score" id="bl-end-score">' + sum.score + '</p>' +
+    '<p class="score-label">' + esc(ui('score')) + '</p>' +
+    (b.isNew ? '<p class="high">★ ' + esc(ui('newHigh')) + '</p>' : '') +
+    '<div class="star-row">' + starsHtml(sum.stars) + '</div>' +
+    '<div class="stat-pills"><span class="stat-pill">' + esc(ui('blasterRight')) + ': ' + sum.correct + ' / ' + sum.total + '</span>' +
+    '<span class="stat-pill">' + esc(ui('bestStreak')) + ': ' + (sum.bestStreak || 0) + '</span></div>' +
+    '<div class="tag-row">' + tags + '</div></div>' +
+    '<div class="cta-stack">' +
+    '<button type="button" class="go" data-action="blaster-again">' + icon('play') + '<span>' + esc(ui('playAgain')) + '</span></button>' +
+    '<button type="button" class="btn-secondary" data-action="blaster-report">' + icon('wa') + '<span>' + esc(ui('blasterReport')) + '</span></button>' +
+    '<button type="button" class="btn-ghost" data-action="home">' + esc(ui('home')) + '</button>' +
+    '</div></section>';
 }
 
 var GATE_TIPS = [
@@ -4546,7 +5161,7 @@ function gateHtml() {
     '<div class="gate-actions">' +
     '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' hidden') + '>' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
     '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>' + esc(ui('startTyping')) + '</button>' +
-    '</div></section>';
+    '</div>' + builtWithHtml() + '</section>';
 }
 
 function paintGate() {
@@ -4671,6 +5286,8 @@ function viewHtml() {
   if (state.view === 'recap' && state.recap) return recapHtml();
   if (state.view === 'quiz' && state.quiz) return quizHtml();
   if (state.view === 'quizend' && state.quiz) return quizEndHtml();
+  if (state.view === 'blaster' && state.blaster && state.blaster.game.round) return blasterHtml();
+  if (state.view === 'blasterend' && state.blaster) return blasterEndHtml();
   return homeHtml();
 }
 
@@ -4684,7 +5301,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend';
+    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
     var viewChanged = state._lastView !== state.view;
     state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
@@ -4707,10 +5324,11 @@ function afterRender() {
   paintTimer();
   paintEar();
   showVoiceBanner();
-  if ((state.view === 'tutor' || state.view === 'quiz') && state.micDenied && state.micProblemKind) {
+  if (voiceView() && state.micDenied && state.micProblemKind) {
     showMicMessage(state.micProblemKind);
   }
   if (document.getElementById('mic-wrap')) applyMicMode();
+  if (state.view === 'blaster') paintBlaster();
   var input = document.getElementById('type-input');
   if (input && state.typedAnswer) {
     input.value = state.typedAnswer;
@@ -4784,6 +5402,11 @@ function onClick(event) {
   if (action === 'pick-lesson') { pickLesson(el.getAttribute('data-id')); return; }
   if (action === 'start') { startLesson(); return; }
   if (action === 'quiz') { startQuiz(); return; }
+  if (action === 'blaster') { startBlaster(el.getAttribute('data-lesson')); return; }
+  if (action === 'blast') { blasterTap(el.getAttribute('data-id')); return; }
+  if (action === 'blaster-report') { openBlasterRecap(); return; }
+  if (action === 'blaster-again') { startBlaster(state.blaster && state.blaster.lessonId); return; }
+  if (action === 'blaster-quit') { quitBlaster(); return; }
   if (action === 'home') { goHome(); return; }
   if (action === 'replay') { speakQuestion(activeQuestion()); return; }
   if (action === 'hint') { onHint(); return; }
