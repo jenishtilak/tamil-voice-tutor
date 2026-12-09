@@ -169,7 +169,7 @@ test('every Class 1 question accepts its answer and rejects hint words and other
       assert.ok(result.stars < 2, question.id + ' wrong "' + text + '" -> ' + result.stars);
       var plan = coach.planReply({ question: question, transcript: text, attempt: 0, previousMatched: [] });
       assert.notEqual(plan.feedback, 'correct', question.id + ' ' + text);
-      assert.equal(plan.feedback, 'try-again', question.id + ' ' + text + ' ' + plan.feedback);
+      assert.equal(plan.feedback, 'hint', question.id + ' ' + text + ' ' + plan.feedback);
     });
   });
 });
@@ -188,7 +188,7 @@ test('spelled eyes is correct and a spelled wrong word is not', function () {
     var result = grade.gradeAnswer(eyes, text);
     assert.ok(result.stars < 2, text);
     var plan = coach.planReply({ question: eyes, transcript: text, attempt: 0, previousMatched: [] });
-    assert.equal(plan.feedback, 'try-again', text + ' ' + plan.feedback);
+    assert.equal(plan.feedback, 'hint', text + ' ' + plan.feedback);
   });
   eachQuestion(function (question) {
     if (question.id === eyes.id) return;

@@ -1366,3 +1366,22 @@ html.fit-screen, body.fit-screen { height: 100dvh; overflow: hidden; }
 .lesson .q-card { flex-shrink: 0; }
 .lesson:has(.choices) .bot-slot { display: none; }
 .lesson:has(.choices) .mic-wrap { margin-top: 0; }
+
+/* viva: gentle hint and kind answer states (no alarm colours) */
+.mic-wrap[data-hear="hint"] .hear-tag { background: #38bdf8; color: #04121c; }
+.mic-wrap[data-hear="hint"] .mic::before { border-color: #38bdf8; }
+.mic-wrap[data-hear="answer"] .hear-tag { background: #a78bfa; color: #120a24; }
+.mic-wrap[data-hear="answer"] .mic::before { border-color: #a78bfa; }
+.mic-wrap[data-hear="hint"] .think-gear, .mic-wrap[data-hear="answer"] .think-gear,
+.mic-wrap[data-hear="hint"] .smile.think, .mic-wrap[data-hear="answer"] .smile.think { display: none; }
+.mic-wrap[data-hear="hint"] .smile.soft, .mic-wrap[data-hear="answer"] .smile.soft { display: block; }
+
+/* viva: parent report on the recap */
+.report { width: min(560px, 100%); margin: 12px auto; display: grid; gap: 10px; text-align: left; }
+.report-card { border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 10px 14px; background: rgba(255, 255, 255, 0.04); }
+.report-card h2 { margin: 0 0 6px; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.report-card ul { margin: 0; padding-left: 18px; }
+.report-card li, .report-card p { margin: 2px 0; line-height: 1.45; }
+.report-card.good { border-color: rgba(22, 163, 74, 0.6); }
+.report-card.practise { border-color: rgba(167, 139, 250, 0.6); }
+a.tag.wa-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #25d366; border-color: #25d366; color: #04210f; }
