@@ -2517,3 +2517,29 @@ details.summary-text p {
 @media (prefers-reduced-motion: reduce) {
   .br-star, .opt-card.correct, .opt-card.wrong.is-new { animation: none; }
 }
+
+/* ==========================================================================
+   Lesson selection: keep "Start lesson" on screen when a class has four or
+   more lessons. The decorative hero shrinks, the gaps tighten, and the lesson
+   cards get a little shorter. The buttons stay in their normal place in the page.
+   ========================================================================== */
+.pick.is-long > .hero-badge { width: 60px; height: 60px; }
+.pick.is-long > .hero-badge .face { width: 42px; height: 42px; }
+.pick.is-long { gap: 8px; }
+.pick.is-long .lesson-card { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+.pick.is-long .pick-lessons { gap: 8px; }
+.pick.is-long .top-lang { margin-bottom: 0; }
+@media (max-height: 720px) {
+  .pick.is-long > .hero-badge { display: none; }
+}
+/* Short windows (small laptops, phones with browser bars): also drop the big title. */
+@media (min-width: 640px) and (max-height: 720px) {
+  .pick.is-long > .hero-badge { display: none; }
+  .pick.is-long .pick-header .gate-title { display: none; }
+  .pick.is-long .pick-kicker { margin-top: 0; }
+}
+/* Narrow phones: the class chips wrap onto more rows, so the hero and title go. */
+@media (max-width: 380px) {
+  .pick.is-long > .hero-badge { display: none; }
+  .pick.is-long .pick-header .gate-title { display: none; }
+}

@@ -1270,7 +1270,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209d';
+    tag.src = 'js/whisper.js?v=vivamain-20261209e';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4347,7 +4347,8 @@ function homeHtml() {
     ? '<button type="button" class="whisper-toggle" data-action="whisper-toggle" aria-pressed="' + (state.useWhisper ? 'true' : 'false') + '">' +
       esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
     : '';
-  return '<section class="pick">' +
+  var longList = !!(loc && loc.cls && (loc.cls.subjects || []).reduce(function (n, sub) { return n + (sub.lessons || []).length; }, 0) >= 4);
+  return '<section class="pick' + (longList ? ' is-long' : '') + '">' +
     '<div class="top-lang">' + langSwitchHtml() + '</div>' +
     '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
     '<div class="pick-header"><h1 class="gate-title">' + esc(ui('appTitle')) + '</h1>' +
