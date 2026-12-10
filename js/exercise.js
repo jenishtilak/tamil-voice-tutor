@@ -255,8 +255,8 @@
       return out;
     }
     if (type === 'brief') {
-      out.ta += ' ஒவ்வொரு நட்சத்திரமும் ஒரு கருத்து. உங்களுக்குத் தெரிந்ததைச் சொல்லுங்கள்.';
-      out.en += ' Each star is one idea. Say what you know.';
+      out.ta += ' சொற்கள் விழும். வரிசையாகத் தட்டுங்கள், அல்லது சொல்லுங்கள்.';
+      out.en += ' Words will fall. Shoot them in order: tap a word, or say it.';
       return out;
     }
     return out;

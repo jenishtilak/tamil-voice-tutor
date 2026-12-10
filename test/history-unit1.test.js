@@ -301,19 +301,19 @@ test('Answer Blaster and Voice Quiz only get questions that work as a spoken ans
   assert.match(read('js/app.js'), /filter\(TVTExercise\.gameOk\)/);
 });
 
-test('app wiring: exercise.js loads before app.js, option cards and brief stars have actions', () => {
+test('app wiring: exercise.js loads before app.js, option cards and the shooting game have actions', () => {
   const html = read('index.html');
   assert.ok(html.indexOf('js/exercise.js') > html.indexOf('js/coach.js'));
   assert.ok(html.indexOf('js/exercise.js') < html.indexOf('js/app.js'));
   const app = read('js/app.js');
   assert.match(app, /data-action="pick-option"/);
-  assert.match(app, /data-action="brief-star"/);
+  assert.match(app, /data-action="shoot-go"/);
   const css = read('css/styles.css');
-  ['.opt-card', '.opt-badge', '.mq-q-tag', '.br-star', '.opt-card.correct', '.opt-card.wrong'].forEach((s) => assert.ok(css.includes(s), s));
+  ['.opt-card', '.opt-badge', '.mq-q-tag', '.sh-pill', '.opt-card.correct', '.opt-card.wrong'].forEach((s) => assert.ok(css.includes(s), s));
 });
 
 test('build string is bumped everywhere and suitup.js is untouched', () => {
-  const build = 'vivamain-20261210a';
+  const build = 'vivamain-20261210b';
   ['index.html', 'js/speech.js', 'js/app.js'].forEach((f) => assert.ok(read(f).includes(build), f));
   assert.ok(read('index.html').includes('js/exercise.js?v=' + build));
   const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'js/suitup.js'))).digest('hex');

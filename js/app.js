@@ -102,7 +102,19 @@ var COPY = {
     ideasLabel: 'Ideas',
     moreN: '+{n} more',
     sectionWord: 'Section',
-    briefSay: 'Say what you know. Each star is one idea.',
+    briefSay: 'Shoot the words in order. Tap a word, or say it.',
+    shootIdea: 'Idea {n} of {t}',
+    shootLook: 'Get ready. Shoot the words in order.',
+    shootGo: 'Shoot',
+    shootPlay: 'Tap the next word, or say it.',
+    shootOut: 'Out of hearts. Look once more.',
+    shootShown: 'Here is that idea. Let us go on.',
+    shootRight: 'Idea done!',
+    shootLevel: 'Level {n}',
+    shootCleared: 'IDEA {n}/{t} CLEARED',
+    shootCombo: '🔥 {n} COMBO!',
+    shootLevelUp: '🚀 LEVEL {n}',
+    shootHeartsLabel: 'Hearts',
     briefTap: 'Tap a star to see that idea.',
     briefAll: 'All ideas covered!',
     builtWith: 'Built with Wispr Flow'
@@ -206,7 +218,19 @@ var COPY = {
     ideasLabel: 'கருத்துகள்',
     moreN: '+{n} மேலும்',
     sectionWord: 'பகுதி',
-    briefSay: 'தெரிந்ததைச் சொல்லுங்கள். ஒவ்வொரு நட்சத்திரமும் ஒரு கருத்து.',
+    briefSay: 'சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.',
+    shootIdea: 'கருத்து {n} / {t}',
+    shootLook: 'தயாராகுங்கள். சொற்களை வரிசையாகச் சுடுங்கள்.',
+    shootGo: 'சுடு',
+    shootPlay: 'அடுத்த சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.',
+    shootOut: 'இதயங்கள் தீர்ந்தன. இன்னொரு முறை பாருங்கள்.',
+    shootShown: 'இதோ அந்தக் கருத்து. அடுத்ததற்குப் போகலாம்.',
+    shootRight: 'கருத்து முடிந்தது!',
+    shootLevel: 'நிலை {n}',
+    shootCleared: 'கருத்து {n}/{t} முடிந்தது',
+    shootCombo: '🔥 {n} தொடர்!',
+    shootLevelUp: '🚀 நிலை {n}',
+    shootHeartsLabel: 'இதயங்கள்',
     briefTap: 'நட்சத்திரத்தைத் தட்டினால் அந்தக் கருத்து தெரியும்.',
     briefAll: 'எல்லாக் கருத்துகளும் சொல்லியாயிற்று!',
     builtWith: 'Built with Wispr Flow'
@@ -1284,7 +1308,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210a';
+    tag.src = 'js/whisper.js?v=vivamain-20261210b';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2059,7 +2083,7 @@ function armSilence() {
 function armPatience() {
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.patienceTimer = setTimeout(function () {
-    if (state.userDone || state.heard || state.finalizing || state.heardSpeech) return;
+    if (state.userDone || state.heard || state.finalizing || state.heardSpeech || shooterLive()) return;
     if (state.capture && !state.rec) {
       noteStt('whisper patience -> finish');
       finishWhisperTurn();
@@ -2079,9 +2103,11 @@ function armPatience() {
 }
 
 function listenSnapshot() {
+  /* in the shooting game a tap is as good as a word: never reprompt, never end the turn on silence */
+  var playing = shooterLive();
   return {
-    heard: !!state.heard,
-    lastSpeechAt: state.lastSpeechAt || 0,
+    heard: playing || !!state.heard,
+    lastSpeechAt: playing ? Date.now() : (state.lastSpeechAt || 0),
     openedAt: state.turnOpenedAt || 0,
     reprompted: !!state.reprompted,
     repromptAt: state.repromptAt || 0,
@@ -2555,6 +2581,7 @@ function startRecognizer(opts) {
   var epoch = state.turnEpoch || 0;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
+  if (state.tutor && state.tutor.shot) state.tutor.shot.consumed = 0;
   var mode = TVTListen.recognitionMode({ ios: isIOS(), android: isAndroid() });
   /* English answers use en-IN on every device (StudyBuddy does the same).
      Desktop used en-US from voicefix z8, but that split had no test or
@@ -2711,6 +2738,19 @@ function startRecognizer(opts) {
     }
     rememberHeardVariants(heardNow.alternatives);
     if (interim && !TVTListen.isEcho(interim, tutorEchoSource())) state.lastInterim = interim;
+    if (shooterLive()) {
+      /* the shooting game: each new word is shot at once; no waiting for a pause */
+      shooterHear(live, false);
+      state.gotResult = true;
+      state.heard = true;
+      state.lastSpeechAt = Date.now();
+      if (state.resultStallTimer) { clearTimeout(state.resultStallTimer); state.resultStallTimer = null; }
+      if (state.patienceTimer) { clearTimeout(state.patienceTimer); state.patienceTimer = null; }
+      state.draftAnswer = '';
+      paintHeard(live, 'live');
+      setListeningUI(true, live);
+      return;
+    }
     state.draftAnswer = live;
     state.alternatives = heardNow.alternatives || [];
     state.finals = [live];
@@ -3775,6 +3815,7 @@ function askCurrentQuestion() {
   session.briefShown = [];
   session.briefOver = false;
   session.brief = TVTExercise.isBrief(question) ? TVTExercise.briefNew() : null;
+  session.shot = TVTExercise.isBrief(question) ? shooterNew() : null;
   if (question.type !== 'match') session.matchUsed = [];
   if (!session.matchUsed) session.matchUsed = [];
   state.tapOption = null;
@@ -4812,76 +4853,6 @@ function burstAt(x, y) {
   }
 }
 
-/* ---- Answer in brief: the star field ---- */
-function briefFieldHtml(session, question) {
-  var b = session.brief || (session.brief = TVTExercise.briefNew());
-  var shown = session.briefShown || [];
-  var points = question.keyPoints || [];
-  var n = points.length;
-  var other = state.lang === 'en' ? 'ta' : 'en';
-  var rows = Math.ceil(n / 2);
-  var height = rows * 58 + 62;
-  var stars = points.map(function (point, i) {
-    var row = Math.floor(i / 2);
-    var alone = n % 2 === 1 && i === n - 1;
-    var x = alone ? 0.5 : (i % 2 ? 1 : 0);
-    var hit = shown.indexOf(point.id) >= 0;
-    var open = !hit && b.hit.indexOf(point.id) < 0;
-    var cls = '';
-    if (hit) cls = ' br-hit';
-    else if (open && (b.tapped.indexOf(point.id) >= 0 || session.briefOver)) cls = ' is-reveal';
-    var main = t(point.label);
-    var sub = TVTBlaster.pick(point.label, other);
-    return '<button type="button" class="bl-star br-star' + cls + '" id="bl-' + esc(point.id) + '" data-action="brief-star" data-id="' + esc(point.id) + '"' +
-      ' style="left:calc((100% - var(--tw)) * ' + x + ');top:' + (8 + row * 58) + 'px;animation-delay:' + (-i * 0.6).toFixed(1) + 's"' +
-      ' aria-label="' + esc(main) + '">' +
-      '<span class="bl-star-glyph" aria-hidden="true">' + (hit ? '✓' : '★') + '</span>' +
-      '<span class="bl-star-text"><b>' + esc(main) + '</b>' + (sub && sub !== main ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
-  }).join('');
-  return '<div class="bl-field br-field" id="bl-field" style="--tw:47%;height:' + height + 'px">' + stars +
-    '<div class="bl-ship" id="bl-ship" aria-hidden="true">🚀</div></div>' +
-    '<p class="bl-note' + (shown.length ? ' is-on' : '') + '" id="br-note" role="status">' + esc(ui('ideasLabel') + ': ' + shown.length + ' / ' + n) +
-    ' · ' + esc(shown.length === n ? ui('briefAll') : ui('briefTap')) + '</p>';
-}
-
-function exerciseHtml(session, question) {
-  if (TVTExercise.isOptionType(question)) return optionsHtml(session, question);
-  if (TVTExercise.isBrief(question)) return briefFieldHtml(session, question);
-  return '';
-}
-
-/* Fire at each newly covered star, one after another. DOM only (the mic may be about to open). */
-function animateBriefHits(ids, question) {
-  var session = state.tutor;
-  (ids || []).forEach(function (id, i) {
-    setTimeout(function () {
-      if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
-      var node = document.getElementById('bl-' + id);
-      if (!node) return;
-      blasterFire(id);
-      setTimeout(function () {
-        if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
-        blasterBurst(id, '+1');
-        blasterSfx('pop');
-        setTimeout(function () {
-          node.classList.remove('is-pop');
-          node.classList.add('br-hit');
-          var glyph = node.querySelector('.bl-star-glyph');
-          if (glyph) glyph.textContent = '✓';
-          session.briefShown = (session.briefShown || []).concat([id]);
-          var note = document.getElementById('br-note');
-          if (note) {
-            var total = TVTExercise.briefTotal(question);
-            note.textContent = ui('ideasLabel') + ': ' + session.briefShown.length + ' / ' + total + ' · ' +
-              (session.briefShown.length === total ? ui('briefAll') : ui('briefTap'));
-            note.classList.add('is-on');
-          }
-        }, 520);
-      }, 140);
-    }, 120 + i * 620);
-  });
-}
-
 function briefPlan(question, b, st) {
   var left = TVTExercise.briefLeft(b, question);
   return {
@@ -4913,73 +4884,658 @@ function briefFinish(question, transcript, speech, st) {
   };
 }
 
-function handleBriefAnswer(raw, alts) {
+/* ==========================================================================
+   Answer in brief: the shooting game. This is StudyBuddy's shooter (joshistudies.in,
+   "blitz"): the words of one idea fall three at a time, the right next word and two
+   wrong ones; tap the right word to shoot it into its blank. A wrong shot or a right
+   word reaching the ship costs a heart. Logic helpers live in js/shooter.js.
+   Voice is an extra way to shoot: say the next word and the ship fires at it.
+   The screen is never re-rendered while the mic is open, so everything here paints
+   the DOM directly.
+   ========================================================================== */
+var SH = null;
+var shGen = 0;
+
+function shooterNew() {
+  return { phase: 'look', pos: 0, lives: 0, maxLives: 0, anyMiss: false, wordMiss: false, outs: {}, slow: false, score: 0, combo: 0, bestCombo: 0, consumed: 0, heard: [] };
+}
+
+function shooterBite(session, question) {
+  var b = session.brief;
+  var points = question.keyPoints || [];
+  for (var i = 0; i < points.length; i++) {
+    if (b.hit.indexOf(points[i].id) < 0 && b.tapped.indexOf(points[i].id) < 0) {
+      return { point: points[i], index: i, tokens: TVTShooter.tokens(t(points[i].full)) };
+    }
+  }
+  return null;
+}
+
+function shooterWords(question) {
+  return (question.keyPoints || []).map(function (p) { return t(p.full); }).join(' ');
+}
+
+function shooterBoardInner(bite, shot, show) {
+  /* like StudyBuddy's Revise shooter: the words show faintly in their slots, the next one glows, shot ones turn green */
+  return bite.tokens.map(function (tk, i) {
+    if (show) return esc(tk.pre) + '<span class="sh-w">' + esc(tk.w) + '</span>' + esc(tk.post);
+    var filled = i < shot.pos;
+    var cls = 'sh-slot sh-study' + (filled ? ' filled' : i === shot.pos ? ' active' : '');
+    return esc(tk.pre) + '<span class="' + cls + '" id="sh-s' + i + '">' + esc(tk.w) + '</span>' + esc(tk.post);
+  }).join(' ');
+}
+
+function shooterHeartsText(shot) {
+  return '❤️'.repeat(Math.max(0, shot.lives)) + '🖤'.repeat(Math.max(0, shot.maxLives - shot.lives));
+}
+
+/* After the answer in brief is over: every idea, with the sentence that was shot. */
+function shooterSummaryHtml(session, question) {
+  var b = session.brief;
+  var rows = (question.keyPoints || []).map(function (p) {
+    var got = b.hit.indexOf(p.id) >= 0;
+    return '<li class="sh-sum' + (got ? ' got' : ' shown') + '"><span class="sh-sum-mark" aria-hidden="true">' + (got ? '✓' : '★') + '</span>' +
+      '<span class="sh-sum-text"><b>' + esc(t(p.label)) + '</b> ' + esc(t(p.full)) + '</span></li>';
+  }).join('');
+  return '<div class="sh sh-over" id="sh"><ul class="sh-list">' + rows + '</ul>' +
+    '<p class="sh-note is-on" id="sh-note" role="status">' + esc(ui('ideasLabel') + ': ' + b.hit.length + ' / ' + TVTExercise.briefTotal(question)) + '</p></div>';
+}
+
+function briefFieldHtml(session, question) {
+  var b = session.brief || (session.brief = TVTExercise.briefNew());
+  var shot = session.shot || (session.shot = shooterNew());
+  if (session.briefOver) return shooterSummaryHtml(session, question);
+  var bite = shooterBite(session, question);
+  if (!bite) return shooterSummaryHtml(session, question);
+  var total = TVTExercise.briefTotal(question);
+  var look = shot.phase === 'look';
+  return '<div class="sh" id="sh">' +
+    '<div class="sh-head"><span class="sh-idea" id="sh-idea">' + esc(ui('shootIdea').replace('{n}', String(bite.index + 1)).replace('{t}', String(total))) + ' · ' + esc(t(bite.point.label)) + '</span>' +
+    '<span class="sh-level" id="sh-level">' + esc(ui('shootLevel').replace('{n}', String(bite.index + 1))) + '</span>' +
+    '<span class="sh-count" id="sh-count">' + shot.pos + '/' + bite.tokens.length + '</span>' +
+    '<span class="sh-score" id="sh-score">★ ' + shot.score + ' ×' + TVTShooter.mult(shot.combo) + '</span>' +
+    '<span class="sh-hearts" id="sh-hearts" role="img" aria-label="' + esc(ui('shootHeartsLabel')) + '">' + esc(shooterHeartsText(shot)) + '</span></div>' +
+    '<div class="sh-board' + (look ? ' is-look' : '') + '" id="sh-board">' + shooterBoardInner(bite, shot, look) + '</div>' +
+    '<div class="sh-field" id="sh-field"><div class="sh-ship" id="sh-ship" aria-hidden="true">🚀</div></div>' +
+    '<div class="sh-foot"><p class="sh-note" id="sh-note" role="status">' + esc(look ? ui('shootLook') : ui('shootPlay')) + '</p>' +
+    '<button type="button" class="sh-go" id="sh-go" data-action="shoot-go"' + (look ? '' : ' hidden') + '>' + esc(ui('shootGo')) + '</button></div></div>';
+}
+
+function exerciseHtml(session, question) {
+  if (TVTExercise.isOptionType(question)) return optionsHtml(session, question);
+  if (TVTExercise.isBrief(question)) return briefFieldHtml(session, question);
+  return '';
+}
+
+function shooterStop() {
+  if (!SH) return;
+  shGen += 1;
+  if (SH.raf) { try { cancelAnimationFrame(SH.raf); } catch (err) { /* gone */ } }
+  (SH.timers || []).forEach(function (id) { clearTimeout(id); });
+  SH = null;
+}
+
+function shLater(fn, ms) {
+  var run = SH;
+  if (!run) return;
+  var gen = shGen;
+  run.timers.push(setTimeout(function () {
+    if (!SH || SH !== run || gen !== shGen) return;
+    fn();
+  }, ms));
+}
+
+function shooterLive() {
+  var session = state.tutor;
+  if (state.view !== 'tutor' || !session || !SH || SH.session !== session || session.briefOver) return false;
+  var q = activeQuestion();
+  return !!(q && q === SH.question && TVTExercise.isBrief(q) && session.phase === 'ask');
+}
+
+function shooterBoot() {
+  shooterStop();
+  var session = state.tutor;
+  if (state.view !== 'tutor' || !session) return;
+  var question = activeQuestion();
+  if (!question || !TVTExercise.isBrief(question) || session.briefOver || session.phase === 'feedback') return;
+  var field = document.getElementById('sh-field');
+  if (!field) return;
+  SH = { session: session, question: question, field: field, rocks: [], raf: 0, last: 0, timers: [], voiceHits: 0, spare: [], lanes: [], t0: 0 };
+  shGen += 1;
+  var shot = session.shot || (session.shot = shooterNew());
+  var bite = shooterBite(session, question);
+  if (!bite) return;
+  SH.bite = bite;
+  if (!shot.lives) { shot.maxLives = TVTShooter.lives(bite.tokens.length); shot.lives = shot.maxLives; }
+  shooterPaintHearts();
+  if (shot.phase === 'look') shooterLookTimer();
+  else shLater(shooterWave, 150);
+}
+
+function shooterLookTimer() {
+  var ms = 1800;
+  shLater(shooterGo, ms);
+}
+
+/* the look is over: the blanks show and the words start to fall */
+function shooterGo() {
+  if (!SH) return;
+  var shot = SH.session.shot;
+  if (shot.phase !== 'look') return;
+  shot.phase = 'play';
+  shot.consumed = 0;
+  shooterPaintBoard();
+  var go = document.getElementById('sh-go');
+  if (go) go.hidden = true;
+  var note = document.getElementById('sh-note');
+  if (note) note.textContent = ui('shootPlay');
+  shooterSfx('launch');
+  shLater(shooterWave, 250);
+}
+
+function shooterPaintBoard() {
+  var board = document.getElementById('sh-board');
+  if (!board || !SH) return;
+  var shot = SH.session.shot;
+  var look = shot.phase === 'look';
+  board.classList.toggle('is-look', look);
+  board.innerHTML = shooterBoardInner(SH.bite, shot, look);
+  var active = document.getElementById('sh-s' + shot.pos);
+  if (active && active.scrollIntoView && !look) { try { active.scrollIntoView({ block: 'nearest' }); } catch (err) { /* old browser */ } }
+  var count = document.getElementById('sh-count');
+  if (count) count.textContent = shot.pos + '/' + SH.bite.tokens.length;
+}
+
+function shooterPaintHearts() {
+  var el = document.getElementById('sh-hearts');
+  if (el && SH) el.textContent = shooterHeartsText(SH.session.shot);
+}
+
+function shooterShuffle(list) {
+  var a = list.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var x = a[i]; a[i] = a[j]; a[j] = x;
+  }
+  return a;
+}
+
+function shooterAddPill(word, ok, lane, y) {
+  var W = SH.field.clientWidth || 320;
+  var laneW = W / TVTShooter.LANES;
+  var el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'sh-pill';
+  el.textContent = word;
+  if (word.length >= 13) el.style.fontSize = '12px';
+  var rock = { el: el, ok: ok, w: word, y: y, speed: TVTShooter.speed(SH.session.shot.slow, SH.bite.index + 1), dead: false, lane: lane };
+  el.style.transform = 'translate(-50%, ' + y + 'px)';
+  el.addEventListener('pointerdown', function (ev) { ev.preventDefault(); shooterTap(rock); });
+  el.addEventListener('click', function (ev) { if (ev.detail === 0) shooterTap(rock); });
+  SH.field.appendChild(el);
+  var half = el.offsetWidth / 2 + 4;
+  el.style.left = Math.max(half, Math.min(W - half, lane * laneW + laneW / 2)) + 'px';
+  SH.rocks.push(rock);
+  return rock;
+}
+
+/* after a wrong shot a fresh wrong word falls in, so the right one is never alone */
+function shooterTopUp() {
+  var live = SH.rocks.filter(function (r) { return !r.dead; });
+  var used = {};
+  var lanes = {};
+  live.forEach(function (r) { used[r.w] = true; lanes[r.lane] = true; });
+  while (live.length < 3 && SH.spare.length) {
+    var d = SH.spare.shift();
+    if (used[d]) continue;
+    var lane = [0, 1, 2].filter(function (l) { return !lanes[l]; })[0];
+    var r = shooterAddPill(d, false, lane == null ? Math.floor(Math.random() * 3) : lane, -30);
+    live.push(r); used[d] = true; lanes[r.lane] = true;
+  }
+}
+
+function shooterWave() {
+  if (!SH) return;
+  var shot = SH.session.shot;
+  if (shot.phase !== 'play') return;
+  SH.rocks.forEach(function (r) { r.el.remove(); });
+  SH.rocks = [];
+  var bite = SH.bite.tokens;
+  if (shot.pos >= bite.length) return;
+  var target = bite[shot.pos];
+  var decs = TVTShooter.decoys(bite, shot.pos, shooterWords(SH.question), 8);
+  var n = Math.min(shot.slow ? 1 : TVTShooter.DECOYS, decs.length);
+  SH.spare = decs.slice(n);
+  var order = shooterShuffle([0, 1, 2]);
+  var L = SH.lanes;
+  if (L.length >= 2 && L[L.length - 1] === L[L.length - 2] && order[0] === L[L.length - 1]) order = [order[1], order[0], order[2]];
+  L.push(order[0]);
+  if (L.length > 4) L.shift();
+  var ys = shooterShuffle([18, -34, -86]);
+  shooterAddPill(target.w, true, order[0], ys[0] - 10);
+  decs.slice(0, n).forEach(function (w, i) { shooterAddPill(w, false, order[i + 1], ys[i + 1] - 10); });
+  SH.t0 = Date.now();
+  if (!SH.raf) SH.raf = requestAnimationFrame(shooterTick);
+}
+
+function shooterTick(ts) {
+  var run = SH;
+  if (!run || !run.field.isConnected || state.tutor !== run.session) { if (run) run.raf = 0; return; }
+  var dt = run.last ? Math.min(0.05, (ts - run.last) / 1000) : 0;
+  run.last = ts;
+  var H = run.field.clientHeight;
+  var escaped = false;
+  run.rocks.forEach(function (r) {
+    if (r.dead) return;
+    r.y += r.speed * dt;
+    if (!r.ok && r.y > H) r.y = -40;
+    if (r.ok && r.y > H - 56) escaped = true;
+    r.el.style.transform = 'translate(-50%, ' + r.y.toFixed(1) + 'px)';
+  });
+  if (escaped) shooterMiss(null);
+  if (SH === run) run.raf = requestAnimationFrame(shooterTick);
+}
+
+function shooterFloat(text, x, y, color) {
+  var el = document.createElement('div');
+  el.className = 'sh-float';
+  el.textContent = text;
+  el.style.color = color || '#fff';
+  el.style.left = Math.max(4, x) + 'px';
+  el.style.top = Math.max(4, y) + 'px';
+  SH.field.appendChild(el);
+  shooterTimed(el, 900);
+}
+
+/* StudyBuddy's sounds (pbSfx), the same tones; the zap rises with the combo. */
+function shooterSfx(kind) {
+  try {
+    var ctx = uiAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var combo = Math.min(state.tutor && state.tutor.shot ? state.tutor.shot.combo : 0, 12);
+    var tone = function (freq, start, dur, type, endFreq, vol) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, now + start);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, now + start + dur);
+      g.gain.setValueAtTime(vol || 0.12, now + start);
+      g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now + start); o.stop(now + start + dur + 0.02);
+    };
+    var arp = function (notes, gap, dur, type, vol) { notes.forEach(function (f, n) { tone(f, n * gap, dur, type, null, vol); }); };
+    if (kind === 'zap') { tone(1200, 0, 0.12, 'square', 300, 0.05); tone(660 + combo * 45, 0.02, 0.12, 'sine', 990 + combo * 45, 0.12); }
+    else if (kind === 'wrong') tone(220, 0, 0.3, 'sawtooth', 70, 0.12);
+    else if (kind === 'slip') { tone(660, 0, 0.12, 'triangle', null, 0.1); tone(520, 0.12, 0.16, 'triangle', null, 0.1); }
+    else if (kind === 'word') arp([523, 659, 784, 1047], 0.08, 0.18, 'triangle', 0.14);
+    else if (kind === 'perfect') arp([523, 659, 784, 1047, 1319], 0.07, 0.22, 'triangle', 0.15);
+    else if (kind === 'level') arp([440, 554, 659, 880], 0.06, 0.14, 'square', 0.05);
+    else if (kind === 'launch') tone(150, 0, 0.4, 'sawtooth', 900, 0.05);
+    else if (kind === 'bad') { tone(190, 0, 0.2, 'sawtooth', 55, 0.17); tone(130, 0.12, 0.34, 'square', 38, 0.11); tone(95, 0.3, 0.3, 'sawtooth', 40, 0.09); }
+    else if (kind === 'great') arp([659, 784, 988, 1319, 1568], 0.05, 0.16, 'triangle', 0.15);
+  } catch (err) { /* sound only */ }
+}
+
+var SH_REDUCED = (function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } })();
+var SH_RIGHT_LINES = { 3: 'NICE! ✨', 5: 'GREAT! ⭐', 8: 'ON FIRE! 🔥', 12: 'UNSTOPPABLE! 🚀', 16: 'LEGEND! 👑' };
+var SH_WRONG_LINES = ['OOPS! 💔', 'NOT QUITE 💭', 'MISSED! ❌', 'TRY AGAIN 💪'];
+
+function shooterTimed(el, ms) { setTimeout(function () { el.remove(); }, ms); }
+
+function shooterBanner(text, color) {
+  if (!SH) return;
+  var el = document.createElement('div');
+  el.className = 'sh-banner';
+  el.textContent = text;
+  el.style.color = color || '#FFD86B';
+  SH.field.appendChild(el);
+  shooterTimed(el, 1400);
+}
+
+function shooterBang(text, color, size) {
+  if (!SH) return;
+  var el = document.createElement('div');
+  el.className = 'sh-bang';
+  el.textContent = text;
+  el.style.color = color;
+  if (size) el.style.fontSize = size;
+  SH.field.appendChild(el);
+  shooterTimed(el, 1000);
+}
+
+function shooterRing(x, y, color) {
+  if (!SH || SH_REDUCED) return;
+  var el = document.createElement('div');
+  el.className = 'sh-ring';
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.borderColor = color;
+  SH.field.appendChild(el);
+  shooterTimed(el, 560);
+}
+
+function shooterBurst(x, y) {
+  if (!SH) return;
+  var cols = ['#f0c674', '#ffd86b', '#ff8fa3', '#b28dff'];
+  var N = SH_REDUCED ? 4 : 10;
+  for (var n = 0; n < N; n++) {
+    var sp = document.createElement('div');
+    sp.className = 'sh-spark';
+    sp.style.left = x + 'px';
+    sp.style.top = y + 'px';
+    sp.style.background = cols[n % 4];
+    SH.field.appendChild(sp);
+    var a = n / N * Math.PI * 2;
+    var d = 26 + Math.random() * 30;
+    if (sp.animate) {
+      var anim = sp.animate([
+        { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d).toFixed(1) + 'px),calc(-50% + ' + (Math.sin(a) * d).toFixed(1) + 'px)) scale(.3)', opacity: 0 }
+      ], { duration: 500, easing: 'ease-out' });
+      anim.onfinish = (function (el) { return function () { el.remove(); }; })(sp);
+    } else shooterTimed(sp, 500);
+  }
+}
+
+/* right word: ring + sparks, a cheer at 3, 5, 8, 12, 16 in a row (StudyBuddy pbFxRight) */
+function shooterFxRight(x, y) {
+  var shot = SH.session.shot;
+  shot.streak = (shot.streak || 0) + 1;
+  shooterRing(x, y, '#7CFFB2');
+  shooterBurst(x, y);
+  var line = SH_RIGHT_LINES[shot.streak];
+  if (line) { shooterBang(line, '#7CFFB2', '34px'); shooterSfx('great'); }
+  else if (shot.streak > 16 && shot.streak % 4 === 0) { shooterBang(shot.streak + ' IN A ROW! 🔥', '#FFD86B', '32px'); shooterSfx('great'); }
+}
+
+/* wrong shot: red flash, ring, shards, the field shakes (StudyBuddy pbFxWrong) */
+function shooterFxWrong(x, y) {
+  var host = SH.field;
+  var shot = SH.session.shot;
+  shot.streak = 0;
+  shooterSfx('bad');
+  var f = document.createElement('div');
+  f.className = 'sh-redflash';
+  host.appendChild(f);
+  shooterTimed(f, 560);
+  shooterBang(SH_WRONG_LINES[Math.floor(Math.random() * SH_WRONG_LINES.length)], '#FF5A5A');
+  if (x == null) { x = host.clientWidth / 2; y = host.clientHeight * 0.6; }
+  shooterRing(x, y, '#FF5A5A');
+  if (SH_REDUCED) return;
+  for (var n = 0; n < 12; n++) {
+    var sh = document.createElement('div');
+    sh.className = 'sh-shard';
+    sh.style.left = x + 'px';
+    sh.style.top = y + 'px';
+    host.appendChild(sh);
+    var a = Math.random() * Math.PI * 2;
+    var d = 30 + Math.random() * 50;
+    if (sh.animate) {
+      var anim = sh.animate([
+        { transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 },
+        { transform: 'translate(calc(-50% + ' + (Math.cos(a) * d).toFixed(1) + 'px),calc(-50% + ' + (Math.sin(a) * d + 20).toFixed(1) + 'px)) rotate(' + Math.round(Math.random() * 540) + 'deg)', opacity: 0 }
+      ], { duration: 650, easing: 'ease-out' });
+      anim.onfinish = (function (el) { return function () { el.remove(); }; })(sh);
+    } else shooterTimed(sh, 650);
+  }
+  if (host.animate) {
+    try { host.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-12px,4px)' }, { transform: 'translate(12px,-4px)' }, { transform: 'translate(-9px,2px)' }, { transform: 'translate(7px,0)' }, { transform: 'translate(0,0)' }], { duration: 420 }); } catch (err) { /* no animation */ }
+  }
+  var hearts = document.getElementById('sh-hearts');
+  if (hearts && hearts.animate) {
+    try { hearts.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.7)', filter: 'drop-shadow(0 0 6px #f33)' }, { transform: 'scale(.85)' }, { transform: 'scale(1)' }], { duration: 500 }); } catch (err) { /* no animation */ }
+  }
+}
+
+function shooterPaintScore() {
+  var el = document.getElementById('sh-score');
+  if (!el || !SH) return;
+  var shot = SH.session.shot;
+  el.textContent = '★ ' + shot.score + ' ×' + TVTShooter.mult(shot.combo);
+}
+
+
+function shooterFireAt(rock) {
+  var fr = SH.field.getBoundingClientRect();
+  var pr = rock.el.getBoundingClientRect();
+  var cx = pr.left - fr.left + pr.width / 2;
+  var cy = pr.top - fr.top + pr.height / 2;
+  var ship = document.getElementById('sh-ship');
+  if (ship) ship.style.left = cx + 'px';
+  var beam = document.createElement('div');
+  beam.className = 'sh-beam';
+  beam.style.left = cx + 'px';
+  beam.style.top = (cy + 14) + 'px';
+  beam.style.height = Math.max(0, SH.field.clientHeight - 44 - cy - 14) + 'px';
+  SH.field.appendChild(beam);
+  setTimeout(function () { beam.remove(); }, 260);
+  return { x: cx, y: cy };
+}
+
+function shooterTap(rock) {
+  if (!SH || rock.dead || state.busy) return;
+  var shot = SH.session.shot;
+  if (shot.phase !== 'play') return;
+  var firstHalf = rock.y < SH.field.clientHeight / 2;
+  var at = shooterFireAt(rock);
+  rock.dead = true;
+  if (rock.ok) {
+    shot.combo += 1;
+    shot.bestCombo = Math.max(shot.bestCombo, shot.combo);
+    shooterSfx('zap');
+    var pts = TVTShooter.points(shot.combo - 1, shot.wordMiss, firstHalf);
+    shot.score += pts;
+    shooterPaintScore();
+    shooterFloat('+' + pts, at.x - 14, at.y - 10, '#7CFFB2');
+    shooterFxRight(at.x, at.y);
+    if (shot.combo > 0 && shot.combo % 8 === 0) shooterBanner(ui('shootCombo').replace('{n}', String(shot.combo)), '#FFB86B');
+    rock.el.classList.add('is-pop');
+    SH.rocks.forEach(function (r) { if (!r.dead) { r.dead = true; r.el.classList.add('is-fade'); } });
+    shot.pos += 1;
+    shot.wordMiss = false;
+    shooterPaintBoard();
+    if (shot.pos >= SH.bite.tokens.length) {
+      shLater(shooterBiteDone, 300);
+    } else {
+      shLater(shooterWave, 200);
+    }
+  } else {
+    rock.el.classList.add('is-bad');
+    shooterFloat('✗', at.x - 6, at.y - 10, '#FF7B7B');
+    shooterMiss(rock, at);
+  }
+}
+
+/* A miss costs a heart and reveals nothing. A wrong word just pops; the right word reaching the ship starts that word again. */
+function shooterMiss(wrong, at) {
+  if (!SH) return;
+  var shot = SH.session.shot;
+  if (shot.phase !== 'play') return;
+  shot.combo = 0;
+  shot.lives -= 1;
+  shot.anyMiss = true;
+  shot.wordMiss = true;
+  shooterPaintHearts();
+  if (!wrong) {
+    var ok = SH.rocks.filter(function (r) { return r.ok && !r.dead; })[0];
+    var fr = SH.field.getBoundingClientRect();
+    if (ok) { var pr = ok.el.getBoundingClientRect(); at = { x: pr.left - fr.left + pr.width / 2, y: pr.top - fr.top + pr.height / 2 }; }
+  }
+  shooterFxWrong(at ? at.x : null, at ? at.y : null);
+  if (shot.lives <= 0) { shooterOut(); return; }
+  if (wrong) { shooterTopUp(); return; }
+  SH.rocks.forEach(function (r) { if (!r.dead) { r.dead = true; r.el.classList.add('is-fade'); } });
+  shLater(shooterWave, 700);
+}
+
+/* out of hearts: look at the idea again; after the second time it is shown and we go on */
+function shooterOut() {
+  var session = SH.session;
+  var question = SH.question;
+  var shot = session.shot;
+  var point = SH.bite.point;
+  SH.rocks.forEach(function (r) { r.dead = true; r.el.classList.add('is-fade'); });
+  shot.phase = 'out';
+  shot.outs[point.id] = (shot.outs[point.id] || 0) + 1;
+  shot.slow = true;
+  shooterBanner('💔 ' + ui('shootOut'), '#FF8FA3');
+  shooterSfx('slip');
+  var note = document.getElementById('sh-note');
+  var shown = shot.outs[point.id] >= TVTShooter.OUT_REVEAL;
+  if (note) note.textContent = shown ? ui('shootShown') : ui('shootOut');
+  shot.phase = 'look';
+  shot.pos = 0;
+  shot.consumed = 0;
+  shot.heard = [];
+  shooterPaintBoard();
+  if (shown) {
+    TVTExercise.briefTap(session.brief, question, point.id);
+    shooterSfx('slip');
+    shLater(shooterNextBite, 2800);
+    return;
+  }
+  shot.lives = shot.maxLives;
+  shooterPaintHearts();
+  var go = document.getElementById('sh-go');
+  if (go) go.hidden = false;
+  shLater(function () {
+    var n = document.getElementById('sh-note');
+    if (n) n.textContent = ui('shootLook');
+    shooterLookTimer();
+  }, 1200);
+}
+
+function shooterBiteDone() {
+  if (!SH) return;
+  var session = SH.session;
+  var b = session.brief;
+  var id = SH.bite.point.id;
+  if (b.hit.indexOf(id) < 0) b.hit.push(id);
+  session.briefShown = b.hit.slice();
+  shooterSfx('word');
+  shooterBanner(ui('shootCleared').replace('{n}', String(SH.bite.index + 1)).replace('{t}', String(TVTExercise.briefTotal(SH.question))), '#9BE7FF');
+  var note = document.getElementById('sh-note');
+  if (note) { note.textContent = ui('shootRight'); note.classList.add('is-on'); }
+  shLater(shooterNextBite, 1500);
+}
+
+function shooterNextBite() {
+  if (!SH) return;
+  var session = SH.session;
+  var question = SH.question;
+  var next = shooterBite(session, question);
+  if (!next) { shooterFinish(); return; }
+  var shot = session.shot;
+  shot.phase = 'look';
+  shot.pos = 0;
+  shot.consumed = 0;
+  shot.heard = [];
+  shot.wordMiss = false;
+  shot.maxLives = TVTShooter.lives(next.tokens.length);
+  shot.lives = shot.maxLives;
+  SH.bite = next;
+  SH.rocks.forEach(function (r) { r.el.remove(); });
+  SH.rocks = [];
+  var total = TVTExercise.briefTotal(question);
+  var lvl = document.getElementById('sh-level');
+  if (lvl) lvl.textContent = ui('shootLevel').replace('{n}', String(next.index + 1));
+  if (next.index > 0 && !shot.outs[next.point.id]) { shooterBanner(ui('shootLevelUp').replace('{n}', String(next.index + 1)), '#FFD86B'); shooterSfx('level'); }
+  var idea = document.getElementById('sh-idea');
+  if (idea) idea.textContent = ui('shootIdea').replace('{n}', String(next.index + 1)).replace('{t}', String(total)) + ' · ' + t(next.point.label);
+  shooterPaintBoard();
+  shooterPaintHearts();
+  var go = document.getElementById('sh-go');
+  if (go) go.hidden = false;
+  var note = document.getElementById('sh-note');
+  if (note) note.textContent = ui('shootLook');
+  shooterLookTimer();
+}
+
+/* every idea is done or shown: say the result and read out the model answer */
+function shooterFinish() {
+  var session = SH.session;
+  var question = SH.question;
+  var b = session.brief;
+  var shot = session.shot;
+  b.tries = shot.anyMiss ? 2 : 1;
+  var kind = b.hit.length === TVTExercise.briefTotal(question) ? 'full' : 'reveal';
+  var speech = TVTExercise.briefSpeech(kind, b, question, []);
+  if (kind === 'full') {
+    speech = {
+      ta: speech.ta + ' முழுப் பதில்: ' + TVTBlaster.pick(question.answer, 'ta'),
+      en: speech.en + ' The full answer: ' + TVTBlaster.pick(question.answer, 'en')
+    };
+  }
+  shooterStop();
+  releaseRecognizer().then(function () {
+    if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
+    session.briefShown = b.hit.slice();
+    var go = briefFinish(question, shot.heard.join(' '), speech, kind);
+    render();
+    shooterSfx('perfect');
+    go();
+  });
+}
+
+function shooterGoTap() {
+  if (!SH || SH.session.shot.phase !== 'look') return;
+  shooterGo();
+}
+
+/* Voice: saying the next word fires at its pill. Speech never costs a heart. */
+function shooterHear(text, fresh) {
+  if (!shooterLive()) return;
+  var shot = SH.session.shot;
+  var words = String(text || '').split(/\s+/).filter(Boolean);
+  if (fresh) shot.consumed = 0;
+  if (shot.phase !== 'play') { shot.consumed = words.length; return; }
+  var res = TVTShooter.listen(text, shot.consumed, SH.bite.tokens, shot.pos + SH.voiceHits, SH.bite.point);
+  shot.consumed = res.used;
+  if (res.hits) {
+    if (fresh || shot.heard.length === 0 || shot.heard[shot.heard.length - 1] !== text) shot.heard.push(String(text));
+    SH.voiceHits += res.hits;
+    shooterVoicePump();
+  }
+}
+
+function shooterVoicePump() {
+  if (!SH || SH.pumping) return;
+  SH.pumping = true;
+  var step = function () {
+    if (!SH) return;
+    var shot = SH.session.shot;
+    if (shot.phase !== 'play' || SH.voiceHits <= 0) { SH.pumping = false; return; }
+    var rock = SH.rocks.filter(function (r) { return r.ok && !r.dead && r.y > -24; })[0];
+    if (rock) {
+      SH.voiceHits -= 1;
+      shooterTap(rock);
+    }
+    if (SH && SH.voiceHits > 0) shLater(step, 260); else if (SH) SH.pumping = false;
+  };
+  shLater(step, 120);
+}
+
+/* Typed or whisper text comes in as a whole phrase: shoot what it says, then listen again. */
+function handleBriefAnswer(raw) {
   var session = state.tutor;
   var question = activeQuestion();
   state.busy = false;
+  state.gradedThisTurn = false;
   if (!session || !question) return;
-  if (TVTCoach.isBlankAnswer(raw)) { state.gradedThisTurn = false; showHeardLine('catch'); return; }
   clearHeard();
-  var b = session.brief || (session.brief = TVTExercise.briefNew());
-  session.briefShown = b.hit.slice();
-  var res = TVTExercise.briefHear(b, question, raw, gradeExtras(alts));
-  var st = TVTExercise.briefState(b, question);
-  var kind = st === 'full' ? 'full' : st === 'reveal' ? 'reveal' : 'more';
-  var speech = TVTExercise.briefSpeech(kind, b, question, res.newly);
-  noteStt('brief heard="' + raw + '" new=' + res.newly.join(',') + ' got=' + b.hit.length + '/' + TVTExercise.briefTotal(question) + ' state=' + (st || 'more'));
-  session.chat = TVTCoach.appendHeard(session.chat, raw, state.lang, bubbleText(speech));
-  state.saidAnswer = '';
-  if (st) { state.saidText = raw; state.saidMode = 'final'; }
-  else {
-    state.saidText = ''; state.saidMode = ''; state.saidAt = 0; state.lastInterim = ''; state.interimHeard = [];
-    state.draftAnswer = ''; state.accumulated = ''; state.finals = []; state.interimOnly = '';
-  }
-  state.hearFlash = res.newly.length ? 'yes' : 'hint';
-  if (res.newly.length) playHud('correct');
+  if (!TVTCoach.isBlankAnswer(raw)) shooterHear(raw, true);
+  state.saidText = '';
+  state.saidMode = '';
+  state.saidAt = 0;
+  state.draftAnswer = '';
+  state.accumulated = '';
+  state.finals = [];
+  state.interimOnly = '';
   setTimeout(function () {
-    if (state.hearFlash === 'yes' || state.hearFlash === 'hint') state.hearFlash = '';
-    applyMicMode();
-  }, 1200);
-  var go = null;
-  if (st) {
-    go = briefFinish(question, b.said.join(' '), speech, st);
-  } else {
-    session.phase = 'ask';
-    session.hintUsed = false;
-  }
-  render();
-  animateBriefHits(res.newly, question);
-  if (st) {
-    var lastHit = res.newly.length;
-    setTimeout(go, lastHit ? Math.min(lastHit * 620, 1300) : 0);
-    return;
-  }
-  sayThenListen(speech);
-}
-
-/* A tap on a star shows that idea (read out, not counted as said). */
-function tapBriefStar(id) {
-  var session = state.tutor;
-  var question = activeQuestion();
-  if (state.view !== 'tutor' || !session || !question || !TVTExercise.isBrief(question)) return;
-  if (session.phase !== 'ask' || state.busy) return;
-  var b = session.brief || (session.brief = TVTExercise.briefNew());
-  if (!TVTExercise.briefTap(b, question, id)) return;
-  releaseRecognizer().then(function () {
-    var st = TVTExercise.briefState(b, question);
-    if (st) {
-      var speech = TVTExercise.briefSpeech('reveal', b, question, []);
-      var go = briefFinish(question, b.said.join(' '), speech, 'reveal');
-      session.briefShown = b.hit.slice();
-      render();
-      go();
-      return;
-    }
-    var node = document.getElementById('bl-' + id);
-    if (node) node.classList.add('is-reveal');
-    blasterSfx('reveal');
-    sayThenListen(TVTExercise.briefSpeech('tap', b, question, [id]));
-  });
+    if (shooterLive() && !state.recRunning && !state.holding && !state.tutorSpeaking) openMicOrPulse({ restart: true });
+  }, 250);
 }
 
 /* ==========================================================================
@@ -5873,6 +6429,7 @@ function afterRender() {
   }
   if (document.getElementById('mic-wrap')) applyMicMode();
   if (state.view === 'blaster') paintBlaster();
+  shooterBoot();
   var input = document.getElementById('type-input');
   if (input && state.typedAnswer) {
     input.value = state.typedAnswer;
@@ -5964,7 +6521,7 @@ function onClick(event) {
   if (action === 'retry-rec') { retryRecognition(); return; }
   if (action === 'choose-answer') { pickChoice(Number(el.getAttribute('data-i'))); return; }
   if (action === 'pick-option') { pickOption(Number(el.getAttribute('data-i'))); return; }
-  if (action === 'brief-star') { tapBriefStar(el.getAttribute('data-id')); return; }
+  if (action === 'shoot-go') { shooterGoTap(); return; }
   if (action === 'gate-start') { gateStart(); return; }
   if (action === 'gate-type') { gateType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }

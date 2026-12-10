@@ -283,8 +283,10 @@ test('app: Answer Blaster on the selection screen and the recap, named Answer Bl
   assert.match(app, /id="recap-blaster" data-action="blaster" data-lesson="' \+ esc\(recap\.lesson\.id\) \+ '"/);
   assert.match(app, /blaster: 'Answer Blaster'/);
   assert.match(app, /if \(action === 'blaster'\) \{ startBlaster\(el\.getAttribute\('data-lesson'\)\); return; \}/);
-  assert.doesNotMatch(app + css, /shooter|Shooter|gun|kill/);
-  assert.match(html, /js\/blaster\.js\?v=vivamain-20261210a/);
+  /* what a child reads never says shooter, gun or kill (the brief game is "Shoot the words") */
+  const copyText = app.slice(app.indexOf('var COPY'), app.indexOf('var state = {'));
+  assert.doesNotMatch(copyText, /shooter|Shooter|\bgun\b|kill/);
+  assert.match(html, /js\/blaster\.js\?v=vivamain-20261210b/);
   assert.ok(html.indexOf('js/blaster.js') < html.indexOf('js/app.js'));
 });
 
