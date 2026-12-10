@@ -101,6 +101,7 @@ var COPY = {
     optTapNudge: 'Not sure? Tap one.',
     ideasLabel: 'Ideas',
     moreN: '+{n} more',
+    sectionWord: 'Section',
     briefSay: 'Say what you know. Each star is one idea.',
     briefTap: 'Tap a star to see that idea.',
     briefAll: 'All ideas covered!',
@@ -204,6 +205,7 @@ var COPY = {
     optTapNudge: 'தெரியவில்லையா? ஒன்றைத் தட்டுங்கள்.',
     ideasLabel: 'கருத்துகள்',
     moreN: '+{n} மேலும்',
+    sectionWord: 'பகுதி',
     briefSay: 'தெரிந்ததைச் சொல்லுங்கள். ஒவ்வொரு நட்சத்திரமும் ஒரு கருத்து.',
     briefTap: 'நட்சத்திரத்தைத் தட்டினால் அந்தக் கருத்து தெரியும்.',
     briefAll: 'எல்லாக் கருத்துகளும் சொல்லியாயிற்று!',
@@ -212,6 +214,7 @@ var COPY = {
 };
 
 var state = {
+  section: 'all',
   lang: 'ta',
   view: 'home',
   content: null,
@@ -445,7 +448,7 @@ function activeQuestion() {
   if ((state.view === 'tutor' || state.view === 'recap') && state.tutor) {
     var loc = locateLesson(state.tutor.lessonId);
     if (!loc) return null;
-    return loc.lesson.questions[state.tutor.index] || null;
+    return tutorLesson(state.tutor, loc.lesson).questions[state.tutor.index] || null;
   }
   return null;
 }
@@ -952,7 +955,10 @@ function waitUntilQuiet() {
    ignored. The Speak-now beep waits until the line has actually finished
    and audiostart has fired. */
 function prearmMic(token) {
-  if (!isDesktop() || state.prearmed || state.gradedThisTurn) return;
+  /* After a wrong answer the hint is spoken while gradedThisTurn is still
+     true. The child may answer again during that hint, so pre-arm then too
+     (only while the question is still being asked). */
+  if (!isDesktop() || state.prearmed || (state.gradedThisTurn && !retryAskOpen())) return;
   if (token !== state.speakGen) return;
   if (currentEar() !== 'webspeech' && currentEar() !== 'whisper') return;
   state.prearmed = true;
@@ -1052,6 +1058,12 @@ function sayThenListen(parts, opts) {
       }
       if (state.prearmed && (state.recRunning || state.holding || state.micLive)) {
         noteStt('mic already armed');
+        /* The tutor line is over. A pre-armed mic kept the old "graded" flag
+           from the wrong answer, and that flag made the next answer ignored. */
+        if (retryAskOpen() && state.gradedThisTurn && !state.busy) {
+          state.gradedThisTurn = false;
+          noteStt('cleared graded flag for the retry');
+        }
         if (!keepPatience) {
           state.reprompted = false;
           state.turnOpenedAt = Date.now();
@@ -1272,7 +1284,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261209f';
+    tag.src = 'js/whisper.js?v=vivamain-20261210a';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -1925,6 +1937,43 @@ function pendingSpoken() {
   ]);
 }
 
+function retryAskOpen() {
+  var session = state.tutor;
+  return state.view === 'tutor' && !!session && session.phase === 'ask' && (session.attempt || 0) >= 1;
+}
+
+function micShouldBeLive() {
+  if (!voiceView() || state.tutorSpeaking) return false;
+  if (state.busy || state.finalizing || state.doneWait || state.finishing || state.userDone) return false;
+  var session = liveSession();
+  if (session && session.phase && session.phase !== 'ask') return false;
+  if (currentEar() !== 'webspeech') return false;
+  return !!state.holding;
+}
+
+/* Watchdog: the mic can look like it is listening while the recognizer is
+   dead (an end without a restart, an abort we did not ask for). Every 1.5 s
+   check that a recognizer is really running once the tutor has finished, and
+   start a fresh one if not. It does not restart while the child is mid-answer. */
+var MIC_WATCHDOG_MS = 1500;
+function startMicWatchdog() {
+  if (state.micWatchdog) return;
+  state.micWatchdog = setInterval(micWatchdogTick, MIC_WATCHDOG_MS);
+}
+function micWatchdogTick() {
+  if (!voiceView() || document.hidden) return;
+  if (state.tutorSpeaking || state.busy || state.finalizing || state.doneWait || state.finishing) return;
+  var session = liveSession();
+  if (session && session.phase && session.phase !== 'ask') return;
+  if (currentEar() !== 'webspeech') return;
+  if (!state.holding) return;
+  if (state.rec && state.recRunning) return;
+  if (state.restartTimer || state.queuedStart || state.pendingListen) return;
+  noteStt('watchdog: mic shows listening but recognizer is not running, restarting');
+  state.micLive = false;
+  openMicOrPulse({ keepPatience: true, forceFresh: true });
+}
+
 function releaseStuckFlags() {
   var flags = TVTListen.resetTurnFlags();
   state.finalizing = flags.finalizing;
@@ -2253,7 +2302,7 @@ function offerChoices() {
   if (state.view !== 'tutor' || !state.tutor) return;
   var session = state.tutor;
   var loc = locateLesson(session.lessonId);
-  var question = loc && loc.lesson.questions[session.index];
+  var question = loc && tutorLesson(session, loc.lesson).questions[session.index];
   if (!question || session.phase !== 'ask') return;
   ensureChoices(session, loc, question);
   var html = choicesHtml(session, loc, question);
@@ -2745,6 +2794,14 @@ function startRecognizer(opts) {
         state.rec = null;
       }
       noteStt('end heard="' + (state.accumulated || '') + '" stray-abort');
+      /* Chrome (often on a Mac) can abort a recognizer we never stopped. If
+         this was the live one and the child should still be listened to,
+         start a fresh one instead of leaving the mic dead but looking on. */
+      if (mine && micShouldBeLive()) {
+        state.restarts = (state.restarts || 0) + 1;
+        state.holding = true;
+        scheduleRecognizerRestart();
+      }
       return;
     }
     if (state.finishing || state.doneWait) {
@@ -3669,7 +3726,7 @@ function maybeCoach(question, transcript, plan) {
 
 function lockAndContinue(stars, transcript, plan) {
   var session = state.tutor;
-  var lesson = locateLesson(session.lessonId).lesson;
+  var lesson = tutorLesson(session, locateLesson(session.lessonId).lesson);
   var doneQuestion = lesson.questions[session.index];
   var item = {
     stars: stars,
@@ -3823,7 +3880,7 @@ function quitQuiz() {
 function finishLesson() {
   var session = state.tutor;
   var loc = locateLesson(session.lessonId);
-  var lesson = loc.lesson;
+  var lesson = tutorLesson(session, loc.lesson);
   var results = session.results.slice();
   var total = results.length;
   var correct = results.filter(function (item) { return item.stars >= 2; }).length;
@@ -3839,8 +3896,12 @@ function finishLesson() {
     var question = lesson.questions[index];
     revise.push({ index: index + 1, prompt: question.stem || question.prompt, answer: TVTCoach.practiseAnswer(question, item), points: item.points || null });
   });
-  var summary = TVTCoach.parentReport({ cls: loc.cls, sub: loc.sub, lesson: lesson, results: results });
+  var section = session.section && session.section !== 'all' ? session.section : '';
+  var sectionName = section ? { en: TVTExercise.kindLabel({ type: section }, 'en'), ta: TVTExercise.kindLabel({ type: section }, 'ta') } : null;
+  var summary = TVTCoach.parentReport({ cls: loc.cls, sub: loc.sub, lesson: lesson, results: results, section: sectionName });
   state.recap = {
+    section: section,
+    sectionName: sectionName,
     cls: loc.cls,
     sub: loc.sub,
     lesson: lesson,
@@ -3966,8 +4027,14 @@ function chooseClass(id) {
   state.emptyClass = '';
   state.classId = cls.id;
   state.subjectId = cls.subjects[0].id;
+  if (state.lessonId !== cls.subjects[0].lessons[0].id) state.section = 'all';
   state.lessonId = cls.subjects[0].lessons[0].id;
   rememberSelection();
+  render();
+}
+
+function chooseSection(section) {
+  state.section = section || 'all';
   render();
 }
 
@@ -3978,6 +4045,7 @@ function chooseLesson(id) {
   state.classId = found.cls.id;
   state.subjectId = found.sub.id;
   state.emptyClass = '';
+  if (state.lessonId !== found.lesson.id) state.section = 'all';
   state.lessonId = found.lesson.id;
   rememberSelection();
   render();
@@ -3998,6 +4066,7 @@ function pickClass(id) {
   state.emptyClass = '';
   state.classId = cls.id;
   state.subjectId = cls.subjects[0].id;
+  if (state.lessonId !== cls.subjects[0].lessons[0].id) state.section = 'all';
   state.lessonId = cls.subjects[0].lessons[0].id;
   state.sheet = null;
   rememberSelection();
@@ -4054,6 +4123,57 @@ function freshAskSession(showType) {
   };
 }
 
+/* Section practice: a lesson can be practised as a whole ("all") or one
+   textbook section (choose, fill-ups, match, true/false, answer in brief). */
+var SECTION_ORDER = ['mcq', 'fill', 'match', 'tf', 'brief'];
+var SECTION_SHORT = {
+  all: { en: 'All', ta: 'அனைத்தும்' },
+  mcq: { en: 'Choose', ta: 'தேர்வு செய்க' },
+  fill: { en: 'Fill-ups', ta: 'கோடிட்ட இடம்' },
+  match: { en: 'Match', ta: 'பொருத்துக' },
+  tf: { en: 'True/False', ta: 'சரியா, தவறா?' },
+  brief: { en: 'Answer in brief', ta: 'சுருக்கமான விடை' }
+};
+function sectionTypeOf(q) { return (q && q.type) || 'speak'; }
+function lessonSections(lesson) {
+  var counts = {};
+  ((lesson && lesson.questions) || []).forEach(function (q) {
+    var t = sectionTypeOf(q);
+    counts[t] = (counts[t] || 0) + 1;
+  });
+  return SECTION_ORDER.filter(function (t) { return counts[t] > 0; }).map(function (t) { return { type: t, count: counts[t] }; });
+}
+function sectionQuestions(lesson, section) {
+  var all = (lesson && lesson.questions) || [];
+  if (!section || section === 'all') return all;
+  return all.filter(function (q) { return sectionTypeOf(q) === section; });
+}
+/* The lesson as the running tutor session sees it: only the chosen section. */
+function tutorLesson(session, lesson) {
+  if (!session || !session.questions || !lesson || session.questions === lesson.questions) return lesson;
+  return Object.assign({}, lesson, { questions: session.questions });
+}
+function sectionLabel(section, lang) {
+  var l = SECTION_SHORT[section];
+  if (!l) return '';
+  return lang === 'en' ? l.en : l.ta;
+}
+function sectionChipsHtml(lesson) {
+  var secs = lessonSections(lesson);
+  if (secs.length < 2) return '';
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var total = ((lesson && lesson.questions) || []).length;
+  var cur = state.section || 'all';
+  if (cur !== 'all' && !secs.some(function (x) { return x.type === cur; })) cur = 'all';
+  var chips = [{ type: 'all', count: total }].concat(secs).map(function (x) {
+    var on = x.type === cur;
+    return '<button type="button" class="sec-chip' + (on ? ' is-on' : '') + '" data-action="choose-section" data-section="' + x.type + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      '<span>' + esc(sectionLabel(x.type, lang)) + '</span><b class="sec-count">' + x.count + '</b></button>';
+  }).join('');
+  var label = lang === 'en' ? 'Practise a section' : 'ஒரு பகுதியைப் பயிற்சி செய்';
+  return '<div class="sec-row" role="group" aria-label="' + esc(label) + '"><span class="sec-label">' + esc(label) + '</span><div class="sec-chips">' + chips + '</div></div>';
+}
+
 function startLesson() {
   TVTSpeech.prime();
   if (!state.content) {
@@ -4083,6 +4203,11 @@ function startLesson() {
     state.quiz = null;
     state.tutor = freshAskSession(!TVTSpeech.recognitionSupported());
     state.tutor.lessonId = lesson.id;
+    var chosen = state.section || 'all';
+    var picked = sectionQuestions(lesson, chosen);
+    if (!picked.length) { chosen = 'all'; picked = lesson.questions; }
+    state.tutor.section = chosen;
+    state.tutor.questions = picked;
     state.tutor.index = 0;
     state.tutor.results = [];
     state.tutor.chat = [];
@@ -4180,7 +4305,7 @@ function onNext() {
   state.speakGen += 1;
   TVTSpeech.cancel();
   stopListening();
-  var lesson = locateLesson(session.lessonId).lesson;
+  var lesson = tutorLesson(session, locateLesson(session.lessonId).lesson);
   if (session.results.length === session.index) {
     var skipped = { stars: 0, raw: '', skipped: true, matchedIds: [], missedIds: [] };
     var skipQ = lesson.questions[session.index];
@@ -4358,6 +4483,7 @@ function homeHtml() {
     '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
+    (loc && loc.lesson ? sectionChipsHtml(loc.lesson) : '') +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
     '<div class="cta-stack">' +
     '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
@@ -4401,8 +4527,8 @@ function sheetHtml() {
 function tutorHtml() {
   var session = state.tutor;
   var loc = locateLesson(session.lessonId);
-  var question = loc.lesson.questions[session.index];
-  var total = loc.lesson.questions.length;
+  var question = tutorLesson(session, loc.lesson).questions[session.index];
+  var total = tutorLesson(session, loc.lesson).questions.length;
   var dots = '';
   var i;
   for (i = 0; i < total; i++) {
@@ -4485,6 +4611,7 @@ function recapHtml() {
     '<div class="score-card">' +
     '<p class="score-big">' + recap.correct + '<span class="of">/' + recap.total + '</span></p>' +
     '<p class="score-label">' + esc(ui('score')) + '</p>' +
+    (recap.sectionName ? '<p class="recap-section" id="recap-section">' + esc(ui('sectionWord')) + ': ' + esc(state.lang === 'en' ? recap.sectionName.en : recap.sectionName.ta) + '</p>' : '') +
     '<div class="star-row">' + starsHtml(recap.rating) + '</div>' +
     '<div class="tag-row">' + tags + '</div></div>' +
     '<div class="cta-stack recap-actions">' +
@@ -5461,6 +5588,18 @@ function faceMarkup() {
     '</svg>';
 }
 
+/* The loading ring must fill in step with the % pill. The pill is the overall
+   progress (average of the three stage bars), so the ring lights
+   round(overall / 100 * 18) of its 18 segments, not the raw model download. */
+var RING_SEGMENTS = 18;
+function ringLit(pct, count) {
+  var n = count || RING_SEGMENTS;
+  var p = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (p <= 0) return 0;
+  if (p >= 100) return n;
+  return Math.max(0, Math.min(n, Math.round(p / 100 * n)));
+}
+
 function faceInRing(pct) {
   return '<svg class="core-layer" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
     '<svg class="face" x="148" y="148" width="104" height="104" viewBox="0 0 120 120">' +
@@ -5533,15 +5672,16 @@ function gateHtml() {
   var ready = !!(whisperLib() && whisperLib().isReady());
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
   var pct = ready ? 100 : (bytes.pct || 0);
+  var bars = stageFill(pct, ready);
+  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
+  var lit = ringLit(overall);
   var segs = '';
   var i;
   for (i = 0; i < 18; i++) {
-    var on = (i + 1) / 18 * 100 <= pct;
+    var on = i < lit;
     var stroke = ready ? '#22c55e' : (on ? '#f26522' : 'rgba(255,236,210,0.14)');
     segs += '<path class="seg' + (on ? ' on' : '') + '" data-i="' + i + '" d="' + hudArc(200, 200, 152, i * 20 + 4, i * 20 + 16) + '" fill="none" stroke="' + stroke + '" stroke-width="12" stroke-linecap="round"/>';
   }
-  var bars = stageFill(pct, ready);
-  var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   var ariaText = ready ? 'Ready, 100 percent' : ('Loading ' + overall + ' percent');
   return '<section id="gate" class="gate ' + (ready ? 'is-ready' : 'is-loading') + '" aria-labelledby="gate-title">' +
     '<div class="top-lang">' + langSwitchHtml() + '</div>' +
@@ -5586,7 +5726,7 @@ function paintGate() {
     ring.setAttribute('aria-label', ready ? 'Ready, 100 percent' : ('Loading ' + overall + ' percent'));
   }
   gate.querySelectorAll('.seg').forEach(function (node) {
-    var on = (Number(node.getAttribute('data-i')) + 1) / 18 * 100 <= pct;
+    var on = Number(node.getAttribute('data-i')) < ringLit(overall);
     node.classList.toggle('on', on);
     node.setAttribute('stroke', ready ? '#22c55e' : (on ? '#f26522' : 'rgba(255,236,210,0.14)'));
   });
@@ -5801,6 +5941,7 @@ function onClick(event) {
   }
   if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
   if (action === 'choose-lesson') { chooseLesson(el.getAttribute('data-id')); return; }
+  if (action === 'choose-section') { chooseSection(el.getAttribute('data-section')); return; }
   if (action === 'pick-class') { pickClass(el.getAttribute('data-id')); return; }
   if (action === 'pick-subject') { pickSubject(el.getAttribute('data-id')); return; }
   if (action === 'pick-lesson') { pickLesson(el.getAttribute('data-id')); return; }
@@ -5980,6 +6121,7 @@ function boot() {
       window.speechSynthesis.onvoiceschanged = onVoices;
     }
   }
+  startMicWatchdog();
   document.addEventListener('keydown', onKey);
   document.addEventListener('pointerdown', unlockAudio);
   document.addEventListener('keydown', unlockAudio);

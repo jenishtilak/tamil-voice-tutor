@@ -298,6 +298,10 @@
     var number = lesson.number || 1;
     var coveredTa = clsTa + ', ' + subTa + ', பாடம் ' + number + ': ' + pick(lesson.title, 'ta');
     var coveredEn = clsEn + ', ' + subEn + ', Lesson ' + number + ': ' + pick(lesson.title, 'en');
+    if (info.section && info.section.en) {
+      coveredTa += ' · பகுதி: ' + (info.section.ta || info.section.en);
+      coveredEn += ' · Section: ' + info.section.en;
+    }
 
     var strongTa = strong.length
       ? 'நன்றாக விளக்கியது: ' + strong.slice(0, 3).map(function (x) { return x.ta; }).join(', ') + '.'

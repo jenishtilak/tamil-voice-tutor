@@ -2615,3 +2615,26 @@ details.summary-text p {
   .pick.is-long .pick-lessons { gap: 6px; }
   .pick.is-long { gap: 6px; }
 }
+
+/* Section practice chips on the selection screen: one horizontally scrollable row. */
+.sec-row { width: 100%; display: flex; flex-direction: column; gap: 4px; }
+.sec-label { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-secondary); padding-left: 4px; }
+.sec-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.sec-chip {
+  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 236, 210, 0.22);
+  background: rgba(255, 236, 210, 0.05); color: var(--ink); font: inherit; font-weight: 700; font-size: 0.9rem;
+  white-space: nowrap; cursor: pointer;
+}
+.sec-chip .sec-count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 236, 210, 0.14); font-size: 0.8rem; text-align: center; }
+.sec-chip.is-on { border-color: var(--gold, #fbbf24); background: rgba(251, 191, 36, 0.16); color: #fde68a; }
+.sec-chip.is-on .sec-count { background: rgba(251, 191, 36, 0.3); }
+.sec-chip:focus-visible { outline: 2px solid var(--teal, #2dd4bf); outline-offset: 2px; }
+.recap-section { margin: 2px 0 0; font-size: 0.9rem; font-weight: 700; color: var(--gold, #fbbf24); }
+
+/* Keep Start on screen with the section chips: the label sits inside the chip row. */
+@media (max-width: 639px) {
+  .sec-row { flex-direction: row; align-items: center; gap: 8px; }
+  .sec-label { flex: 0 0 auto; width: 58px; line-height: 1.15; padding-left: 2px; }
+  .sec-chips { flex: 1 1 auto; min-width: 0; }
+}

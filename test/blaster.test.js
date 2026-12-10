@@ -284,7 +284,7 @@ test('app: Answer Blaster on the selection screen and the recap, named Answer Bl
   assert.match(app, /blaster: 'Answer Blaster'/);
   assert.match(app, /if \(action === 'blaster'\) \{ startBlaster\(el\.getAttribute\('data-lesson'\)\); return; \}/);
   assert.doesNotMatch(app + css, /shooter|Shooter|gun|kill/);
-  assert.match(html, /js\/blaster\.js\?v=vivamain-20261209f/);
+  assert.match(html, /js\/blaster\.js\?v=vivamain-20261210a/);
   assert.ok(html.indexOf('js/blaster.js') < html.indexOf('js/app.js'));
 });
 
