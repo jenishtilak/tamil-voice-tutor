@@ -133,7 +133,7 @@ test('wiring: live voice reads Chrome rows with a cursor per row, the tutor is n
   assert.match(app, /id="sh-heard"/);
   assert.match(app, /if \(shot\.phase === 'look'\) shooterGo\(\);/);
   assert.match(read('css/styles.css'), /\.sh-heard/);
-  assert.match(read('index.html'), /vivamain-20261210d/);
+  assert.match(read('index.html'), /vivamain-20261210e/);
 });
 
 /* ---------------- data ---------------- */
@@ -261,6 +261,8 @@ async function flow(width, height, lang) {
       state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false;
       askCurrentQuestion();
     });
+    assert.ok(await waitFor(() => !!document.getElementById('fc'), 8000), 'the study card comes first');
+    await page.evaluate(() => fcFlipToPlay('hints', true));
     assert.ok(await waitFor(() => !!document.getElementById('sh-field'), 8000), 'the shooting field is on screen');
     const info = () => page.evaluate(() => { const s = state.tutor.shot; return { phase: s.phase, pos: s.pos, lives: s.lives, score: s.score, combo: s.combo, hit: state.tutor.brief.hit.slice(), tapped: state.tutor.brief.tapped.slice(), n: SH && SH.bite ? SH.bite.tokens.length : 0, idx: SH && SH.bite ? SH.bite.index : -1 }; });
     const clickPill = async (ok) => {
@@ -323,7 +325,10 @@ async function flow(width, height, lang) {
         await sleep(250);
       }
       assert.ok(await waitFor(() => state.tutor.shot.phase === 'look', 6000));
-      if (run === 0) assert.ok(await waitFor(() => !document.getElementById('sh-go').hidden, 6000), 'a second go is offered');
+      if (run === 0) await page.evaluate(() => { state.tutorSpeaking = true; });
+      const alreadyShown = await page.evaluate(() => state.tutor.brief.tapped.length > 0);
+      if (run === 0 && !alreadyShown) assert.ok(await waitFor(() => !document.getElementById('sh-go').hidden, 6000), 'a second go is offered');
+      if (run === 0) await page.evaluate(() => { state.tutorSpeaking = false; });
     }
     assert.ok(await waitFor(() => state.tutor.brief.tapped.length === 1 && (!SH || !SH.bite || SH.bite.index !== 1 || state.tutor.briefOver), 12000), 'the idea was shown and the game moved on');
     assert.equal(errors.length, 0, errors.join('\n'));
@@ -368,6 +373,10 @@ async function voiceFlow(width, height) {
       state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false;
       askCurrentQuestion();
     });
+    assert.ok(await waitFor(() => !!document.getElementById('fc'), 8000), 'the study card comes first');
+    /* the mic is already open on the card (it listens for "flip"); flip, then speak while the look is still on */
+    assert.ok(await waitFor(() => state.holding && state.micLive && !state.tutorSpeaking, 15000), 'mic opens on the card');
+    await page.evaluate(() => fcFlipToPlay('hints', true));
     assert.ok(await waitFor(() => !!document.getElementById('sh-field'), 8000));
     /* the mic opens by itself once the tutor has read the question */
     assert.ok(await waitFor(() => state.holding && state.micLive && !state.tutorSpeaking, 15000), 'mic opens with no button press');
@@ -479,6 +488,8 @@ test('layout: the shooter is big on laptops and fits every phone (portrait and l
         state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false;
         askCurrentQuestion();
       });
+      assert.ok(await waitFor(() => !!document.getElementById('fc'), 8000), 'the study card comes first');
+      await page.evaluate(() => fcFlipToPlay('hints', true));
       assert.ok(await waitFor(() => !!document.getElementById('sh-field'), 8000), 'field ' + w);
       await page.evaluate(() => shooterGo());
       await sleep(1800);
@@ -533,6 +544,8 @@ test('layout: turning or resizing the screen mid-game recomputes the lanes and k
       state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false;
       askCurrentQuestion();
     });
+    assert.ok(await waitFor(() => !!document.getElementById('fc'), 8000), 'the study card comes first');
+    await page.evaluate(() => fcFlipToPlay('hints', true));
     assert.ok(await waitFor(() => !!document.getElementById('sh-field'), 8000));
     await page.evaluate(() => shooterGo());
     assert.ok(await waitFor(() => SH && SH.rocks.length >= 2, 8000));

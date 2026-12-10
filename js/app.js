@@ -104,6 +104,20 @@ var COPY = {
     sectionWord: 'Section',
     briefSay: 'Shoot the words in order. Tap a word, or say it.',
     shootIdea: 'Idea {n} of {t}',
+    fcCard: 'Card {n} of {t}',
+    fcListen: 'Listen',
+    fcFlip: 'Flip to play',
+    fcHints: 'Practice with hints',
+    fcStudyHint: 'Read the answer, then flip the card and shoot the words from memory.',
+    fcFlipSay: 'Tap the card, press Space, or say "flip" or "ready".',
+    fcResultTitle: 'Your turn from memory',
+    fcMissed: 'Words in orange were missed.',
+    fcAllGot: 'You remembered every word!',
+    fcBack: 'Flip back to study',
+    fcAgain: 'Try again',
+    fcNext: 'Next',
+    fcQuestion: 'Question',
+    fcAnswer: 'Answer',
     shootLook: 'Get ready. Shoot the words in order.',
     shootGo: 'Shoot',
     shootPlay: 'Tap the next word, or say it.',
@@ -221,6 +235,20 @@ var COPY = {
     sectionWord: 'பகுதி',
     briefSay: 'சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.',
     shootIdea: 'கருத்து {n} / {t}',
+    fcCard: 'அட்டை {n} / {t}',
+    fcListen: 'கேளுங்கள்',
+    fcFlip: 'திருப்பி விளையாடு',
+    fcHints: 'குறிப்புகளுடன் பயிற்சி',
+    fcStudyHint: 'விடையைப் படியுங்கள்; பிறகு அட்டையைத் திருப்பி, நினைவிலிருந்து சொற்களைச் சுடுங்கள்.',
+    fcFlipSay: 'அட்டையைத் தட்டுங்கள், Space அழுத்துங்கள், அல்லது "flip" / "ready" என்று சொல்லுங்கள்.',
+    fcResultTitle: 'நினைவிலிருந்து உங்கள் முறை',
+    fcMissed: 'ஆரஞ்சு நிறச் சொற்கள் தவறியவை.',
+    fcAllGot: 'எல்லா சொற்களையும் நினைவில் வைத்திருந்தீர்கள்!',
+    fcBack: 'படிக்கத் திரும்பு',
+    fcAgain: 'மீண்டும் முயற்சி',
+    fcNext: 'அடுத்து',
+    fcQuestion: 'வினா',
+    fcAnswer: 'விடை',
     shootLook: 'தயாராகுங்கள். சொற்களை வரிசையாகச் சுடுங்கள்.',
     shootGo: 'சுடு',
     shootPlay: 'அடுத்த சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.',
@@ -1310,7 +1338,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210d';
+    tag.src = 'js/whisper.js?v=vivamain-20261210e';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2085,7 +2113,7 @@ function armSilence() {
 function armPatience() {
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.patienceTimer = setTimeout(function () {
-    if (state.userDone || state.heard || state.finalizing || state.heardSpeech || shooterLive()) return;
+    if (state.userDone || state.heard || state.finalizing || state.heardSpeech || shooterLive() || fcLive()) return;
     if (state.capture && !state.rec) {
       noteStt('whisper patience -> finish');
       finishWhisperTurn();
@@ -2106,7 +2134,7 @@ function armPatience() {
 
 function listenSnapshot() {
   /* in the shooting game a tap is as good as a word: never reprompt, never end the turn on silence */
-  var playing = shooterLive();
+  var playing = shooterLive() || fcLive();
   return {
     heard: playing || !!state.heard,
     lastSpeechAt: playing ? Date.now() : (state.lastSpeechAt || 0),
@@ -2723,6 +2751,13 @@ function startRecognizer(opts) {
       else interim = row.alternatives[0] || interim;
     });
     if (heardNow.dropped) noteStt('ignored echo rows=' + heardNow.dropped);
+    if (fcLive()) {
+      /* the flashcard: only "flip" / "ready" (or "next" on the result card) mean anything here */
+      var cardHeard = rows.filter(function (row) { return !row.wasSpeaking; }).map(function (row) { return row.alternatives.join(' '); }).join(' ');
+      if (state.tutorSpeaking) cardHeard = '';
+      fcHearVoice(cardHeard);
+      return;
+    }
     /* the shooting game hears the answer's own words, which are often also in the question: the general
        echo filter must not swallow them. Rows heard while the tutor talks are still skipped in shooterHearRows. */
     if (shooterLive()) live = live || rows.map(function (row) { return (row.alternatives && row.alternatives[0]) || ''; }).join(' ').trim();
@@ -3578,6 +3613,7 @@ async function submitAnswer(text, alts) {
         return;
       }
       if (TVTExercise.isBrief(question)) {
+        if (fcLive()) { fcHearVoice(best.raw); return; }
         handleBriefAnswer(best.raw, alts);
         return;
       }
@@ -3820,6 +3856,8 @@ function askCurrentQuestion() {
   session.briefOver = false;
   session.brief = TVTExercise.isBrief(question) ? TVTExercise.briefNew() : null;
   session.shot = TVTExercise.isBrief(question) ? shooterNew() : null;
+  session.fc = null;
+  session.fcAnim = false;
   if (question.type !== 'match') session.matchUsed = [];
   if (!session.matchUsed) session.matchUsed = [];
   state.tapOption = null;
@@ -4926,6 +4964,13 @@ function shooterBoardInner(bite, shot, show) {
   return bite.tokens.map(function (tk, i) {
     if (show) return esc(tk.pre) + '<span class="sh-w">' + esc(tk.w) + '</span>' + esc(tk.post);
     var filled = i < shot.pos;
+    var memory = fcMemory(state.tutor);
+    if (memory) {
+      /* from memory: an empty blank, no faint word. The word appears only once it is shot. */
+      var mcls = 'sh-slot sh-mem' + (filled ? ' filled' : i === shot.pos ? ' active' : '');
+      return esc(tk.pre) + '<span class="' + mcls + '" id="sh-s' + i + '" aria-label="' + (filled ? '' : 'blank') + '">' +
+        (filled ? esc(tk.w) : '<span aria-hidden="true">' + '&nbsp;'.repeat(Math.max(2, Math.min(8, tk.w.length))) + '</span>') + '</span>' + esc(tk.post);
+    }
     var cls = 'sh-slot sh-study' + (filled ? ' filled' : i === shot.pos ? ' active' : '');
     return esc(tk.pre) + '<span class="' + cls + '" id="sh-s' + i + '">' + esc(tk.w) + '</span>' + esc(tk.post);
   }).join(' ');
@@ -4947,15 +4992,250 @@ function shooterSummaryHtml(session, question) {
     '<p class="sh-note is-on" id="sh-note" role="status">' + esc(ui('ideasLabel') + ': ' + b.hit.length + ' / ' + TVTExercise.briefTotal(question)) + '</p></div>';
 }
 
+/* ==========================================================================
+   Flashcard study step (Answer in brief only). A Quizlet-style card shows the
+   question and StudyBuddy's full answer. "Flip to play" turns it into the shooter
+   in from-memory mode: blank slots, no look phase. After the run the card comes
+   back with the missed words highlighted. "Practice with hints" is the Revise-style
+   shooter as before.
+   ========================================================================== */
+function fcStage(session) {
+  return (session && session.fc && session.fc.stage) || 'study';
+}
+
+function fcBriefs(session) {
+  var loc = locateLesson(session.lessonId);
+  var qs = loc ? tutorLesson(session, loc.lesson).questions : [];
+  return qs.filter(function (q) { return TVTExercise.isBrief(q); });
+}
+
+function fcCardNumber(session, question) {
+  var list = fcBriefs(session);
+  var i = list.indexOf(question);
+  return { n: (i < 0 ? 0 : i) + 1, t: list.length || 1 };
+}
+
+/* words of the whole answer, idea by idea, each marked got / missed / unseen */
+function fcAnswerHtml(session, question, markMissed) {
+  var b = session.brief || {};
+  var mem = session.fc && session.fc.mem;
+  return (question.keyPoints || []).map(function (p) {
+    var toks = TVTShooter.tokens(t(p.full));
+    var done = (b.hit || []).indexOf(p.id) >= 0;
+    var shown = (b.tapped || []).indexOf(p.id) >= 0;
+    var best = mem && mem[p.id] ? mem[p.id] : 0;
+    return toks.map(function (tk, i) {
+      var cls = 'fc-w';
+      if (markMissed) {
+        var got = done || i < best;
+        cls += got ? ' got' : ' missed';
+      }
+      return esc(tk.pre) + '<span class="' + cls + '">' + esc(tk.w) + '</span>' + esc(tk.post);
+    }).join(' ');
+  }).join(' ');
+}
+
+function fcMissedCount(session, question) {
+  var b = session.brief || {};
+  var mem = (session.fc && session.fc.mem) || {};
+  var n = 0;
+  (question.keyPoints || []).forEach(function (p) {
+    if ((b.hit || []).indexOf(p.id) >= 0) return;
+    var len = TVTShooter.tokens(t(p.full)).length;
+    n += Math.max(0, len - (mem[p.id] || 0));
+  });
+  return n;
+}
+
+function flashcardHtml(session, question) {
+  var fc = session.fc;
+  var result = fc.stage === 'result';
+  var num = fcCardNumber(session, question);
+  var pct = Math.round(num.n / num.t * 100);
+  var missed = result ? fcMissedCount(session, question) : 0;
+  var actions = result
+    ? '<button type="button" class="fc-btn fc-secondary" data-action="fc-study">' + esc(ui('fcBack')) + '</button>' +
+      '<button type="button" class="fc-btn fc-secondary" data-action="fc-again">' + esc(ui('fcAgain')) + '</button>' +
+      '<button type="button" class="fc-btn fc-primary" data-action="fc-next">' + esc(ui('fcNext')) + '</button>'
+    : '<button type="button" class="fc-btn fc-primary fc-flip" data-action="fc-flip">' + esc(ui('fcFlip')) + '</button>';
+  return '<div class="fc' + (result ? ' is-result' : '') + (fc.flipIn ? ' flip-in' : '') + '" id="fc">' +
+    '<div class="fc-top"><span class="fc-count" id="fc-count">' + esc(ui('fcCard').replace('{n}', String(num.n)).replace('{t}', String(num.t))) + '</span>' +
+    '<span class="fc-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></div>' +
+    '<div class="fc-scene"><div class="fc-card" id="fc-card" data-action="' + (result ? '' : 'fc-flip') + '" tabindex="0" role="button" aria-label="' + esc(ui('fcFlip')) + '">' +
+    '<p class="fc-kicker">' + esc(result ? ui('fcResultTitle') : ui('fcQuestion')) + '</p>' +
+    '<p class="fc-q">' + esc(t(question.prompt)) + '</p>' +
+    '<div class="fc-rule" aria-hidden="true"></div>' +
+    '<p class="fc-kicker">' + esc(ui('fcAnswer')) + '</p>' +
+    '<p class="fc-a" id="fc-a">' + fcAnswerHtml(session, question, result) + '</p>' +
+    (result ? '<p class="fc-status ' + (missed ? 'has-miss' : 'all-got') + '">' + esc(missed ? ui('fcMissed') : ui('fcAllGot')) + '</p>' : '') +
+    '<button type="button" class="fc-listen" data-action="fc-listen">' + icon('speaker') + '<span>' + esc(ui('fcListen')) + '</span></button>' +
+    '</div></div>' +
+    '<div class="fc-actions">' + actions + '</div>' +
+    (result ? '' : '<p class="fc-hint">' + esc(ui('fcStudyHint')) + ' ' + esc(ui('fcFlipSay')) + '</p>' +
+      '<button type="button" class="fc-link" data-action="fc-hints">' + esc(ui('fcHints')) + '</button>') +
+    '</div>';
+}
+
+function fcEnsure(session) {
+  if (!session.fc) session.fc = { stage: 'study', mode: 'memory', mem: {}, flipIn: false };
+  return session.fc;
+}
+
+function fcListenAloud(session, question) {
+  var parts = { ta: '', en: '' };
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  parts[lang] = t(question.prompt) + '. ' + t(question.answer);
+  state.speakGen += 1;
+  releaseRecognizer().then(function () {
+    if (!fcLive()) return;
+    return say(parts, {}).then(function () { fcMicSoon(); });
+  });
+}
+
+/* the mic listens on the card for "flip" / "ready" */
+function fcMicSoon() {
+  setTimeout(function () {
+    if (!fcLive()) return;
+    if (state.tutorSpeaking || state.holding || state.recRunning || state.busy || state.capture || state.starting) return;
+    state.userDone = false;
+    openMicOrPulse({});
+  }, 300);
+}
+
+function fcLive() {
+  var session = state.tutor;
+  if (state.view !== 'tutor' || !session || session.phase !== 'ask' || session.briefOver) return false;
+  var q = activeQuestion();
+  if (!q || !TVTExercise.isBrief(q) || !document.getElementById('fc')) return false;
+  return fcStage(session) !== 'play';
+}
+
+var fcWatchTimer = 0;
+function fcWatch() {
+  if (fcWatchTimer) clearTimeout(fcWatchTimer);
+  fcWatchTimer = 0;
+  if (!fcLive()) return;
+  fcWatchTimer = setTimeout(function () {
+    fcWatchTimer = 0;
+    if (!fcLive()) return;
+    if (!state.tutorSpeaking && !state.holding && !state.recRunning && !state.busy && !state.capture && !state.starting && !state.micDenied) {
+      state.userDone = false;
+      openMicOrPulse({});
+    }
+    fcWatch();
+  }, 2000);
+}
+
+/* a spoken "flip" / "ready" on the card flips it; on the result card "next" goes on */
+function fcHearVoice(text) {
+  if (!fcLive()) return false;
+  var stage = fcStage(state.tutor);
+  if (stage === 'study' && fcHeardFlip(text)) { fcFlipToPlay('memory'); return true; }
+  if (stage === 'result' && /\bnext\b|அடுத்து/i.test(String(text || ''))) { fcNext(); return true; }
+  return true;
+}
+
+function fcResetRun(session) {
+  session.brief = TVTExercise.briefNew();
+  session.shot = shooterNew();
+  session.briefOver = false;
+  session.fc.mem = {};
+  session.fc.pending = null;
+}
+
+function fcFlipToPlay(mode, instant) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question || !TVTExercise.isBrief(question) || session.phase !== 'ask') return;
+  var fc = fcEnsure(session);
+  if (fc.stage === 'play' || fc.flipping) return;
+  var card = document.getElementById('fc-card');
+  if (!instant && !SH_REDUCED && card) {
+    /* 3D: the card turns edge-on, then the shooter turns in from the other side */
+    fc.flipping = true;
+    card.classList.add('is-flipping');
+    setTimeout(function () { fc.flipping = false; fcFlipToPlay(mode, true); }, 320);
+    return;
+  }
+  fc.mode = mode === 'hints' ? 'hints' : 'memory';
+  fc.stage = 'play';
+  fc.flipIn = false;
+  if (state.tutorSpeaking) { state.speakGen += 1; TVTSpeech.cancel(); state.tutorSpeaking = false; state.prearmed = false; }
+  fcResetRun(session);
+  if (fc.mode === 'memory') session.shot.phase = 'play';
+  session.fcAnim = !SH_REDUCED;
+  render();
+  fcShooterMicSoon();
+}
+
+/* the render drops the mic: open it again at once so the first words said after the flip are heard */
+function fcShooterMicSoon() {
+  setTimeout(function () {
+    if (!shooterLive() || state.tutorSpeaking || state.busy || state.finalizing) return;
+    if (state.recRunning || state.holding || state.capture || state.starting) return;
+    state.userDone = false;
+    openMicOrPulse({});
+  }, 120);
+}
+
+function fcShowCard(stage) {
+  var session = state.tutor;
+  if (!session) return;
+  var fc = fcEnsure(session);
+  fc.stage = stage;
+  fc.flipIn = !SH_REDUCED;
+  fc.flipping = false;
+  render();
+  fcMicSoon();
+}
+
+function fcNext() {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question || !session.fc || !session.fc.pending || session.phase !== 'ask') return;
+  var pend = session.fc.pending;
+  session.fc.pending = null;
+  if (state.tutorSpeaking) { state.speakGen += 1; TVTSpeech.cancel(); state.tutorSpeaking = false; }
+  releaseRecognizer().then(function () {
+    if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
+    session.briefShown = session.brief.hit.slice();
+    var go = briefFinish(question, pend.transcript, pend.speech, pend.kind);
+    render();
+    go();
+  });
+}
+
+/* from-memory run is over: remember how far each idea got, show the result card */
+function fcRecordMemory(session, question) {
+  var fc = fcEnsure(session);
+  fc.mem = fc.mem || {};
+  var shot = session.shot || {};
+  var b = session.brief || {};
+  (question.keyPoints || []).forEach(function (p) {
+    var best = (shot.bestPos && shot.bestPos[p.id]) || 0;
+    if ((b.hit || []).indexOf(p.id) >= 0) best = TVTShooter.tokens(t(p.full)).length;
+    fc.mem[p.id] = Math.max(fc.mem[p.id] || 0, best);
+  });
+}
+
+var FC_FLIP_WORDS = /\b(flip|ready|flips|flipped)\b|திருப்பு|ரெடி|தயார்|ஃபிளிப்/i;
+function fcHeardFlip(text) {
+  return FC_FLIP_WORDS.test(String(text || ''));
+}
+
 function briefFieldHtml(session, question) {
   var b = session.brief || (session.brief = TVTExercise.briefNew());
   var shot = session.shot || (session.shot = shooterNew());
+  var fc = fcEnsure(session);
   if (session.briefOver) return shooterSummaryHtml(session, question);
+  if (fc.stage !== 'play') return flashcardHtml(session, question);
   var bite = shooterBite(session, question);
   if (!bite) return shooterSummaryHtml(session, question);
   var total = TVTExercise.briefTotal(question);
-  var look = shot.phase === 'look';
-  return '<div class="sh" id="sh">' +
+  var look = shot.phase === 'look' && fc.mode !== 'memory';
+  var animCls = session.fcAnim ? ' fc-in' : '';
+  session.fcAnim = false;
+  return '<div class="sh' + animCls + '" id="sh">' +
     '<div class="sh-head"><span class="sh-idea" id="sh-idea">' + esc(ui('shootIdea').replace('{n}', String(bite.index + 1)).replace('{t}', String(total))) + '<span class="sh-idea-label"> · ' + esc(t(bite.point.label)) + '</span></span>' +
     '<span class="sh-level" id="sh-level">' + esc(ui('shootLevel').replace('{n}', String(bite.index + 1))) + '</span>' +
     '<span class="sh-count" id="sh-count">' + shot.pos + '/' + bite.tokens.length + '</span>' +
@@ -5015,6 +5295,8 @@ function shooterBoot() {
   SH.bite = bite;
   if (!shot.lives) { shot.maxLives = TVTShooter.lives(bite.tokens.length); shot.lives = shot.maxLives; }
   shooterPaintHearts();
+  /* the words are measured to fit their lane: measure again once the web fonts have arrived (a quick flip from the card can beat them) */
+  if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) document.fonts.ready.then(function () { shooterRelayout(); });
   if (shot.phase === 'look') shooterLookTimer();
   else { shLater(shooterWave, 150); shooterMicWatch(); }
 }
@@ -5072,11 +5354,12 @@ function shooterMicWatch() {
   shLater(tick, 600);
 }
 
-function shooterPaintBoard() {
+function shooterPaintBoard(force) {
   var board = document.getElementById('sh-board');
   if (!board || !SH) return;
   var shot = SH.session.shot;
-  var look = shot.phase === 'look';
+  var look = shot.phase === 'look' && !fcMemory(SH.session);
+  if (force) look = true;
   board.classList.toggle('is-look', look);
   board.innerHTML = shooterBoardInner(SH.bite, shot, look);
   var active = document.getElementById('sh-s' + shot.pos);
@@ -5476,6 +5759,7 @@ function shooterOut() {
   var shot = session.shot;
   var point = SH.bite.point;
   SH.rocks.forEach(function (r) { r.dead = true; r.el.classList.add('is-fade'); });
+  shooterNoteBest(shot, point.id);
   shot.phase = 'out';
   shot.outs[point.id] = (shot.outs[point.id] || 0) + 1;
   shot.slow = true;
@@ -5488,7 +5772,7 @@ function shooterOut() {
   shot.pos = 0;
   shot.consumed = 0;
   shot.heard = [];
-  shooterPaintBoard();
+  shooterPaintBoard(shown);
   if (shown) {
     TVTExercise.briefTap(session.brief, question, point.id);
     shooterSfx('slip');
@@ -5498,12 +5782,30 @@ function shooterOut() {
   shot.lives = shot.maxLives;
   shooterPaintHearts();
   var go = document.getElementById('sh-go');
-  if (go) go.hidden = false;
+  if (go) go.hidden = fcMemory(session);
   shLater(function () {
     var n = document.getElementById('sh-note');
+    if (fcMemory(session)) {
+      /* from memory there is no look phase: play again straight away */
+      shot.phase = 'play';
+      if (n) n.textContent = ui('shootPlay');
+      shooterPaintBoard();
+      shLater(shooterWave, 150);
+      shooterMicWatch();
+      return;
+    }
     if (n) n.textContent = ui('shootLook');
     shooterLookTimer();
   }, 1200);
+}
+
+function fcMemory(session) {
+  return !!(session && session.fc && session.fc.stage === 'play' && session.fc.mode === 'memory');
+}
+
+function shooterNoteBest(shot, id) {
+  if (!shot.bestPos) shot.bestPos = {};
+  shot.bestPos[id] = Math.max(shot.bestPos[id] || 0, shot.pos || 0);
 }
 
 function shooterBiteDone() {
@@ -5527,7 +5829,8 @@ function shooterNextBite() {
   var next = shooterBite(session, question);
   if (!next) { shooterFinish(); return; }
   var shot = session.shot;
-  shot.phase = 'look';
+  var memory = fcMemory(session);
+  shot.phase = memory ? 'play' : 'look';
   shot.pos = 0;
   shot.consumed = 0;
   shot.heard = [];
@@ -5546,9 +5849,10 @@ function shooterNextBite() {
   shooterPaintBoard();
   shooterPaintHearts();
   var go = document.getElementById('sh-go');
-  if (go) go.hidden = false;
+  if (go) go.hidden = memory;
   var note = document.getElementById('sh-note');
-  if (note) note.textContent = ui('shootLook');
+  if (note) note.textContent = memory ? ui('shootPlay') : ui('shootLook');
+  if (memory) { shLater(shooterWave, 400); shooterMicWatch(); return; }
   shooterLookTimer();
 }
 
@@ -5567,10 +5871,22 @@ function shooterFinish() {
       en: speech.en + ' The full answer: ' + TVTBlaster.pick(question.answer, 'en')
     };
   }
+  var memory = fcMemory(session);
+  if (memory) fcRecordMemory(session, question);
   shooterStop();
   releaseRecognizer().then(function () {
     if (state.view !== 'tutor' || state.tutor !== session || activeQuestion() !== question) return;
     session.briefShown = b.hit.slice();
+    if (memory) {
+      /* from memory: first the card comes back with the missed words marked; "Next" then grades and goes on */
+      session.fc.pending = { transcript: shot.heard.join(' '), speech: speech, kind: kind };
+      session.fc.stage = 'result';
+      session.fc.flipIn = !SH_REDUCED;
+      render();
+      shooterSfx('perfect');
+      fcMicSoon();
+      return;
+    }
     var go = briefFinish(question, shot.heard.join(' '), speech, kind);
     render();
     shooterSfx('perfect');
@@ -6570,6 +6886,7 @@ function afterRender() {
   if (document.getElementById('mic-wrap')) applyMicMode();
   if (state.view === 'blaster') paintBlaster();
   shooterBoot();
+  fcWatch();
   var input = document.getElementById('type-input');
   if (input && state.typedAnswer) {
     input.value = state.typedAnswer;
@@ -6662,6 +6979,16 @@ function onClick(event) {
   if (action === 'choose-answer') { pickChoice(Number(el.getAttribute('data-i'))); return; }
   if (action === 'pick-option') { pickOption(Number(el.getAttribute('data-i'))); return; }
   if (action === 'shoot-go') { shooterGoTap(); return; }
+  if (action === 'fc-flip') { fcFlipToPlay('memory'); return; }
+  if (action === 'fc-hints') { fcFlipToPlay('hints'); return; }
+  if (action === 'fc-study') { fcShowCard('study'); return; }
+  if (action === 'fc-again') {
+    var againSession = state.tutor;
+    if (againSession && againSession.fc) { againSession.fc.mode = 'memory'; againSession.fc.stage = 'play'; fcResetRun(againSession); againSession.shot.phase = 'play'; againSession.fcAnim = !SH_REDUCED; render(); fcShooterMicSoon(); }
+    return;
+  }
+  if (action === 'fc-next') { fcNext(); return; }
+  if (action === 'fc-listen') { if (state.tutor && activeQuestion()) fcListenAloud(state.tutor, activeQuestion()); return; }
   if (action === 'gate-start') { gateStart(); return; }
   if (action === 'gate-type') { gateType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
@@ -6719,6 +7046,19 @@ function bind() {
 }
 
 function onKey(event) {
+  if ((event.key === ' ' || event.code === 'Space') && fcLive() && fcStage(state.tutor) === 'study') {
+    var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+    if (tag !== 'input' && tag !== 'textarea' && tag !== 'button' && tag !== 'select' && tag !== 'a') {
+      event.preventDefault();
+      fcFlipToPlay('memory');
+      return;
+    }
+  }
+  if (event.key === 'Enter' && event.target && event.target.id === 'fc-card' && fcLive() && fcStage(state.tutor) === 'study') {
+    event.preventDefault();
+    fcFlipToPlay('memory');
+    return;
+  }
   if (event.key === 'Escape' && state.sheet) {
     state.sheet = null;
     render();
