@@ -287,3 +287,9 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
     assert.equal(await flow(w, h, lang), true);
   });
 }
+
+test('narrow phones: the idea label is hidden under 430px so the score and multiplier stay fully visible', () => {
+  const css = read('css/styles.css');
+  assert.match(css, /@media \(max-width: 430px\) \{ \.sh-idea-label \{ display: none; \}/);
+  assert.match(read('js/app.js'), /<span class="sh-idea-label"> · ' \+ esc\(t\(bite\.point\.label\)\) \+ '<\/span>/);
+});

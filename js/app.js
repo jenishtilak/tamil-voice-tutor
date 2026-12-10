@@ -4950,7 +4950,7 @@ function briefFieldHtml(session, question) {
   var total = TVTExercise.briefTotal(question);
   var look = shot.phase === 'look';
   return '<div class="sh" id="sh">' +
-    '<div class="sh-head"><span class="sh-idea" id="sh-idea">' + esc(ui('shootIdea').replace('{n}', String(bite.index + 1)).replace('{t}', String(total))) + ' · ' + esc(t(bite.point.label)) + '</span>' +
+    '<div class="sh-head"><span class="sh-idea" id="sh-idea">' + esc(ui('shootIdea').replace('{n}', String(bite.index + 1)).replace('{t}', String(total))) + '<span class="sh-idea-label"> · ' + esc(t(bite.point.label)) + '</span></span>' +
     '<span class="sh-level" id="sh-level">' + esc(ui('shootLevel').replace('{n}', String(bite.index + 1))) + '</span>' +
     '<span class="sh-count" id="sh-count">' + shot.pos + '/' + bite.tokens.length + '</span>' +
     '<span class="sh-score" id="sh-score">★ ' + shot.score + ' ×' + TVTShooter.mult(shot.combo) + '</span>' +
@@ -5443,7 +5443,7 @@ function shooterNextBite() {
   if (lvl) lvl.textContent = ui('shootLevel').replace('{n}', String(next.index + 1));
   if (next.index > 0 && !shot.outs[next.point.id]) { shooterBanner(ui('shootLevelUp').replace('{n}', String(next.index + 1)), '#FFD86B'); shooterSfx('level'); }
   var idea = document.getElementById('sh-idea');
-  if (idea) idea.textContent = ui('shootIdea').replace('{n}', String(next.index + 1)).replace('{t}', String(total)) + ' · ' + t(next.point.label);
+  if (idea) idea.innerHTML = esc(ui('shootIdea').replace('{n}', String(next.index + 1)).replace('{t}', String(total))) + '<span class="sh-idea-label"> · ' + esc(t(next.point.label)) + '</span>';
   shooterPaintBoard();
   shooterPaintHearts();
   var go = document.getElementById('sh-go');

@@ -2730,6 +2730,7 @@ details.summary-text p {
 .sh-sum.shown { border: 1px solid var(--gold-border); }
 .sh-sum-mark { color: var(--teal); font-weight: 900; }
 .sh-sum.shown .sh-sum-mark { color: var(--gold); }
+@media (max-width: 430px) { .sh-idea-label { display: none; } .sh-head { gap: 6px; } }
 @media (max-height: 700px) { .sh-board { max-height: calc(3 * 1.7em + 18px); padding: 8px 12px; } .sh-field { height: 24vh; } }
 @media (min-width: 900px) and (min-height: 600px) {
   .sh-field { height: min(34vh, 300px); }
