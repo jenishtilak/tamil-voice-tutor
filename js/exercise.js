@@ -255,8 +255,8 @@
       return out;
     }
     if (type === 'brief') {
-      out.ta += ' சொற்கள் விழும். வரிசையாகத் தட்டுங்கள், அல்லது சொல்லுங்கள்.';
-      out.en += ' Words will fall. Shoot them in order: tap a word, or say it.';
+      out.ta += ' சொற்களைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.';
+      out.en += ' Say the words, or tap them.';
       return out;
     }
     return out;

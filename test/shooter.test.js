@@ -83,6 +83,59 @@ test('voice: our key-point keyword aliases count as saying a keyword word', () =
   assert.equal(S.heardTarget('farming', 'practised', point), false);
 });
 
+
+test('live voice: a growing interim stream fires each word once, in order, from a per-line word cursor', () => {
+  const bite = S.tokens('They turned curious and began to think');
+  let cur = 0, pos = 0, fired = [];
+  ['they', 'they turned', 'they turned curious', 'they turned curious and', 'they turned curious and began'].forEach((text) => {
+    const r = S.listen(text, cur, bite, pos, null, false);
+    cur = r.used; pos = r.pos; fired.push(r.hits);
+  });
+  assert.deepEqual(fired, [1, 1, 1, 1, 1]);
+  assert.equal(pos, 5);
+});
+
+test('live voice: the final result repeating the interim text does not fire again', () => {
+  const bite = S.tokens('They turned curious and began');
+  let r = S.listen('they turned curious', 0, bite, 0, null, false);
+  assert.equal(r.hits, 3);
+  const again = S.listen('they turned curious', r.used, bite, r.pos, null, true);
+  assert.equal(again.hits, 0);
+  const longer = S.listen('they turned curious and', r.used, bite, r.pos, null, true);
+  assert.equal(longer.hits, 1);
+});
+
+test('live voice: Chrome rewriting the interim text is handled by word, not by character offset', () => {
+  const bite = S.tokens('They turned curious and began');
+  let r = S.listen('they turn', 0, bite, 0, null, false);
+  assert.deepEqual([r.hits, r.used], [1, 1]);
+  const next = S.listen('they turned curious', r.used, bite, r.pos, null, false);
+  assert.equal(next.hits, 2);
+  const shorter = S.listen('they', 3, bite, 3, null, false);
+  assert.deepEqual([shorter.hits, shorter.used], [0, 1]);
+});
+
+test('live voice: fillers and unknown words are ignored, a dropped small word never blocks, a wrong word is never a miss', () => {
+  const bite = S.tokens('They turned curious and began to think');
+  assert.equal(S.listen('um they uh turned', 0, bite, 0, null, true).hits, 2);
+  const skip = S.listen('curious and', 0, S.tokens('They turned the curious and'), 2, null, true);
+  assert.equal(skip.hits, 3);
+  assert.equal(S.listen('banana', 0, bite, 0, null, true).hits, 0);
+  assert.equal(S.listen('the', 0, S.tokens('Cats sat'), 0, null, true).hits, 0);
+});
+
+test('wiring: live voice reads Chrome rows with a cursor per row, the tutor is never shot, the mic is kept on, a caption shows what was heard', () => {
+  const app = read('js/app.js');
+  assert.match(app, /function shooterHearRows\(/);
+  assert.match(app, /if \(row\.wasSpeaking \|\| state\.tutorSpeaking\) return;/);
+  assert.match(app, /function shooterEnsureMic\(/);
+  assert.match(app, /function shooterMicWatch\(/);
+  assert.match(app, /id="sh-heard"/);
+  assert.match(app, /if \(shot\.phase === 'look'\) shooterGo\(\);/);
+  assert.match(read('css/styles.css'), /\.sh-heard/);
+  assert.match(read('index.html'), /vivamain-20261210c/);
+});
+
 /* ---------------- data ---------------- */
 test('every brief key point has a sentence in both languages and a one-to-three word label', () => {
   const list = briefs();
@@ -125,7 +178,7 @@ test('wiring: both languages have every shooter text, and a spoken word is shot 
   ['shootIdea', 'shootLook', 'shootGo', 'shootPlay', 'shootOut', 'shootShown', 'shootRight', 'shootLevel', 'shootCleared', 'shootCombo', 'shootLevelUp'].forEach((k) => {
     assert.equal((app.match(new RegExp('\\b' + k + ':', 'g')) || []).length, 2, k);
   });
-  assert.match(app, /if \(shooterLive\(\)\) \{[\s\S]*?shooterHear\(live, false\);[\s\S]*?return;/);
+  assert.match(app, /if \(shooterLive\(\)\) \{[\s\S]*?shooterHearRows\(rows\);[\s\S]*?return;/);
   assert.match(app, /session\.shot = TVTExercise\.isBrief\(question\) \? shooterNew\(\) : null;/);
 });
 
@@ -293,3 +346,82 @@ test('narrow phones: the idea label is hidden under 430px so the score and multi
   assert.match(css, /@media \(max-width: 430px\) \{ \.sh-idea-label \{ display: none; \}/);
   assert.match(read('js/app.js'), /<span class="sh-idea-label"> · ' \+ esc\(t\(bite\.point\.label\)\) \+ '<\/span>/);
 });
+
+async function voiceFlow(width, height) {
+  const server = await serve();
+  const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width, height });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.evaluateOnNewDocument('(' + fakeSetup.toString() + ')()');
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
+    const waitFor = async (fn, ms, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(40); } return false; };
+    assert.ok(await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000));
+    await page.evaluate(() => { state.lang = 'en'; chooseClass('c9'); state.view = 'home'; render(); chooseLesson('c9-ss-l4'); startLesson(); });
+    assert.ok(await waitFor(() => state.view === 'tutor' && state.holding && state.micLive && state.tutor.phase === 'ask', 40000));
+    await page.evaluate(() => {
+      const qs = tutorLesson(state.tutor, locateLesson(state.tutor.lessonId).lesson).questions;
+      const i = qs.findIndex((q) => q.type === 'brief');
+      state.tutor.index = i; state.tutor.results = Array.from({ length: i }, () => ({ stars: 3, matchedIds: [], missedIds: [] }));
+      state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false;
+      askCurrentQuestion();
+    });
+    assert.ok(await waitFor(() => !!document.getElementById('sh-field'), 8000));
+    /* the mic opens by itself once the tutor has read the question */
+    assert.ok(await waitFor(() => state.holding && state.micLive && !state.tutorSpeaking, 15000), 'mic opens with no button press');
+    const words = await page.evaluate(() => SH.bite.tokens.map((t) => t.w));
+    const say = (t, f) => page.evaluate((t, f) => { window.__srs[window.__srs.length - 1].emit([{ t, f: !!f }]); }, t, f);
+    const pos = () => page.evaluate(() => state.tutor.shot.pos);
+    const phase = () => page.evaluate(() => state.tutor.shot.phase);
+    const lives = () => page.evaluate(() => state.tutor.shot.lives);
+    /* words said during the look start play at once and are shot, one interim step at a time */
+    assert.equal(await phase(), 'look');
+    await say(words[0]);
+    assert.ok(await waitFor(() => state.tutor.shot.pos === 1, 3000), 'first word shot while the look was still on');
+    assert.equal(await phase(), 'play');
+    await say(words.slice(0, 2).join(' '));
+    assert.ok(await waitFor(() => state.tutor.shot.pos === 2, 3000), 'second word shot');
+    /* Chrome rewrites the interim text: no double fire, no heart lost */
+    await say(words.slice(0, 2).join(' ') + ' wrongword');
+    await sleep(500);
+    assert.equal(await pos(), 2);
+    await say(words.slice(0, 3).join(' '));
+    assert.ok(await waitFor(() => state.tutor.shot.pos === 3, 3000), 'rewritten interim carries on');
+    /* the final repeating the interim must not fire twice */
+    await say(words.slice(0, 3).join(' '), true);
+    await sleep(700);
+    assert.equal(await pos(), 3);
+    assert.equal(await lives(), 3, 'speech never costs a heart');
+    /* the tutor talking is never shot */
+    await page.evaluate(() => { state.tutorSpeaking = true; });
+    await say(words.slice(0, 4).join(' '));
+    await sleep(600);
+    assert.equal(await pos(), 3, 'tutor speech is ignored');
+    await page.evaluate(() => { state.tutorSpeaking = false; });
+    /* auto-restart: the recogniser ends, a new one starts by itself */
+    const before = await page.evaluate(() => window.__srs.length);
+    await page.evaluate(() => { window.__srs[window.__srs.length - 1].stop(); });
+    assert.ok(await waitFor((n) => window.__srs.length > n && state.holding, 12000, before), 'the mic restarts by itself');
+    /* a fast burst of words fires in sequence, even for pills that have not fallen yet */
+    const rest = words.length - 3;
+    const burst = Math.min(4, rest);
+    await sleep(400);
+    await say(words.slice(3, 3 + burst).join(' '));
+    assert.ok(await waitFor((n) => state.tutor.shot.pos >= n, 4000, 3 + burst), 'a burst of words is shot in order');
+    assert.equal(await lives(), 3);
+    const heard = await page.evaluate(() => document.getElementById('sh-heard') ? document.getElementById('sh-heard').textContent : '');
+    assert.match(heard, /Heard:/);
+    assert.equal(errors.length, 0, errors.join('\n'));
+    return true;
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+for (const [w, h] of [[390, 844], [1280, 800]]) {
+  test('live voice with a growing interim stream shoots word by word at ' + w + 'x' + h, { skip, timeout: 300000 }, async () => {
+    assert.equal(await voiceFlow(w, h), true);
+  });
+}

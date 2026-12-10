@@ -110,6 +110,7 @@ var COPY = {
     shootOut: 'Out of hearts. Look once more.',
     shootShown: 'Here is that idea. Let us go on.',
     shootRight: 'Idea done!',
+    shootHeard: 'Heard:',
     shootLevel: 'Level {n}',
     shootCleared: 'IDEA {n}/{t} CLEARED',
     shootCombo: '🔥 {n} COMBO!',
@@ -226,6 +227,7 @@ var COPY = {
     shootOut: 'இதயங்கள் தீர்ந்தன. இன்னொரு முறை பாருங்கள்.',
     shootShown: 'இதோ அந்தக் கருத்து. அடுத்ததற்குப் போகலாம்.',
     shootRight: 'கருத்து முடிந்தது!',
+    shootHeard: 'கேட்டது:',
     shootLevel: 'நிலை {n}',
     shootCleared: 'கருத்து {n}/{t} முடிந்தது',
     shootCombo: '🔥 {n} தொடர்!',
@@ -1308,7 +1310,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210b';
+    tag.src = 'js/whisper.js?v=vivamain-20261210c';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2581,7 +2583,7 @@ function startRecognizer(opts) {
   var epoch = state.turnEpoch || 0;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new Ctor();
-  if (state.tutor && state.tutor.shot) state.tutor.shot.consumed = 0;
+  if (state.tutor && state.tutor.shot) { state.tutor.shot.consumed = 0; state.tutor.shot.rowCur = {}; }
   var mode = TVTListen.recognitionMode({ ios: isIOS(), android: isAndroid() });
   /* English answers use en-IN on every device (StudyBuddy does the same).
      Desktop used en-US from voicefix z8, but that split had no test or
@@ -2721,6 +2723,7 @@ function startRecognizer(opts) {
       else interim = row.alternatives[0] || interim;
     });
     if (heardNow.dropped) noteStt('ignored echo rows=' + heardNow.dropped);
+    if (shooterLive() && !live) return;
     if (!live) {
       /* only the tutor's own voice so far: stay quiet and keep listening */
       if (heardNow.dropped) {
@@ -2739,15 +2742,14 @@ function startRecognizer(opts) {
     rememberHeardVariants(heardNow.alternatives);
     if (interim && !TVTListen.isEcho(interim, tutorEchoSource())) state.lastInterim = interim;
     if (shooterLive()) {
-      /* the shooting game: each new word is shot at once; no waiting for a pause */
-      shooterHear(live, false);
+      /* the shooting game: every new word is shot the moment it is heard (interim results too), no waiting for a pause */
+      shooterHearRows(rows);
       state.gotResult = true;
       state.heard = true;
       state.lastSpeechAt = Date.now();
       if (state.resultStallTimer) { clearTimeout(state.resultStallTimer); state.resultStallTimer = null; }
       if (state.patienceTimer) { clearTimeout(state.patienceTimer); state.patienceTimer = null; }
       state.draftAnswer = '';
-      paintHeard(live, 'live');
       setListeningUI(true, live);
       return;
     }
@@ -4957,6 +4959,7 @@ function briefFieldHtml(session, question) {
     '<span class="sh-hearts" id="sh-hearts" role="img" aria-label="' + esc(ui('shootHeartsLabel')) + '">' + esc(shooterHeartsText(shot)) + '</span></div>' +
     '<div class="sh-board' + (look ? ' is-look' : '') + '" id="sh-board">' + shooterBoardInner(bite, shot, look) + '</div>' +
     '<div class="sh-field" id="sh-field"><div class="sh-ship" id="sh-ship" aria-hidden="true">🚀</div></div>' +
+    '<p class="sh-heard" id="sh-heard" aria-live="off"></p>' +
     '<div class="sh-foot"><p class="sh-note" id="sh-note" role="status">' + esc(look ? ui('shootLook') : ui('shootPlay')) + '</p>' +
     '<button type="button" class="sh-go" id="sh-go" data-action="shoot-go"' + (look ? '' : ' hidden') + '>' + esc(ui('shootGo')) + '</button></div></div>';
 }
@@ -5009,28 +5012,60 @@ function shooterBoot() {
   if (!shot.lives) { shot.maxLives = TVTShooter.lives(bite.tokens.length); shot.lives = shot.maxLives; }
   shooterPaintHearts();
   if (shot.phase === 'look') shooterLookTimer();
-  else shLater(shooterWave, 150);
+  else { shLater(shooterWave, 150); shooterMicWatch(); }
 }
 
 function shooterLookTimer() {
-  var ms = 1800;
-  shLater(shooterGo, ms);
+  /* the look lasts ~1.8 s after the tutor has stopped talking (the Shoot button, or the first words said, start play at once) */
+  var waited = 0;
+  var wait = function () {
+    if (state.tutorSpeaking && waited < 15000) { waited += 250; shLater(wait, 250); return; }
+    shLater(shooterGo, 1800);
+  };
+  wait();
 }
 
-/* the look is over: the blanks show and the words start to fall */
+/* the look is over: the blanks show and the words start to fall. The tutor stops talking, the mic is on. */
 function shooterGo() {
   if (!SH) return;
   var shot = SH.session.shot;
   if (shot.phase !== 'look') return;
   shot.phase = 'play';
-  shot.consumed = 0;
   shooterPaintBoard();
   var go = document.getElementById('sh-go');
   if (go) go.hidden = true;
   var note = document.getElementById('sh-note');
   if (note) note.textContent = ui('shootPlay');
   shooterSfx('launch');
+  if (state.tutorSpeaking) {
+    state.speakGen += 1;
+    TVTSpeech.cancel();
+    state.tutorSpeaking = false;
+    state.prearmed = false;
+  }
   shLater(shooterWave, 250);
+  shooterMicWatch();
+}
+
+/* The mic stays on during play with no button press: open it now, and again whenever it has dropped. */
+function shooterEnsureMic() {
+  if (!shooterLive() || SH.session.shot.phase !== 'play') return;
+  if (state.tutorSpeaking || state.busy || state.finalizing) return;
+  if (state.recRunning || state.holding || state.capture || state.starting) return;
+  noteStt('shooter: mic was off during play, opening');
+  state.userDone = false;
+  openMicOrPulse({});
+}
+
+function shooterMicWatch() {
+  if (!SH || SH.watching) return;
+  SH.watching = true;
+  var tick = function () {
+    if (!SH) return;
+    if (SH.session.shot.phase === 'play') shooterEnsureMic();
+    shLater(tick, 1500);
+  };
+  shLater(tick, 600);
 }
 
 function shooterPaintBoard() {
@@ -5339,7 +5374,7 @@ function shooterTap(rock) {
     if (shot.pos >= SH.bite.tokens.length) {
       shLater(shooterBiteDone, 300);
     } else {
-      shLater(shooterWave, 200);
+      shLater(shooterWave, SH.voiceHits > 0 ? 15 : 200);
     }
   } else {
     rock.el.classList.add('is-bad');
@@ -5484,22 +5519,63 @@ function shooterGoTap() {
   shooterGo();
 }
 
-/* Voice: saying the next word fires at its pill. Speech never costs a heart. */
-function shooterHear(text, fresh) {
-  if (!shooterLive()) return;
-  var shot = SH.session.shot;
-  var words = String(text || '').split(/\s+/).filter(Boolean);
-  if (fresh) shot.consumed = 0;
-  if (shot.phase !== 'play') { shot.consumed = words.length; return; }
-  var res = TVTShooter.listen(text, shot.consumed, SH.bite.tokens, shot.pos + SH.voiceHits, SH.bite.point);
-  shot.consumed = res.used;
-  if (res.hits) {
-    if (fresh || shot.heard.length === 0 || shot.heard[shot.heard.length - 1] !== text) shot.heard.push(String(text));
-    SH.voiceHits += res.hits;
-    shooterVoicePump();
-  }
+/* Voice. Each Chrome result row is one utterance that grows ("in", "in the", "in the course"). Every row has its own
+   cursor in WORDS (not characters), so a word is matched once, a final that repeats the interim text fires nothing,
+   and a rewritten interim ("cause" -> "course") just carries on. Speech never costs a heart. */
+function shooterShowHeard(text) {
+  var el = document.getElementById('sh-heard');
+  if (!el) return;
+  var words = String(text || '').split(/\s+/).filter(Boolean).slice(-7);
+  el.textContent = words.length ? ui('shootHeard') + ' ' + words.join(' ') : '';
 }
 
+function shooterFeed(text, cursorKey, isFinal, alts) {
+  var shot = SH.session.shot;
+  shot.rowCur = shot.rowCur || {};
+  var from = shot.rowCur[cursorKey] || 0;
+  var bite = SH.bite;
+  var want = shot.pos + SH.voiceHits;
+  var res = TVTShooter.listen(text, from, bite.tokens, want, bite.point, isFinal);
+  if (!res.hits && alts) {
+    for (var a = 0; a < alts.length && !res.hits; a++) {
+      var other = TVTShooter.listen(alts[a], from, bite.tokens, want, bite.point, isFinal);
+      if (other.hits) res = other;
+    }
+  }
+  shot.rowCur[cursorKey] = res.used;
+  if (!res.hits) return 0;
+  if (shot.phase === 'look') shooterGo();
+  SH.voiceHits += res.hits;
+  shooterVoicePump();
+  return res.hits;
+}
+
+function shooterHearRows(rows) {
+  if (!shooterLive()) return;
+  var shot = SH.session.shot;
+  var shown = '';
+  (rows || []).forEach(function (row, idx) {
+    var top = (row.alternatives && row.alternatives[0]) || '';
+    if (!String(top).trim()) return;
+    /* the tutor's own voice is never shot */
+    if (row.wasSpeaking || state.tutorSpeaking) return;
+    if (state.ttsEndedAt && row.seenAt && row.seenAt - state.ttsEndedAt < 900 && TVTListen.isEcho(top, tutorEchoSource())) return;
+    shown = top;
+    if (shot.phase !== 'play' && shot.phase !== 'look') return;
+    shooterFeed(top, 'r' + idx, !!row.isFinal, (row.alternatives || []).slice(1));
+  });
+  if (shown) shooterShowHeard(shown);
+}
+
+/* Typed or whisper text comes in as one whole phrase (whisper answers in chunks, after the child stops: slower). */
+function shooterHear(text) {
+  if (!shooterLive()) return;
+  shooterShowHeard(text);
+  SH.session.shot.rowCur = {};
+  shooterFeed(text, 'whole', true, null);
+}
+
+/* Queued shots fire ~120 ms apart, even when the pill has not fallen into view yet: it is pulled into view first. */
 function shooterVoicePump() {
   if (!SH || SH.pumping) return;
   SH.pumping = true;
@@ -5507,14 +5583,15 @@ function shooterVoicePump() {
     if (!SH) return;
     var shot = SH.session.shot;
     if (shot.phase !== 'play' || SH.voiceHits <= 0) { SH.pumping = false; return; }
-    var rock = SH.rocks.filter(function (r) { return r.ok && !r.dead && r.y > -24; })[0];
+    var rock = SH.rocks.filter(function (r) { return r.ok && !r.dead; })[0];
     if (rock) {
+      if (rock.y < 10) { rock.y = 10; rock.el.style.transform = 'translate(-50%, 10px)'; }
       SH.voiceHits -= 1;
       shooterTap(rock);
     }
-    if (SH && SH.voiceHits > 0) shLater(step, 260); else if (SH) SH.pumping = false;
+    if (SH && SH.voiceHits > 0) shLater(step, rock ? 120 : 40); else if (SH) SH.pumping = false;
   };
-  shLater(step, 120);
+  shLater(step, 0);
 }
 
 /* Typed or whisper text comes in as a whole phrase: shoot what it says, then listen again. */
@@ -5525,7 +5602,7 @@ function handleBriefAnswer(raw) {
   state.gradedThisTurn = false;
   if (!session || !question) return;
   clearHeard();
-  if (!TVTCoach.isBlankAnswer(raw)) shooterHear(raw, true);
+  if (!TVTCoach.isBlankAnswer(raw)) shooterHear(raw);
   state.saidText = '';
   state.saidMode = '';
   state.saidAt = 0;

@@ -135,15 +135,30 @@
     return out.slice(0, max || 8);
   }
 
-  /* Read what was said, from word number `from`. Fires at each next word that was said, in order.
-     Returns how many words are used up and how many hits. */
-  function listen(heardText, from, bite, pos, point) {
+  /* Small words a recogniser often drops. If one of these is the next target and the child says the word AFTER it,
+     the small word is counted too, so a missed "the" never blocks the game. */
+  var SMALL = { the: 1, a: 1, an: 1, of: 1, and: 1, to: 1, in: 1, is: 1, are: 1, was: 1, were: 1, at: 1, on: 1, as: 1, by: 1, for: 1, it: 1, that: 1, this: 1, or: 1, be: 1 };
+  function skipOver(word, bite, p, point) {
+    for (var k = 1; k <= 2 && p + k < bite.length; k++) {
+      if (!SMALL[bite[p + k - 1].n]) return -1;
+      if (heardTarget(word, bite[p + k].w, point)) return k;
+    }
+    return -1;
+  }
+
+  /* Read what was said, from word number `from` (a per-utterance cursor: the caller keeps `used`).
+     Fires at each next word that was said, in order. Words that are not the next target are ignored
+     (never a miss). The last word of a still-growing line may be half said, so it is left for the next call
+     unless `final` is true. Returns how many words are used up, how many hits, and the new position. */
+  function listen(heardText, from, bite, pos, point, final) {
     var words = String(heardText || '').split(/\s+/).filter(function (w) { return clean(w); });
     var i = from, hits = 0, p = pos;
-    if (words.length < i) i = 0;
+    if (words.length < i) i = words.length;
     while (i < words.length && p < bite.length) {
-      if (heardTarget(words[i], bite[p].w, point)) { hits++; p++; i++; }
-      else if (i < words.length - 1) i++;
+      if (heardTarget(words[i], bite[p].w, point)) { hits++; p++; i++; continue; }
+      var k = skipOver(words[i], bite, p, point);
+      if (k > 0) { hits += k + 1; p += k + 1; i++; continue; }
+      if (i < words.length - 1 || final) i++;
       else break;
     }
     return { used: i, hits: hits, pos: p };
