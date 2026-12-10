@@ -286,7 +286,7 @@ test('app: Answer Blaster on the selection screen and the recap, named Answer Bl
   /* what a child reads never says shooter, gun or kill (the brief game is "Shoot the words") */
   const copyText = app.slice(app.indexOf('var COPY'), app.indexOf('var state = {'));
   assert.doesNotMatch(copyText, /shooter|Shooter|\bgun\b|kill/);
-  assert.match(html, /js\/blaster\.js\?v=vivamain-20261210c/);
+  assert.match(html, /js\/blaster\.js\?v=vivamain-20261210d/);
   assert.ok(html.indexOf('js/blaster.js') < html.indexOf('js/app.js'));
 });
 

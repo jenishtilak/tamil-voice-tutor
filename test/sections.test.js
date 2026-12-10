@@ -43,13 +43,13 @@ test('section helpers: counts, filter keeps textbook order, single-type lesson h
   vm.createContext(ctx);
   vm.runInContext(app.slice(start, end) + '\nthis.lessonSections = lessonSections; this.sectionQuestions = sectionQuestions;', ctx);
   const secs = ctx.lessonSections(hist).map((s) => s.type + ':' + s.count);
-  assert.deepEqual(Array.from(secs), ['mcq:8', 'fill:3', 'match:5', 'tf:6', 'brief:4']);
+  assert.deepEqual(Array.from(secs), ['mcq:8', 'fill:3', 'match:5', 'tf:6', 'brief:3']);
   const match = ctx.sectionQuestions(hist, 'match');
   assert.equal(match.length, 5);
   assert.ok(match.every((q) => q.type === 'match'));
   const ids = hist.questions.filter((q) => q.type === 'match').map((q) => q.id);
   assert.deepEqual(match.map((q) => q.id), ids);
-  assert.equal(ctx.sectionQuestions(hist, 'all').length, 26);
+  assert.equal(ctx.sectionQuestions(hist, 'all').length, 25);
   const single = content.classes.find((c) => c.id === 'c2').subjects[0].lessons[0];
   assert.equal(ctx.lessonSections(single).length, 0, 'spoken-answer lessons have no textbook sections, so the row is hidden');
 });

@@ -2739,3 +2739,170 @@ details.summary-text p {
   .sh-ship { font-size: 44px; }
   .sh-board { font-size: 17px; }
 }
+
+/* ==========================================================================
+   Shooter layout: big on laptops (close to StudyBuddy's full-screen panel),
+   adapts to every phone, portrait and landscape, with no page scroll.
+   Only sizes and placement change here; the game and voice code are untouched.
+   ========================================================================== */
+.app-shell:has(#sh-field) {
+  --vvh: 100dvh;
+  height: var(--vvh);
+  min-height: 0;
+  max-height: var(--vvh);
+  overflow: hidden;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .app-shell:has(#sh-field) {
+    height: calc(var(--vvh) - 20px);
+    max-height: calc(var(--vvh) - 20px);
+  }
+}
+@media (min-width: 900px) {
+  .app-shell:has(#sh-field),
+  .app-shell.fit-screen:has(#sh-field) {
+    width: min(1200px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+  }
+}
+.lesson:has(#sh-field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "bar" "prog" "q" "sh" "mic" "act";
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+}
+.lesson:has(#sh-field) > .bar { grid-area: bar; margin-bottom: 0; }
+.lesson:has(#sh-field) > .progress-row { grid-area: prog; }
+.lesson:has(#sh-field) > .q-card { grid-area: q; }
+.lesson:has(#sh-field) > #sh { grid-area: sh; }
+.lesson:has(#sh-field) > .mic-wrap { grid-area: mic; }
+.lesson:has(#sh-field) > .actions { grid-area: act; }
+/* the typed-answer box is not needed while the shooter is on screen (tap and voice answer it) */
+.lesson:has(#sh-field) > .type-box { display: none; }
+
+/* the game fills its grid cell */
+#sh:not(.sh-over) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#sh:not(.sh-over) .sh-field { flex: 1 1 auto; height: auto; min-height: 110px; }
+#sh:not(.sh-over) .sh-board { flex: 0 0 auto; }
+
+/* pills: one per lane, long words wrap or shrink, never spill out of the lane; tap target 44px */
+.sh-pill {
+  max-width: calc(33.333% - 8px);
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.15;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- phones, portrait ---- */
+@media (max-width: 899px) {
+  .lesson:has(#sh-field) > .progress-row { display: none; }
+  .lesson:has(#sh-field) { grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "bar" "q" "sh" "mic" "act"; }
+  .lesson:has(#sh-field) > .bar { min-height: 44px; }
+  .lesson:has(#sh-field) > .bar .icon-btn { width: 44px; height: 44px; }
+  .lesson:has(#sh-field) > .q-card { padding: 8px 10px 8px 12px; gap: 8px; }
+  .lesson:has(#sh-field) .q-text { font-size: clamp(0.98rem, 4.2vw, 1.2rem); line-height: 1.3; }
+  .lesson:has(#sh-field) .mq-q-tag { margin-bottom: 2px; }
+  #sh:not(.sh-over) .sh-board { padding: 6px 10px; font-size: 14px; line-height: 1.55; max-height: calc(3 * 1.55em + 14px); }
+  .sh-pill { font-size: clamp(13px, 3.9vw, 18px); padding: 8px 12px; }
+  /* mic and hint/next share the bottom rows, compact */
+  .lesson:has(#sh-field) > .mic-wrap { flex-direction: row; justify-content: center; padding: 4px 10px; gap: 12px; }
+  .lesson:has(#sh-field) .mic-slot { width: 60px; height: 60px; margin: 0; }
+  .lesson:has(#sh-field) .mic { width: 54px; height: 54px; }
+  .lesson:has(#sh-field) .mic svg { width: 26px; height: 26px; }
+  .lesson:has(#sh-field) .bot-slot { display: grid; width: 38px; height: 38px; }
+  .lesson:has(#sh-field) .bot-slot .face { width: 30px; height: 30px; }
+  .lesson:has(#sh-field) .level { height: 18px; }
+  .lesson:has(#sh-field) > .actions { padding-top: 0; gap: 8px; }
+  .lesson:has(#sh-field) .hint-btn,
+  .lesson:has(#sh-field) .linkish { min-height: 44px; padding: 4px 12px; }
+  .sh-go { min-height: 44px; }
+}
+
+/* ---- phones, landscape: question, mic and hint on the left, the game on the right ---- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app-shell:has(#sh-field),
+  .app-shell.fit-screen:has(#sh-field) { width: calc(100vw - 16px); max-width: calc(100vw - 16px); padding: 6px 10px; }
+  .lesson:has(#sh-field) {
+    grid-template-columns: minmax(220px, 36%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "bar bar" "q sh" "mic sh" "act sh";
+    gap: 6px 12px;
+  }
+  .lesson:has(#sh-field) > .q-card { align-self: start; }
+  .lesson:has(#sh-field) .q-text { font-size: clamp(0.9rem, 2.2vw, 1.1rem); }
+  #sh:not(.sh-over) .sh-board { max-height: calc(2 * 1.5em + 12px); padding: 4px 10px; line-height: 1.5; }
+  .sh-field { min-height: 90px !important; }
+  /* the left column is narrow: the bot face goes, the status pill and the mic share the row */
+  .lesson:has(#sh-field) .bot-slot { display: none; }
+  .lesson:has(#sh-field) > .mic-wrap { gap: 6px; padding: 4px 6px; justify-content: space-evenly; }
+  .lesson:has(#sh-field) > .mic-wrap .mic-head { flex: 0 1 auto; min-width: 0; }
+  .lesson:has(#sh-field) .hear-tag { padding: 4px 10px; font-size: 0.82rem; min-width: 0; }
+  .lesson:has(#sh-field) .mic-slot { width: 54px; height: 54px; flex: none; }
+  .lesson:has(#sh-field) .mic { width: 48px; height: 48px; }
+  .lesson:has(#sh-field) .mic svg { width: 24px; height: 24px; }
+  .lesson:has(#sh-field) .level { gap: 3px; }
+  .lesson:has(#sh-field) .level i { width: 5px; }
+}
+
+/* short portrait phones (360x640 and similar): trim the question and slots */
+@media (max-width: 899px) and (orientation: portrait) and (max-height: 700px) {
+  .lesson:has(#sh-field) .q-text { font-size: 1rem; }
+  #sh:not(.sh-over) .sh-board { max-height: calc(2 * 1.5em + 14px); line-height: 1.5; }
+  .lesson:has(#sh-field) > .actions .hint-btn,
+  .lesson:has(#sh-field) > .actions .linkish { min-height: 44px; }
+}
+
+/* ---- laptops and desktops: big, readable from a distance ---- */
+@media (min-width: 900px) {
+  .lesson:has(#sh-field) { gap: 8px; }
+  .lesson:has(#sh-field) > .progress-row { display: none; }
+  .lesson:has(#sh-field) { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "bar bar" "q q" "sh sh" "mic act"; }
+  .lesson:has(#sh-field) > .q-card { padding: 10px 18px; }
+  .lesson:has(#sh-field) .q-text { font-size: clamp(1.3rem, 1.1vw + 0.6vh, 2rem); line-height: 1.3; }
+  #sh:not(.sh-over) { gap: 8px; }
+  #sh:not(.sh-over) .sh-head { font-size: clamp(15px, 0.7vw + 0.7vh, 24px); gap: 16px; }
+  #sh:not(.sh-over) .sh-hearts { font-size: clamp(15px, 0.6vw + 0.8vh, 24px); }
+  #sh:not(.sh-over) .sh-board { font-size: clamp(19px, 0.9vw + 0.9vh, 32px); line-height: 1.6; padding: 10px 18px; max-height: calc(3 * 1.6em + 22px); border-radius: 16px; }
+  #sh:not(.sh-over) .sh-slot { min-width: 2.4em; padding: 0 8px; }
+  .sh-pill { font-size: clamp(22px, 1.1vw + 1.1vh, 40px); padding: 0.45em 0.95em; border-radius: 999px; }
+  .sh-ship { font-size: clamp(48px, 2.4vw + 2.4vh, 90px); bottom: 12px; }
+  .sh-beam { width: 7px; margin-left: -3.5px; }
+  .sh-float { font-size: clamp(20px, 1vw + 1vh, 34px); }
+  .sh-banner { font-size: clamp(26px, 1.4vw + 1.2vh, 46px); }
+  .sh-bang { font-size: clamp(32px, 1.8vw + 1.4vh, 60px); }
+  #sh:not(.sh-over) .sh-heard { font-size: clamp(15px, 0.6vw + 0.7vh, 22px); }
+  #sh:not(.sh-over) .sh-note { font-size: clamp(15px, 0.6vw + 0.7vh, 22px); }
+  .sh-go { font-size: clamp(16px, 0.6vw + 0.7vh, 24px); min-height: 48px; padding: 0 28px; }
+  /* bottom row: mic, and hint / next beside it */
+  .lesson:has(#sh-field) > .mic-wrap { flex-direction: row; justify-content: center; align-items: center; padding: 6px 14px; gap: 18px; }
+  .lesson:has(#sh-field) > .mic-wrap .mic-head { width: auto; }
+  .lesson:has(#sh-field) .mic-slot { width: 84px; height: 84px; margin: 0; }
+  .lesson:has(#sh-field) .mic { width: 72px; height: 72px; }
+  .lesson:has(#sh-field) .mic svg { width: 32px; height: 32px; }
+  .lesson:has(#sh-field) .bot-slot { display: grid; width: 52px; height: 52px; }
+  .lesson:has(#sh-field) > .actions { width: auto; padding-top: 0; align-self: center; }
+  .lesson:has(#sh-field) .hint-btn,
+  .lesson:has(#sh-field) .linkish { min-height: 52px; font-size: clamp(15px, 0.5vw + 0.6vh, 20px); }
+}
+
+/* the mic's outer ring is sized for the big mic; in the compact shooter mic it stays inside the mic panel */
+.lesson:has(#sh-field) .mic::after { width: 100%; height: 100%; transform: translate(-50%, -50%) scale(1.28); }
+.lesson:has(#sh-field) .mic::before { width: 100%; height: 100%; transform: translate(-50%, -50%) scale(1.14); }
+.lesson:has(#sh-field) > .mic-wrap { overflow: hidden; }

@@ -1,0 +1,187 @@
+{
+  "part": "History",
+  "title": "Evolution of Humans and Society – Prehistoric Period",
+  "questions": {
+    "truefalse": [
+      {
+        "statement": "The concept 'survival of the fittest' contributed to the scientific understanding of human origins.",
+        "reason": "Charles Darwin's theory of natural selection and biological evolution helped explain human origins scientifically.",
+        "answer": "true"
+      },
+      {
+        "answer": "false",
+        "statement": "The book 'On the Origin of Species' was published by Herbert Spencer.",
+        "reason": "The book 'On the Origin of Species' was written and published by Charles Darwin, not Herbert Spencer."
+      },
+      {
+        "reason": "Chimpanzee is genetically the closest to humans, not Orang-utan.",
+        "answer": "false",
+        "statement": "Among the Great Apes, Orang-utan is genetically the closest to humans."
+      },
+      {
+        "reason": "Fossil evidence shows that hominins, the ancestors of modern humans, originated in Africa.",
+        "answer": "true",
+        "statement": "The ancestors to humans were called Hominins and their origins have been traced to Africa."
+      },
+      {
+        "reason": "Flake is a small chip removed from the core. It is the Core (the main block) from which flakes are removed to make tools, not the flake itself used directly.",
+        "statement": "Flake can be used for tool making.",
+        "answer": "false"
+      },
+      {
+        "reason": "The Core is the main block of stone from which small chips are flaked. Acheulian refers to a tool culture/tradition.",
+        "statement": "Acheulian is the main block of stone from which small chips are flaked by using a hammer stone.",
+        "answer": "false"
+      }
+    ],
+    "distinguish": [],
+    "brief": [
+      {
+        "answer": "Humans are the only species on earth concerned with understanding as well as explaining the world and the universe. In the course of evolution humans became conscious and knowledgeable.",
+        "q": "Discuss how the age of speculation made humans become conscious and knowledgeable."
+      },
+      {
+        "answer": "The human ancestors flaked large stone blocks and designed various tools including hand axes.",
+        "q": "Examine the tool making technical skills of lower Palaeolithic people."
+      },
+      {
+        "answer": "The history of humans is closely related to the history of the earth. The earth contains geological, archaeological and biological records of historical times in its upper layers. They are important for reconstructing the history of the earth and various living organisms.",
+        "q": "The history of humans is closely related to the history of the earth. Elucidate."
+      }
+    ],
+    "match": [
+      {
+        "correct": [
+          4,
+          2,
+          1,
+          0,
+          3
+        ],
+        "right": [
+          "Teris",
+          "Venus",
+          "Acheulian",
+          "Microliths",
+          "The study of the human ancestors"
+        ],
+        "left": [
+          "Palaeo anthropology",
+          "Hand axe tools",
+          "Images on stone and bone",
+          "Red sand dunes",
+          "Stone artefacts of small size"
+        ],
+        "q": "Match the terms with their meanings"
+      }
+    ],
+    "fill": [
+      {
+        "sentence": "Hand axes and cleavers are the important tool types of the ___ culture.",
+        "answers": [
+          "Lower Palaeolithic"
+        ]
+      },
+      {
+        "sentence": "The methods and techniques involved in the production of stone tools are called ___ technology.",
+        "answers": [
+          "Lithic"
+        ]
+      },
+      {
+        "answers": [
+          "Mesolithic"
+        ],
+        "sentence": "___ is known as the Middle Stone Age, as it is placed between the Palaeolithic and Neolithic."
+      }
+    ],
+    "mcq": [
+      {
+        "q": "__________ is genetically closest to humans.",
+        "correct": 1,
+        "options": [
+          "Gorilla",
+          "Chimpanzee",
+          "Orang-utan",
+          "Great Apes"
+        ]
+      },
+      {
+        "options": [
+          "Palaeolithic",
+          "Mesolithic",
+          "Neolithic",
+          "Megalithic"
+        ],
+        "q": "The period called __________ marks the beginning of agriculture and animal domestication.",
+        "correct": 2
+      },
+      {
+        "q": "Direct ancestor of modern man was __________.",
+        "options": [
+          "Homo habilis",
+          "Homo erectus",
+          "Homo sapiens",
+          "Neanderthal man"
+        ],
+        "correct": 1
+      },
+      {
+        "q": "__________ refers to the area covering Egypt, Israel-Palestine and Iraq.",
+        "options": [
+          "Great Rift Valley",
+          "Fertile Crescent",
+          "Solo river",
+          "Neander Valley"
+        ],
+        "correct": 1
+      },
+      {
+        "q": "Sir Robert Bruce Foote, a geologist from England first discovered the __________ tools at Pallavaram near Chennai.",
+        "correct": 1,
+        "options": [
+          "Microlithic",
+          "Palaeolithic",
+          "Mesolithic",
+          "Neolithic"
+        ]
+      },
+      {
+        "options": [
+          "(i) is correct",
+          "(i) and (ii) are correct",
+          "(i) and (iv) are correct",
+          "(ii) and (iii) are correct"
+        ],
+        "q": "Which of the following statement(s) about the pre-historic period is correct? (i) The period before the introduction of writing is called pre-history. (ii) Pre-historic people developed language, made paintings and artefacts. (iii) Pre-historic societies are treated as literate. (iv) The pre-historic period is called ancient.",
+        "correct": 1
+      },
+      {
+        "q": "Which of the following about the Neolithic period is correct? (i) The Neolithic people used polished stone axes called Celts. (ii) Evidence of Neolithic village is found at Payyampalli in Chennai district. (iii) The cultural period that succeeded the Neolithic is called the Bronze Age. (iv) The period that witnessed domestication of animals and cultivation of crops is called Mesolithic.",
+        "correct": 0,
+        "options": [
+          "(i) is correct",
+          "(ii) is correct",
+          "(ii) and (iii) are correct",
+          "(iv) is correct"
+        ]
+      },
+      {
+        "q": "Assertion (A): Many of the Mesolithic sites are found nearby rivers and tanks. Reason (R): Irrigation management developed during Mesolithic period.",
+        "options": [
+          "A and R are correct and R explains A",
+          "A and R are correct but R doesn't explain A",
+          "A is correct but R is incorrect",
+          "A and R both are incorrect"
+        ],
+        "correct": 2
+      }
+    ],
+    "paragraph": [],
+    "reasons": []
+  },
+  "unit": "Unit 1",
+  "month": "June",
+  "order": 0,
+  "subject": "Social Science"
+}

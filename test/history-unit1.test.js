@@ -33,8 +33,8 @@ test('uses all five textbook exercise types with the right counts', () => {
   assert.equal(of('fill').length, 3);
   assert.equal(of('tf').length, 6);
   assert.equal(of('match').length, 5);
-  assert.equal(of('brief').length, 4);
-  assert.equal(qs.length, 26);
+  assert.equal(of('brief').length, 3);
+  assert.equal(qs.length, 25);
   assert.deepEqual(qs.map((q) => q.type).filter((t, i, a) => a.indexOf(t) === i), ['mcq', 'fill', 'tf', 'match', 'brief']);
 });
 
@@ -69,24 +69,24 @@ test('classProblems finds nothing wrong with the lesson bank', () => {
 });
 
 test('Choose the correct answer matches the textbook key', () => {
-  const key = ['Chimpanzee', 'Neolithic', 'Homo sapiens', 'Fertile Crescent', 'Paleolithic'];
+  const key = ['Chimpanzee', 'Neolithic', 'Homo erectus', 'Fertile Crescent', 'Palaeolithic'];
   of('mcq').slice(0, 5).forEach((q, i) => assert.equal(q.options[q.correct].en, key[i]));
   const stmt = of('mcq').slice(5);
-  assert.match(stmt[0].options[stmt[0].correct].en, /\(i\) and \(iv\) are correct/);
+  assert.match(stmt[0].options[stmt[0].correct].en, /\(i\) and \(ii\) are correct/);
   assert.match(stmt[1].options[stmt[1].correct].en, /\(i\) is correct/);
-  assert.match(stmt[2].options[stmt[2].correct].en, /A and R both are incorrect/);
+  assert.match(stmt[2].options[stmt[2].correct].en, /A is correct but R is incorrect/);
   of('mcq').forEach((q) => assert.equal(q.options.length, 4));
 });
 
 test('Fill in the blanks matches the key and can be answered in Tamil or English', () => {
-  assert.deepEqual(of('fill').map((q) => q.answer.en), ['Lower Palaeolithic', 'Lithic', 'Mesolithic period']);
+  assert.deepEqual(of('fill').map((q) => q.answer.en), ['Lower Palaeolithic', 'Lithic', 'Mesolithic']);
   const q = of('fill')[0];
   assert.ok(grade.gradeAnswer(q, 'lower palaeolithic', []).stars >= 2);
   assert.ok(grade.gradeAnswer(q, 'banana', []).stars === 0);
 });
 
-test('True or False key is T F T F F T and the false ones explain why', () => {
-  assert.deepEqual(of('tf').map((q) => q.options[q.correct].en), ['True', 'False', 'True', 'False', 'False', 'True']);
+test('True or False key is T F F T F F (StudyBuddy database order) and the false ones explain why', () => {
+  assert.deepEqual(of('tf').map((q) => q.options[q.correct].en), ['True', 'False', 'False', 'True', 'False', 'False']);
   of('tf').forEach((q) => {
     assert.equal(q.options.length, 2);
     if (q.options[q.correct].en === 'False') assert.ok(q.explain && q.explain.en && q.explain.ta, q.id + ' explains');
@@ -150,7 +150,7 @@ test('spoken question reads every option, and True or False asks plainly', () =>
 
 test('Answer in brief: each key point is a star with a 1 to 3 word label, a full sentence and accepted words', () => {
   const b = of('brief');
-  assert.deepEqual(b.map((q) => q.keyPoints.length), [4, 5, 4, 4]);
+  assert.deepEqual(b.map((q) => q.keyPoints.length), [2, 1, 3]);
   b.forEach((q) => {
     q.keyPoints.forEach((p) => {
       assert.ok(p.label.en.split(/\s+/).length <= 3, p.label.en);
@@ -162,28 +162,28 @@ test('Answer in brief: each key point is a star with a 1 to 3 word label, a full
 });
 
 test('Answer in brief: keywords in English, Tamil or Tanglish light the stars', () => {
-  const q = of('brief')[3];
+  const q = of('brief')[1];
   let s = ex.briefNew();
-  assert.deepEqual(ex.briefHear(s, q, 'they made hand axes and cleavers', []).newly.length, 1);
+  assert.equal(ex.briefHear(s, q, 'the human ancestors flaked large stone blocks and designed various tools including hand axes', []).newly.length, 1);
   assert.equal(s.hit.length, 1);
-  const more = ex.briefHear(s, q, 'tools flaked on both sides called acheulian', []);
-  assert.ok(more.newly.length >= 2);
-  assert.equal(s.hit.length, 4);
   s = ex.briefNew();
-  assert.ok(ex.briefHear(s, q, 'கைக்கோடாரி மற்றும் அச்சூலியன்', []).newly.length >= 2);
+  assert.ok(ex.briefHear(s, q, 'மனித முன்னோர்கள் கைக்கோடரிகள்', []).newly.length >= 1);
   s = ex.briefNew();
-  assert.ok(ex.briefHear(s, q, 'handaxe pathi sonnanga', []).newly.length >= 1);
+  assert.ok(ex.briefHear(s, q, 'hand axes', []).newly.length >= 1);
   s = ex.briefNew();
   assert.equal(ex.briefHear(s, q, 'banana chocolate', []).newly.length, 0);
+  const e = of('brief')[2];
+  s = ex.briefNew();
+  assert.deepEqual(ex.briefHear(s, e, 'geological archaeological and biological records in its upper layers', []).newly, ['records']);
 });
 
 test('Answer in brief: covered points stay covered across tries and never count twice', () => {
   const q = of('brief')[0];
   const s = ex.briefNew();
-  ex.briefHear(s, q, 'humans think and ask questions', []);
+  ex.briefHear(s, q, 'humans are the only species on earth', []);
   const first = s.hit.slice();
   assert.ok(first.length >= 1);
-  const again = ex.briefHear(s, q, 'humans think and ask questions', []);
+  const again = ex.briefHear(s, q, 'humans are the only species on earth', []);
   assert.equal(again.newly.length, 0);
   assert.deepEqual(s.hit.slice(0, first.length), first);
 });
@@ -205,32 +205,32 @@ test('Answer in brief: two tries, then the rest is read kindly with the full mod
 });
 
 test('Answer in brief: gentle prompt while stars are left, a cheer when all are covered', () => {
-  const q = of('brief')[3];
+  const q = of('brief')[2];
   const s = ex.briefNew();
-  const r = ex.briefHear(s, q, 'hand axes', []);
+  const r = ex.briefHear(s, q, 'geological archaeological and biological records', []);
+  assert.equal(r.newly.length, 1);
   assert.match(ex.briefSpeech('more', s, q, r.newly).en, /One more idea\?$/);
   assert.match(ex.briefSpeech('more', ex.briefNew(), q, []).en, /one more idea/i);
   const f = ex.briefNew();
-  ex.briefHear(f, q, 'hand axes flaked stones on both sides acheulian', []);
+  ex.briefHear(f, q, q.answer.en, []);
   assert.equal(ex.briefState(f, q), 'full');
   assert.match(ex.briefSpeech('full', f, q, []).en, /Wonderful/);
   assert.equal(ex.briefStars(f, q), 3);
 });
 
 test('Answer in brief: partial credit by the points covered', () => {
-  const q = of('brief')[3];
+  const q = of('brief')[2];
   const mk = (n) => { const s = ex.briefNew(); s.hit = q.keyPoints.slice(0, n).map((p) => p.id); s.tries = 2; return s; };
   assert.equal(ex.briefStars(mk(0), q), 0);
   assert.equal(ex.briefStars(mk(1), q), 1);
   assert.equal(ex.briefStars(mk(2), q), 2);
   assert.equal(ex.briefStars(mk(3), q), 2);
-  assert.equal(ex.briefStars(mk(4), q), 2);
-  const one = mk(4); one.tries = 1;
+  const one = mk(3); one.tries = 1;
   assert.equal(ex.briefStars(one, q), 3);
 });
 
 test('Answer in brief: tap to reveal a star works, is read out, and is not counted as said', () => {
-  const q = of('brief')[1];
+  const q = of('brief')[2];
   const s = ex.briefNew();
   const id = q.keyPoints[2].id;
   assert.equal(ex.briefTap(s, q, id), true);
@@ -313,7 +313,7 @@ test('app wiring: exercise.js loads before app.js, option cards and the shooting
 });
 
 test('build string is bumped everywhere and suitup.js is untouched', () => {
-  const build = 'vivamain-20261210c';
+  const build = 'vivamain-20261210d';
   ['index.html', 'js/speech.js', 'js/app.js'].forEach((f) => assert.ok(read(f).includes(build), f));
   assert.ok(read('index.html').includes('js/exercise.js?v=' + build));
   const sha = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, 'js/suitup.js'))).digest('hex');
@@ -332,4 +332,38 @@ test('a bare letter such as "b" is an answer on a choice question, and still bla
   assert.equal(coach.isBlankAnswer('e'), true);
   const q = of('match')[0];
   assert.equal(ex.matchOption(q, 'e').index, 4);
+});
+
+test('lesson c9-ss-l4 matches StudyBuddy\'s lesson database (lessons/h1) word for word in English', () => {
+  const db = require('./fixtures/studybuddy-hist-u1.json').questions;
+  const E = (x) => (x && typeof x === 'object' ? x.en : x);
+  of('mcq').forEach((q, i) => {
+    assert.equal(q.prompt.en, db.mcq[i].q, 'mcq ' + (i + 1) + ' question');
+    assert.deepEqual(q.options.map((o) => o.en), db.mcq[i].options, 'mcq ' + (i + 1) + ' options');
+    assert.equal(q.correct, db.mcq[i].correct, 'mcq ' + (i + 1) + ' answer');
+  });
+  of('fill').forEach((q, i) => {
+    assert.equal(q.prompt.en, db.fill[i].sentence, 'fill ' + (i + 1));
+    assert.ok(db.fill[i].answers.includes(q.answer.en), 'fill ' + (i + 1) + ' answer');
+  });
+  of('tf').forEach((q, i) => {
+    assert.equal(q.prompt.en, db.truefalse[i].statement, 'tf ' + (i + 1));
+    assert.equal(q.options[q.correct].en.toLowerCase(), db.truefalse[i].answer, 'tf ' + (i + 1) + ' answer');
+    assert.equal(E(q.explain), db.truefalse[i].reason, 'tf ' + (i + 1) + ' reason');
+  });
+  const m = of('match');
+  assert.equal(m.length, 5);
+  assert.deepEqual(m.map((q) => q.prompt.en.replace(/^Match: /, '')), db.match[0].left);
+  m.forEach((q) => assert.deepEqual(q.options.map((o) => o.en), db.match[0].right));
+  assert.deepEqual(m.map((q) => q.correct), db.match[0].correct);
+  const b = of('brief');
+  assert.equal(b.length, db.brief.length);
+  b.forEach((q, i) => {
+    assert.equal(q.prompt.en, db.brief[i].q, 'brief ' + (i + 1) + ' question');
+    assert.equal(q.answer.en, db.brief[i].answer, 'brief ' + (i + 1) + ' model answer');
+    assert.equal(q.keyPoints.map((p) => p.full.en).join(' '), db.brief[i].answer, 'brief ' + (i + 1) + ' shooter ideas are its sentences');
+    const sentences = db.brief[i].answer.match(/[^.!?]+[.!?]+/g).map((x) => x.trim());
+    assert.deepEqual(q.keyPoints.map((p) => p.full.en), sentences, 'brief ' + (i + 1) + ' split by sentence');
+  });
+  assert.ok(!JSON.stringify(qs).includes('Adichanallur') && !JSON.stringify(qs).includes('pastoralism'), 'our extra brief questions are gone');
 });

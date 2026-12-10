@@ -1780,7 +1780,7 @@
                   },
                   "prompt": {
                     "ta": "மனிதர்களுடன் மரபணுவியல் நோக்கில் மிகவும் நெருக்கமாக இருப்பது _____.",
-                    "en": "_____ is genetically closest to humans."
+                    "en": "__________ is genetically closest to humans."
                   },
                   "options": [
                     {
@@ -1857,12 +1857,12 @@
                   },
                   "prompt": {
                     "ta": "வேளாண்மை மற்றும் விலங்குகளைப் பழக்கப்படுத்துதல் தொடங்கிய காலகட்டம் _____.",
-                    "en": "The period called _____ marks the beginning of agriculture and animal domestication."
+                    "en": "The period called __________ marks the beginning of agriculture and animal domestication."
                   },
                   "options": [
                     {
                       "ta": "பழைய கற்காலம்",
-                      "en": "Paleolithic",
+                      "en": "Palaeolithic",
                       "say": [
                         "palaeolithic",
                         "paleolithic age",
@@ -1935,7 +1935,7 @@
                   },
                   "prompt": {
                     "ta": "பரிணாம வளர்ச்சி வரிசையில் நவீன மனிதனின் நேரடி முன்னோர் _____ ஆவர்.",
-                    "en": "Direct ancestor of modern man was _____."
+                    "en": "Direct ancestor of modern man was __________."
                   },
                   "options": [
                     {
@@ -1973,10 +1973,10 @@
                       ]
                     }
                   ],
-                  "correct": 2,
+                  "correct": 1,
                   "answer": {
-                    "ta": "ஹோமோ சேபியன்ஸ்",
-                    "en": "Homo sapiens"
+                    "ta": "ஹோமோ எரக்டஸ்",
+                    "en": "Homo erectus"
                   },
                   "hint": {
                     "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
@@ -1986,15 +1986,14 @@
                     {
                       "id": "ans",
                       "label": {
-                        "ta": "ஹோமோ சேபியன்ஸ்",
-                        "en": "Homo sapiens"
+                        "ta": "ஹோமோ எரக்டஸ்",
+                        "en": "Homo erectus"
                       },
                       "accept": [
-                        "ஹோமோ சேபியன்ஸ்",
-                        "Homo sapiens",
-                        "homo sapiens",
-                        "sapiens",
-                        "sapiens homo"
+                        "ஹோமோ எரக்டஸ்",
+                        "Homo erectus",
+                        "homo erectus",
+                        "erectus"
                       ]
                     }
                   ],
@@ -2015,7 +2014,7 @@
                   },
                   "prompt": {
                     "ta": "எகிப்து, இஸ்ரேல்-பாலஸ்தீனம் மற்றும் ஈராக் ஆகியவை அடங்கிய பகுதி _____ எனப்படுகிறது.",
-                    "en": "_____ refers to the area covering Egypt, Israel-Palestine and Iraq."
+                    "en": "__________ refers to the area covering Egypt, Israel-Palestine and Iraq."
                   },
                   "options": [
                     {
@@ -2092,19 +2091,20 @@
                   },
                   "prompt": {
                     "ta": "சர் இராபர்ட் புரூஸ் ஃபூட் என்ற இங்கிலாந்து நிலவியலாளர் சென்னைக்கு அருகில் உள்ள பல்லாவரத்தில் _____ கருவிகளை முதன்முறையாகக் கண்டுபிடித்தார்.",
-                    "en": "Sir Robert Bruce Foote, a geologist from England, first discovered the _____ tools at Pallavaram near Chennai."
+                    "en": "Sir Robert Bruce Foote, a geologist from England first discovered the __________ tools at Pallavaram near Chennai."
                   },
                   "options": [
                     {
                       "ta": "நுண்கற்காலம்",
-                      "en": "Stone Age",
+                      "en": "Microlithic",
                       "say": [
-                        "stone age"
+                        "microlithic",
+                        "microlith"
                       ]
                     },
                     {
                       "ta": "பழங்கற்காலம்",
-                      "en": "Paleolithic",
+                      "en": "Palaeolithic",
                       "say": [
                         "palaeolithic",
                         "paleolithic age",
@@ -2131,7 +2131,7 @@
                   "correct": 1,
                   "answer": {
                     "ta": "பழங்கற்காலம்",
-                    "en": "Paleolithic"
+                    "en": "Palaeolithic"
                   },
                   "hint": {
                     "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
@@ -2142,7 +2142,7 @@
                       "id": "ans",
                       "label": {
                         "ta": "பழங்கற்காலம்",
-                        "en": "Paleolithic"
+                        "en": "Palaeolithic"
                       },
                       "accept": [
                         "பழங்கற்காலம்",
@@ -2170,8 +2170,9 @@
                     "en": "Choose the correct answer"
                   },
                   "prompt": {
-                    "ta": "(i) எழுத்து தோன்றுவதற்கு முந்தைய காலம் வரலாற்றுக்கு முந்தையதாகும். (ii) வரலாற்றுக்கு முந்தைய கால மக்கள் மொழியை வளர்த்தெடுத்தார்கள்; அழகான ஓவியங்களையும் கலைப்பொருட்களையும் உருவாக்கினார்கள். (iii) வரலாற்றுக்கு முந்தைய காலச் சமூகங்கள் படிப்பறிவு பெற்றிருந்ததாகக் கருதப்படுகின்றன. (iv) வரலாற்றுக்கு முந்தைய காலகட்டம் பழங்காலம் என்று அழைக்கப்படுகிறது.",
-                    "en": "(i) The period before the introduction of writing is called pre-history. (ii) The pre-historic people developed language, made beautiful paintings and artefacts. (iii) The pre-historic societies are treated as literate. (iv) The pre-historic period is called ancient."
+                    "ta": "வரலாற்றுக்கு முந்தைய காலம் பற்றிய பின்வரும் கூற்று(கள்)களில் எது சரியானது? (i) எழுத்து தோன்றுவதற்கு முந்தைய காலம் வரலாற்றுக்கு முந்தையதாகும். (ii) வரலாற்றுக்கு முந்தைய கால மக்கள் மொழியை வளர்த்தெடுத்தார்கள்; அழகான ஓவியங்களையும் கலைப்பொருட்களையும் உருவாக்கினார்கள். (iii) வரலாற்றுக்கு முந்தைய காலச் சமூகங்கள் படிப்பறிவு பெற்றிருந்ததாகக் கருதப்படுகின்றன. (iv) வரலாற்றுக்கு முந்தைய காலகட்டம் பழங்காலம் என்று அழைக்கப்படுகிறது.",
+                    "en": "Which of the following statement(s) about the pre-historic period is correct? (i) The period before the introduction of writing is called pre-history. (ii) Pre-historic people developed language, made paintings and artefacts. (iii) Pre-historic societies are treated as literate. (iv) The pre-historic period is called ancient.",
+                    "taTranslated": true
                   },
                   "options": [
                     {
@@ -2191,10 +2192,10 @@
                       "en": "(ii) and (iii) are correct"
                     }
                   ],
-                  "correct": 2,
+                  "correct": 1,
                   "answer": {
-                    "ta": "(i) மற்றும் (iv) சரி",
-                    "en": "(i) and (iv) are correct"
+                    "ta": "(i) மற்றும் (ii) சரி",
+                    "en": "(i) and (ii) are correct"
                   },
                   "hint": {
                     "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
@@ -2204,12 +2205,12 @@
                     {
                       "id": "ans",
                       "label": {
-                        "ta": "(i) மற்றும் (iv) சரி",
-                        "en": "(i) and (iv) are correct"
+                        "ta": "(i) மற்றும் (ii) சரி",
+                        "en": "(i) and (ii) are correct"
                       },
                       "accept": [
-                        "(i) மற்றும் (iv) சரி",
-                        "(i) and (iv) are correct"
+                        "(i) மற்றும் (ii) சரி",
+                        "(i) and (ii) are correct"
                       ]
                     }
                   ],
@@ -2235,8 +2236,9 @@
                     "en": "Choose the correct answer"
                   },
                   "prompt": {
-                    "ta": "(i) செல்ட் எனப்பட்ட மெருகேற்றப்பட்ட கற்கோடரிகளைப் புதிய கற்கால மக்கள் பயன்படுத்தினார்கள். (ii) புதிய கற்காலக் கிராமம் குறித்த சான்று சென்னை மாவட்டத்தில் உள்ள பையம்பள்ளியில் காணப்படுகிறது. (iii) புதிய கற்காலத்தைத் தொடர்ந்து வந்த பண்பாட்டுக் காலம் பழங்கற்காலம் எனப்படுகிறது. (iv) விலங்குகளை வளர்த்தல், பயிர் செய்தல் ஆகியவை நடந்த காலகட்டம் இடைக்கற்காலம் எனப்படுகிறது.",
-                    "en": "(i) The Neolithic people used polished stone axes called Celts. (ii) Evidence of Neolithic village is found at Payyampalli in Chennai district. (iii) The cultural period that succeeded the Neolithic is called the Bronze Age. (iv) The period that witnessed domestication of animals and cultivation of crops is called Mesolithic."
+                    "ta": "புதிய கற்காலம் பற்றிய பின்வருவனவற்றில் எது சரியானது? (i) செல்ட் எனப்பட்ட மெருகேற்றப்பட்ட கற்கோடரிகளைப் புதிய கற்கால மக்கள் பயன்படுத்தினார்கள். (ii) புதிய கற்காலக் கிராமம் குறித்த சான்று சென்னை மாவட்டத்தில் உள்ள பையம்பள்ளியில் காணப்படுகிறது. (iii) புதிய கற்காலத்தைத் தொடர்ந்து வந்த பண்பாட்டுக் காலம் பழங்கற்காலம் எனப்படுகிறது. (iv) விலங்குகளை வளர்த்தல், பயிர் செய்தல் ஆகியவை நடந்த காலகட்டம் இடைக்கற்காலம் எனப்படுகிறது.",
+                    "en": "Which of the following about the Neolithic period is correct? (i) The Neolithic people used polished stone axes called Celts. (ii) Evidence of Neolithic village is found at Payyampalli in Chennai district. (iii) The cultural period that succeeded the Neolithic is called the Bronze Age. (iv) The period that witnessed domestication of animals and cultivation of crops is called Mesolithic.",
+                    "taTranslated": true
                   },
                   "options": [
                     {
@@ -2344,10 +2346,10 @@
                       ]
                     }
                   ],
-                  "correct": 3,
+                  "correct": 2,
                   "answer": {
-                    "ta": "கூற்றும் காரணமும் தவறானவை.",
-                    "en": "A and R both are incorrect"
+                    "ta": "கூற்று சரி; காரணம் தவறு.",
+                    "en": "A is correct but R is incorrect"
                   },
                   "hint": {
                     "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
@@ -2357,19 +2359,15 @@
                     {
                       "id": "ans",
                       "label": {
-                        "ta": "கூற்றும் காரணமும் தவறானவை.",
-                        "en": "A and R both are incorrect"
+                        "ta": "கூற்று சரி; காரணம் தவறு.",
+                        "en": "A is correct but R is incorrect"
                       },
                       "accept": [
-                        "கூற்றும் காரணமும் தவறானவை.",
-                        "A and R both are incorrect",
-                        "both incorrect",
-                        "both are incorrect",
-                        "both wrong",
-                        "both are wrong",
-                        "a and r both wrong",
-                        "கூற்றும் காரணமும் தவறு",
-                        "இரண்டும் தவறு"
+                        "கூற்று சரி; காரணம் தவறு.",
+                        "A is correct but R is incorrect",
+                        "assertion is correct but reason is incorrect",
+                        "a is correct r is wrong",
+                        "a correct but r wrong"
                       ]
                     }
                   ],
@@ -2396,7 +2394,7 @@
                   },
                   "prompt": {
                     "ta": "கைக்கோடரிகளும் வெட்டுக்கருவிகளும் _____ பண்பாட்டைச் சேர்ந்த முக்கியமான கருவி வகைகளாகும்.",
-                    "en": "Hand axes and cleavers are the important tool types of the _____ culture."
+                    "en": "Hand axes and cleavers are the important tool types of the ___ culture."
                   },
                   "answer": {
                     "ta": "கீழ் பழங்கற்கால",
@@ -2449,7 +2447,7 @@
                   },
                   "prompt": {
                     "ta": "கற்கருவிகளை உருவாக்குவதற்குத் தேவையான வழிமுறைகளும் நுட்பமும் _____ தொழில்நுட்பம் என அழைக்கப்படுகின்றன.",
-                    "en": "The methods and techniques involved in the production of stone tools are called _____ technology."
+                    "en": "The methods and techniques involved in the production of stone tools are called ___ technology."
                   },
                   "answer": {
                     "ta": "கற்கருவி",
@@ -2494,11 +2492,11 @@
                   },
                   "prompt": {
                     "ta": "பழங்கற்காலத்திற்கும் புதிய கற்காலத்திற்கும் இடைப்பட்ட காலம் _____ எனப்படும்.",
-                    "en": "_____ is known as the Middle Stone Age, as it is placed between the Paleolithic and Neolithic."
+                    "en": "___ is known as the Middle Stone Age, as it is placed between the Palaeolithic and Neolithic."
                   },
                   "answer": {
                     "ta": "இடைக் கற்காலம்",
-                    "en": "Mesolithic period"
+                    "en": "Mesolithic"
                   },
                   "hint": {
                     "ta": "நிதானமாக யோசியுங்கள். கேள்வியை ஒருமுறை மீண்டும் கேளுங்கள்.",
@@ -2509,7 +2507,7 @@
                       "id": "ans",
                       "label": {
                         "ta": "இடைக் கற்காலம்",
-                        "en": "Mesolithic period"
+                        "en": "Mesolithic"
                       },
                       "accept": [
                         "mesolithic",
@@ -2543,7 +2541,7 @@
                   },
                   "prompt": {
                     "ta": "மனிதர்களின் தோற்றத்தை அறிவியல் நோக்கில் புரிந்து கொள்ள ‘தகுதியுள்ளது தப்பிப்பிழைக்கும்’ என்ற கருத்து உதவுகிறது.",
-                    "en": "The concept ‘survival of the fittest’ contributed to the scientific understanding of human origins."
+                    "en": "The concept 'survival of the fittest' contributed to the scientific understanding of human origins."
                   },
                   "options": [
                     {
@@ -2611,7 +2609,11 @@
                     "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html"
                   ],
                   "exercise": "III. Find out the correct statement, no. 1 (a)",
-                  "games": false
+                  "games": false,
+                  "explain": {
+                    "en": "Charles Darwin's theory of natural selection and biological evolution helped explain human origins scientifically.",
+                    "ta": "சார்லஸ் டார்வினின் இயற்கைத் தேர்வு மற்றும் உயிரியல் பரிணாமக் கோட்பாடு மனிதர்களின் தோற்றத்தை அறிவியல் பூர்வமாக விளக்க உதவியது."
+                  }
                 },
                 {
                   "id": "c9-ss-l4-q13",
@@ -2622,7 +2624,7 @@
                   },
                   "prompt": {
                     "ta": "‘உயிர்களின் தோற்றம் குறித்து’ என்ற நூலை ஹெர்பர்ட் ஸ்பென்சர் பதிப்பித்தார்.",
-                    "en": "The book “On the Origin of Species” was published by Herbert Spencer."
+                    "en": "The book 'On the Origin of Species' was published by Herbert Spencer."
                   },
                   "options": [
                     {
@@ -2694,169 +2696,7 @@
                   "games": false,
                   "explain": {
                     "ta": "‘உயிர்களின் தோற்றம் குறித்து’ என்ற நூலை வெளியிட்டவர் சார்லஸ் டார்வின்.",
-                    "en": "The book On the Origin of Species was published by Charles Darwin."
-                  }
-                },
-                {
-                  "id": "c9-ss-l4-q14",
-                  "type": "tf",
-                  "section": {
-                    "ta": "சரியா, தவறா?",
-                    "en": "True or False"
-                  },
-                  "prompt": {
-                    "ta": "உயிரியல் பரிணாம வளர்ச்சி குறித்த டார்வின் கோட்பாடு இயற்கைத்தேர்வு என்ற வழிமுறையுடன் தொடர்பு உடையது.",
-                    "en": "Darwin’s theory of biological evolution connects with the process of natural selection."
-                  },
-                  "options": [
-                    {
-                      "ta": "சரி",
-                      "en": "True",
-                      "say": [
-                        "true",
-                        "correct",
-                        "right",
-                        "yes",
-                        "சரி",
-                        "உண்மை",
-                        "ஆம்",
-                        "ஆமாம்"
-                      ]
-                    },
-                    {
-                      "ta": "தவறு",
-                      "en": "False",
-                      "say": [
-                        "false",
-                        "wrong",
-                        "incorrect",
-                        "no",
-                        "தவறு",
-                        "பொய்",
-                        "இல்லை",
-                        "தப்பு",
-                        "பிழை"
-                      ]
-                    }
-                  ],
-                  "correct": 0,
-                  "answer": {
-                    "ta": "சரி",
-                    "en": "True"
-                  },
-                  "hint": {
-                    "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
-                    "en": "Read all the choices once more, then pick one."
-                  },
-                  "keyPoints": [
-                    {
-                      "id": "ans",
-                      "label": {
-                        "ta": "சரி",
-                        "en": "True"
-                      },
-                      "accept": [
-                        "true",
-                        "correct",
-                        "right",
-                        "yes",
-                        "சரி",
-                        "உண்மை",
-                        "ஆம்",
-                        "ஆமாம்"
-                      ]
-                    }
-                  ],
-                  "source": [
-                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
-                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
-                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/"
-                  ],
-                  "exercise": "III. Find out the correct statement, no. 1 (c)",
-                  "games": false
-                },
-                {
-                  "id": "c9-ss-l4-q15",
-                  "type": "tf",
-                  "section": {
-                    "ta": "சரியா, தவறா?",
-                    "en": "True or False"
-                  },
-                  "prompt": {
-                    "ta": "கல் தொழில்நுட்பம் குறித்து ஆராய்வது நிலவியல் ஆகும்.",
-                    "en": "Geology is the study of lithic technology."
-                  },
-                  "options": [
-                    {
-                      "ta": "சரி",
-                      "en": "True",
-                      "say": [
-                        "true",
-                        "correct",
-                        "right",
-                        "yes",
-                        "சரி",
-                        "உண்மை",
-                        "ஆம்",
-                        "ஆமாம்"
-                      ]
-                    },
-                    {
-                      "ta": "தவறு",
-                      "en": "False",
-                      "say": [
-                        "false",
-                        "wrong",
-                        "incorrect",
-                        "no",
-                        "தவறு",
-                        "பொய்",
-                        "இல்லை",
-                        "தப்பு",
-                        "பிழை"
-                      ]
-                    }
-                  ],
-                  "correct": 1,
-                  "answer": {
-                    "ta": "தவறு",
-                    "en": "False"
-                  },
-                  "hint": {
-                    "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
-                    "en": "Read all the choices once more, then pick one."
-                  },
-                  "keyPoints": [
-                    {
-                      "id": "ans",
-                      "label": {
-                        "ta": "தவறு",
-                        "en": "False"
-                      },
-                      "accept": [
-                        "false",
-                        "wrong",
-                        "incorrect",
-                        "no",
-                        "தவறு",
-                        "பொய்",
-                        "இல்லை",
-                        "தப்பு",
-                        "பிழை"
-                      ]
-                    }
-                  ],
-                  "source": [
-                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
-                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
-                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/",
-                    "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html"
-                  ],
-                  "exercise": "III. Find out the correct statement, no. 1 (d)",
-                  "games": false,
-                  "explain": {
-                    "ta": "நிலவியல் என்பது புவியைப் பற்றிய ஆய்வு.",
-                    "en": "Geology is the study of the Earth."
+                    "en": "The book 'On the Origin of Species' was written and published by Charles Darwin, not Herbert Spencer."
                   }
                 },
                 {
@@ -2868,7 +2708,7 @@
                   },
                   "prompt": {
                     "ta": "குரங்கினங்களில் உராங் உட்டான் மனித மரபுக்கு மிக நெருக்கமான குரங்கினமாகும்.",
-                    "en": "Among the great apes, the orang-utan is genetically the closest to humans."
+                    "en": "Among the Great Apes, Orang-utan is genetically the closest to humans."
                   },
                   "options": [
                     {
@@ -2940,7 +2780,7 @@
                   "games": false,
                   "explain": {
                     "ta": "குரங்கினங்களில் சிம்பன்ஸியே மனித மரபுக்கு மிக நெருக்கமானது.",
-                    "en": "Among the great apes, the chimpanzee is genetically the closest to humans."
+                    "en": "Chimpanzee is genetically the closest to humans, not Orang-utan."
                   }
                 },
                 {
@@ -2952,7 +2792,7 @@
                   },
                   "prompt": {
                     "ta": "மனிதர்களின் முன்னோர்களை ஹோமினின் என்கிறோம்; அவர்களின் தோற்றம் குறித்த சான்றுகள் ஆப்பிரிக்காவில் காணப்படுகின்றன.",
-                    "en": "The ancestors of humans were called Hominins and their origins have been traced to Africa."
+                    "en": "The ancestors to humans were called Hominins and their origins have been traced to Africa."
                   },
                   "options": [
                     {
@@ -3021,7 +2861,182 @@
                     "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html"
                   ],
                   "exercise": "III. Find out the correct statement, no. 2 (b)",
-                  "games": false
+                  "games": false,
+                  "explain": {
+                    "en": "Fossil evidence shows that hominins, the ancestors of modern humans, originated in Africa.",
+                    "ta": "புதைபடிவச் சான்றுகள், நவீன மனிதர்களின் முன்னோர்களான ஹோமினின்கள் ஆப்பிரிக்காவில் தோன்றினர் என்பதைக் காட்டுகின்றன.",
+                    "taTranslated": true
+                  }
+                },
+                {
+                  "id": "c9-ss-l4-q14",
+                  "type": "tf",
+                  "section": {
+                    "ta": "சரியா, தவறா?",
+                    "en": "True or False"
+                  },
+                  "prompt": {
+                    "ta": "செதில்களைக் கருவி செய்யப் பயன்படுத்தலாம்.",
+                    "en": "Flake can be used for tool making.",
+                    "taTranslated": true
+                  },
+                  "options": [
+                    {
+                      "ta": "சரி",
+                      "en": "True",
+                      "say": [
+                        "true",
+                        "correct",
+                        "right",
+                        "yes",
+                        "சரி",
+                        "உண்மை",
+                        "ஆம்",
+                        "ஆமாம்"
+                      ]
+                    },
+                    {
+                      "ta": "தவறு",
+                      "en": "False",
+                      "say": [
+                        "false",
+                        "wrong",
+                        "incorrect",
+                        "no",
+                        "தவறு",
+                        "பொய்",
+                        "இல்லை",
+                        "தப்பு",
+                        "பிழை"
+                      ]
+                    }
+                  ],
+                  "correct": 1,
+                  "answer": {
+                    "ta": "தவறு",
+                    "en": "False"
+                  },
+                  "hint": {
+                    "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
+                    "en": "Read all the choices once more, then pick one."
+                  },
+                  "keyPoints": [
+                    {
+                      "id": "ans",
+                      "label": {
+                        "ta": "தவறு",
+                        "en": "False"
+                      },
+                      "accept": [
+                        "false",
+                        "wrong",
+                        "incorrect",
+                        "no",
+                        "தவறு",
+                        "பொய்",
+                        "இல்லை",
+                        "தப்பு",
+                        "பிழை"
+                      ]
+                    }
+                  ],
+                  "source": [
+                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
+                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
+                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/"
+                  ],
+                  "exercise": "III. True or False (StudyBuddy lesson database)",
+                  "games": false,
+                  "explain": {
+                    "ta": "செதில் என்பது மூலக்கல்லில் இருந்து நீக்கப்படும் ஒரு சிறிய துண்டு. கருவிகள் செய்ய செதில்கள் நீக்கப்படும் மூலக்கல் (முக்கிய கட்டி) அதுவே; செதில் நேரடியாகப் பயன்படுத்தப்படுவதில்லை.",
+                    "en": "Flake is a small chip removed from the core. It is the Core (the main block) from which flakes are removed to make tools, not the flake itself used directly.",
+                    "taTranslated": true
+                  }
+                },
+                {
+                  "id": "c9-ss-l4-q15",
+                  "type": "tf",
+                  "section": {
+                    "ta": "சரியா, தவறா?",
+                    "en": "True or False"
+                  },
+                  "prompt": {
+                    "ta": "சுத்தியல் கல்லைப் பயன்படுத்திச் சிறிய செதில்கள் நீக்கப்படும் முக்கிய கல் தொகுதி அச்சூலியன் ஆகும்.",
+                    "en": "Acheulian is the main block of stone from which small chips are flaked by using a hammer stone.",
+                    "taTranslated": true
+                  },
+                  "options": [
+                    {
+                      "ta": "சரி",
+                      "en": "True",
+                      "say": [
+                        "true",
+                        "correct",
+                        "right",
+                        "yes",
+                        "சரி",
+                        "உண்மை",
+                        "ஆம்",
+                        "ஆமாம்"
+                      ]
+                    },
+                    {
+                      "ta": "தவறு",
+                      "en": "False",
+                      "say": [
+                        "false",
+                        "wrong",
+                        "incorrect",
+                        "no",
+                        "தவறு",
+                        "பொய்",
+                        "இல்லை",
+                        "தப்பு",
+                        "பிழை"
+                      ]
+                    }
+                  ],
+                  "correct": 1,
+                  "answer": {
+                    "ta": "தவறு",
+                    "en": "False"
+                  },
+                  "hint": {
+                    "ta": "எல்லா விடைகளையும் மீண்டும் ஒருமுறை படியுங்கள். பிறகு தேர்ந்தெடுங்கள்.",
+                    "en": "Read all the choices once more, then pick one."
+                  },
+                  "keyPoints": [
+                    {
+                      "id": "ans",
+                      "label": {
+                        "ta": "தவறு",
+                        "en": "False"
+                      },
+                      "accept": [
+                        "false",
+                        "wrong",
+                        "incorrect",
+                        "no",
+                        "தவறு",
+                        "பொய்",
+                        "இல்லை",
+                        "தப்பு",
+                        "பிழை"
+                      ]
+                    }
+                  ],
+                  "source": [
+                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
+                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
+                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/"
+                  ],
+                  "exercise": "III. True or False (StudyBuddy lesson database)",
+                  "games": false,
+                  "explain": {
+                    "ta": "மூலக்கல் என்பது சிறிய செதில்கள் நீக்கப்படும் முக்கிய கல் தொகுதி. அச்சூலியன் என்பது ஒரு கருவிப் பண்பாடு/மரபைக் குறிக்கிறது.",
+                    "en": "The Core is the main block of stone from which small chips are flaked. Acheulian refers to a tool culture/tradition.",
+                    "taTranslated": true
+                  }
                 },
                 {
                   "id": "c9-ss-l4-q18",
@@ -3549,108 +3564,17 @@
                     "en": "Discuss how the age of speculation made humans become conscious and knowledgeable."
                   },
                   "answer": {
-                    "ta": "பூமியில் உலகத்தையும் பிரபஞ்சத்தையும் புரிந்துகொள்ளவும் விளக்கவும் முயலும் ஒரே உயிரினம் மனிதர்கள்தான். பரிணாம வளர்ச்சிப் போக்கில் மனிதர்கள் இயற்கை, தம்மைச் சுற்றியுள்ள உயிரினங்கள் மற்றும் உலகம் குறித்துச் சிந்திக்கவும், கேள்வி எழுப்பவும் தொடங்கினர். இதன் மூலம் மனிதர்கள் உணர்தல் நிலையையும் அறிவாற்றலையும் கொண்டவர்களாக மாறினார்கள். சூரியன், சந்திரன் முதலான இயற்கை ஆற்றல்களை வழிபட்டு, தமக்கென ஒரு புரிதலை உருவாக்கினர்.",
-                    "en": "Humans are the only species on earth concerned with understanding as well as explaining the world and the universe. In the course of evolution, humans became conscious and knowledgeable. They turned curious and began to think and ask questions about nature, organisms and the world around them. They worshipped the Sun, the Moon and various natural forces, about which they developed their own understanding, some of which is not scientific."
+                    "en": "Humans are the only species on earth concerned with understanding as well as explaining the world and the universe. In the course of evolution humans became conscious and knowledgeable.",
+                    "ta": "பூமியில் உலகத்தையும் பிரபஞ்சத்தையும் புரிந்துகொள்ளவும் விளக்கவும் முயலும் ஒரே உயிரினம் மனிதர்கள்தான். பரிணாம வளர்ச்சிப் போக்கில் மனிதர்கள் தன்னுணர்வும் அறிவும் உள்ளவர்களாக மாறினார்கள்.",
+                    "taTranslated": true
                   },
                   "hint": {
                     "ta": "சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.",
                     "en": "Shoot the words in order. Tap a word, or say it.",
                     "taTranslated": true
                   },
-                  "passAt": 2,
+                  "passAt": 1,
                   "keyPoints": [
-                    {
-                      "id": "think",
-                      "label": {
-                        "ta": "சிந்தனை, கேள்வி",
-                        "en": "Think and ask"
-                      },
-                      "full": {
-                        "ta": "இயற்கை, தம்மைச் சுற்றியுள்ள உயிரினங்கள் மற்றும் உலகம் குறித்துச் சிந்திக்கவும், கேள்வி எழுப்பவும் தொடங்கினர்.",
-                        "en": "They turned curious and began to think and ask questions about nature, organisms and the world around them."
-                      },
-                      "accept": [
-                        "think",
-                        "thinking",
-                        "thought",
-                        "thinks",
-                        "curious",
-                        "curiosity",
-                        "ask questions",
-                        "asked questions",
-                        "asking questions",
-                        "questions",
-                        "wonder",
-                        "wondered",
-                        "started thinking",
-                        "சிந்தி",
-                        "சிந்தித்தனர்",
-                        "சிந்திக்க",
-                        "சிந்திக்கவும்",
-                        "சிந்தனை",
-                        "கேள்வி",
-                        "கேள்விகள்",
-                        "கேள்வி கேட்க",
-                        "கேள்வி எழுப்ப",
-                        "ஆர்வம்",
-                        "யோசி",
-                        "யோசித்தனர்",
-                        "sinthanai",
-                        "kelvi",
-                        "kelvigal",
-                        "சிந்தித்தார்கள்",
-                        "சிந்தித்தார்",
-                        "சிந்தித்து",
-                        "சிந்திக்கத்",
-                        "கேட்டார்கள்",
-                        "கேட்டனர்",
-                        "கேள்வி கேட்டார்கள்",
-                        "கேள்வி கேட்டனர்",
-                        "எழுப்பவும்",
-                        "எழுப்பினர்",
-                        "எழுப்பினார்கள்",
-                        "யோசித்தார்கள்",
-                        "யோசிக்க",
-                        "ஆர்வமாக"
-                      ]
-                    },
-                    {
-                      "id": "evolve",
-                      "label": {
-                        "ta": "பரிணாமம்",
-                        "en": "Evolution"
-                      },
-                      "full": {
-                        "ta": "இதன் மூலம் மனிதர்கள் உணர்தல் நிலையையும் அறிவாற்றலையும் கொண்டவர்களாக மாறினார்கள்.",
-                        "en": "In the course of evolution, humans became conscious and knowledgeable."
-                      },
-                      "accept": [
-                        "evolution",
-                        "evolved",
-                        "evolve",
-                        "course of evolution",
-                        "aware",
-                        "awareness",
-                        "became aware",
-                        "பரிணாம",
-                        "பரிணாமம்",
-                        "பரிணாம வளர்ச்சி",
-                        "உணர்தல்",
-                        "உணர்தல் நிலை",
-                        "அறிவாற்றல்",
-                        "பரிணாம வளர்ச்சிப் போக்கில்",
-                        "parinamam",
-                        "parinaama",
-                        "பரிணாமத்தில்",
-                        "பரிணாம வளர்ச்சியில்",
-                        "பரிணாமத்தின்",
-                        "உணர்தல் நிலையையும்",
-                        "அறிவாற்றலையும்",
-                        "அறிவு",
-                        "அறிவுள்ளவர்கள்",
-                        "அறிவாளிகள்"
-                      ]
-                    },
                     {
                       "id": "only",
                       "label": {
@@ -3692,56 +3616,44 @@
                       "taTranslated": true
                     },
                     {
-                      "id": "worship",
+                      "id": "evolve",
                       "label": {
-                        "ta": "வழிபாடு",
-                        "en": "Worship"
+                        "ta": "பரிணாமம்",
+                        "en": "Evolution"
                       },
                       "full": {
-                        "ta": "சூரியன், சந்திரன் முதலான பல இயற்கை ஆற்றல்கள் குறித்துத் தமது சுய புரிதல்களை உருவாக்கினர்; இப்புரிதல்களில் சில அறிவியல் பூர்வமானவை அல்ல.",
-                        "en": "They worshipped the Sun, the Moon and various natural forces, about which they developed their own understanding, some of which is not scientific."
+                        "ta": "பரிணாம வளர்ச்சிப் போக்கில் மனிதர்கள் தன்னுணர்வும் அறிவும் உள்ளவர்களாக மாறினார்கள்.",
+                        "en": "In the course of evolution humans became conscious and knowledgeable."
                       },
                       "accept": [
-                        "worship",
-                        "worshipped",
-                        "worshiped",
-                        "worshipping",
-                        "sun",
-                        "moon",
-                        "sun and moon",
-                        "natural forces",
-                        "natural powers",
-                        "nature as god",
-                        "god",
-                        "not scientific",
-                        "வழிபட்ட",
-                        "வழிபட்டனர்",
-                        "வழிபாடு",
-                        "வழிபட",
-                        "சூரியன்",
-                        "சந்திரன்",
-                        "நிலா",
-                        "இயற்கை ஆற்றல்",
-                        "இயற்கை சக்தி",
-                        "கடவுள்",
-                        "அறிவியல் பூர்வமானவை அல்ல",
-                        "suriyan",
-                        "chandran",
-                        "vazhipadu",
-                        "வழிபட்டார்கள்",
-                        "வழிபட்டார்",
-                        "வழிபட்டு",
-                        "வழிபடுதல்",
-                        "சூரியனை",
-                        "சந்திரனை",
-                        "நிலாவை",
-                        "இயற்கையை வழிபட்டார்கள்",
-                        "இயற்கை ஆற்றல்களை",
-                        "ஆற்றல்கள்",
-                        "சக்திகளை",
-                        "சுய புரிதல்",
-                        "புரிதல்"
-                      ]
+                        "evolution",
+                        "evolved",
+                        "evolve",
+                        "course of evolution",
+                        "aware",
+                        "awareness",
+                        "became aware",
+                        "பரிணாம",
+                        "பரிணாமம்",
+                        "பரிணாம வளர்ச்சி",
+                        "உணர்தல்",
+                        "உணர்தல் நிலை",
+                        "அறிவாற்றல்",
+                        "பரிணாம வளர்ச்சிப் போக்கில்",
+                        "parinamam",
+                        "parinaama",
+                        "பரிணாமத்தில்",
+                        "பரிணாம வளர்ச்சியில்",
+                        "பரிணாமத்தின்",
+                        "உணர்தல் நிலையையும்",
+                        "அறிவாற்றலையும்",
+                        "அறிவு",
+                        "அறிவுள்ளவர்கள்",
+                        "அறிவாளிகள்",
+                        "தன்னுணர்வு",
+                        "தன்னுணர்வும்"
+                      ],
+                      "taTranslated": true
                     }
                   ],
                   "source": [
@@ -3757,447 +3669,6 @@
                   "note": "Stars marked taTranslated are in the English guides only; their Tamil lines are a plain translation of the verified English point."
                 },
                 {
-                  "id": "c9-ss-l4-q24",
-                  "type": "brief",
-                  "section": {
-                    "ta": "சுருக்கமான விடை தருக",
-                    "en": "Answer in brief"
-                  },
-                  "prompt": {
-                    "ta": "வரலாற்றுக்கு முந்தைய காலத் தமிழக மக்களின் வாழ்வில் கால்நடை வளர்த்தல் ஏற்படுத்திய தாக்கம் பற்றிக் குறிப்பு தருக.",
-                    "en": "Write a note on the impact of pastoralism on the prehistoric people in Tamil Nadu."
-                  },
-                  "answer": {
-                    "ta": "மக்கள் வேளாண்மை மேற்கொண்டு, ஆடு, மாடுகளையும் வளர்த்தார்கள். சில குழுக்கள் வேட்டையாடிக்கொண்டும், உணவு சேகரித்துக்கொண்டும் இருந்தன. திணையும், நெல்லும் பயிரிட்டனர். பாசன நிர்வாகத்தை மேம்படுத்தினர். ஆதிச்சநல்லூர், பொருந்தல் போன்ற பெருங்கற்காலத் தளங்களில் நெல்லின் சான்றுகள் காணப்படுகின்றன.",
-                    "en": "People practised agriculture, domesticated cattle and sheep, and some of the groups were still hunting and gathering. Millets and rice were cultivated. Irrigation management developed. In the deltaic regions, evidence of rice is seen in megalithic sites like Adichanallur in Thoothukudi district and Porunthal near Palani."
-                  },
-                  "hint": {
-                    "ta": "சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.",
-                    "en": "Shoot the words in order. Tap a word, or say it.",
-                    "taTranslated": true
-                  },
-                  "passAt": 3,
-                  "keyPoints": [
-                    {
-                      "id": "farm",
-                      "label": {
-                        "ta": "வேளாண்மை, கால்நடை",
-                        "en": "Farming, herds"
-                      },
-                      "full": {
-                        "ta": "வேளாண்மை மேற்கொண்டு, ஆடு, மாடுகளையும் வளர்த்தார்கள்.",
-                        "en": "People practised agriculture and domesticated cattle and sheep."
-                      },
-                      "accept": [
-                        "agriculture",
-                        "farming",
-                        "farm",
-                        "farmed",
-                        "cultivation",
-                        "cultivated",
-                        "cattle",
-                        "sheep",
-                        "cows",
-                        "cow",
-                        "goats",
-                        "goat",
-                        "animals",
-                        "domesticated",
-                        "domestication",
-                        "herding",
-                        "வேளாண்மை",
-                        "விவசாயம்",
-                        "ஆடு",
-                        "மாடு",
-                        "ஆடு மாடு",
-                        "கால்நடை",
-                        "கால்நடைகள்",
-                        "வளர்த்த",
-                        "வளர்த்தார்கள்",
-                        "வளர்த்தனர்",
-                        "velanmai",
-                        "vivasayam",
-                        "வேளாண்மையை",
-                        "வேளாண்மை செய்தார்கள்",
-                        "விவசாயத்தை",
-                        "விவசாயம் செய்தார்கள்",
-                        "ஆடுகள்",
-                        "மாடுகள்",
-                        "ஆடுகளையும்",
-                        "மாடுகளையும்",
-                        "ஆடு மாடுகளையும்",
-                        "ஆடுகளை",
-                        "மாடுகளை",
-                        "கால்நடைகளை",
-                        "வளர்த்தார்",
-                        "வளர்த்து",
-                        "பழக்கப்படுத்த",
-                        "மேற்கொண்டு"
-                      ]
-                    },
-                    {
-                      "id": "hunt",
-                      "label": {
-                        "ta": "பழைய வழி",
-                        "en": "Old ways"
-                      },
-                      "full": {
-                        "ta": "சில குழுக்கள் வேட்டையாடிக்கொண்டும், உணவு சேகரித்துக்கொண்டும் இருந்தன.",
-                        "en": "Some of the groups were still hunting and gathering."
-                      },
-                      "accept": [
-                        "hunting",
-                        "hunt",
-                        "hunted",
-                        "hunters",
-                        "gathering",
-                        "gather",
-                        "gathered",
-                        "hunting and gathering",
-                        "vettai",
-                        "வேட்டை",
-                        "வேட்டையாடி",
-                        "வேட்டையாடிக்கொண்டு",
-                        "வேட்டையாடினர்",
-                        "உணவு சேகரி",
-                        "உணவு சேகரித்த",
-                        "சேகரித்து",
-                        "சேகரிப்பு",
-                        "வேட்டையாடிக்கொண்டும்",
-                        "வேட்டையாடிக் கொண்டும்",
-                        "வேட்டையாடினார்கள்",
-                        "வேட்டையாட",
-                        "வேட்டையாடுதல்",
-                        "வேட்டைக்கு",
-                        "சேகரித்துக்கொண்டும்",
-                        "சேகரித்துக் கொண்டும்",
-                        "சேகரித்தனர்",
-                        "சேகரித்தார்கள்",
-                        "உணவு சேகரித்து"
-                      ]
-                    },
-                    {
-                      "id": "crops",
-                      "label": {
-                        "ta": "பயிர்கள்",
-                        "en": "Crops"
-                      },
-                      "full": {
-                        "ta": "திணையும், நெல்லும் பயிரிட்டனர்.",
-                        "en": "Millets and rice were cultivated."
-                      },
-                      "accept": [
-                        "millet",
-                        "millets",
-                        "rice",
-                        "paddy",
-                        "grain",
-                        "grains",
-                        "திணை",
-                        "நெல்",
-                        "நெல்லும்",
-                        "திணையும்",
-                        "அரிசி",
-                        "thinai",
-                        "nel",
-                        "நெல்லை",
-                        "திணையை",
-                        "பயிரிட்டனர்",
-                        "பயிரிட்டார்கள்",
-                        "பயிரிட்டு",
-                        "பயிர்",
-                        "பயிர்கள்",
-                        "சாகுபடி"
-                      ]
-                    },
-                    {
-                      "id": "water",
-                      "label": {
-                        "ta": "நீர்",
-                        "en": "Water"
-                      },
-                      "full": {
-                        "ta": "பாசன நிர்வாகத்தை மேம்படுத்தினர்.",
-                        "en": "Irrigation management developed."
-                      },
-                      "accept": [
-                        "irrigation",
-                        "irrigated",
-                        "water management",
-                        "water",
-                        "irrigation management",
-                        "பாசன",
-                        "பாசனம்",
-                        "பாசன நிர்வாகம்",
-                        "பாசன நிர்வாகத்தை",
-                        "நீர்ப்பாசனம்",
-                        "நீர்ப்பாசன",
-                        "நீர் மேலாண்மை",
-                        "pasanam",
-                        "பாசனத்தை",
-                        "பாசன நிர்வாகத்தை மேம்படுத்தினர்",
-                        "நீர்ப்பாசனத்தை",
-                        "பாசனம் செய்தார்கள்",
-                        "மேம்படுத்தினர்",
-                        "நிர்வாகம்"
-                      ]
-                    },
-                    {
-                      "id": "evidence",
-                      "label": {
-                        "ta": "சான்று இடங்கள்",
-                        "en": "Evidence sites"
-                      },
-                      "full": {
-                        "ta": "ஆதிச்சநல்லூர், பொருந்தல் போன்ற பெருங்கற்காலத் தளங்களில் நெல்லின் சான்றுகள் காணப்படுகின்றன.",
-                        "en": "Evidence of rice is seen in megalithic sites like Adichanallur in Thoothukudi district and Porunthal near Palani."
-                      },
-                      "accept": [
-                        "adichanallur",
-                        "adhichanallur",
-                        "adichanallore",
-                        "porunthal",
-                        "porunthal near palani",
-                        "thoothukudi",
-                        "tuticorin",
-                        "palani",
-                        "ஆதிச்சநல்லூர்",
-                        "பொருந்தல்",
-                        "தூத்துக்குடி",
-                        "பழனி",
-                        "adhichanallur",
-                        "ஆதிச்சநல்லூரில்",
-                        "பொருந்தலில்",
-                        "பொருந்தல் போன்ற",
-                        "நெல்லின் சான்றுகள்",
-                        "சான்றுகள்",
-                        "சான்று",
-                        "தளங்களில்",
-                        "தளங்கள்"
-                      ],
-                      "taTranslated": true
-                    }
-                  ],
-                  "source": [
-                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
-                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
-                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/",
-                    "https://www.netexplanations.com/samacheer-kalvi-9th-social-science-history-solutions-chapter-1-pdf/",
-                    "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html",
-                    "https://samacheerkalviguru.com/samacheer-kalvi-9th-social-science-guide-history-chapter-1-in-tamil/"
-                  ],
-                  "exercise": "V. Answer the following briefly, no. 2",
-                  "games": false,
-                  "note": "Stars marked taTranslated are in the English guides only; their Tamil lines are a plain translation of the verified English point."
-                },
-                {
-                  "id": "c9-ss-l4-q25",
-                  "type": "brief",
-                  "section": {
-                    "ta": "சுருக்கமான விடை தருக",
-                    "en": "Answer in brief"
-                  },
-                  "prompt": {
-                    "ta": "பெருங்கற்காலத்தில் இறந்தோரைப் புதைக்கும் வழக்கத்தின் வகைகளைக் கூறு.",
-                    "en": "List out the features of Megalithic Burial types."
-                  },
-                  "answer": {
-                    "ta": "கல்லறைகள் பெருங்கற்களால் அமைக்கப்பட்டன. இறந்தவரின் எலும்புக்கூடு அல்லது சில எலும்புகளுடன் இரும்புப் பொருட்கள், மணிகள், வெண்கலப் பொருட்கள் ஆகிய ஈமப்பொருட்கள் வைக்கப்பட்டன. சில கல்லறைகளில் எலும்புகள் இல்லை, ஈமப்பொருட்கள் மட்டுமே இருந்தன; இவை நினைவுக் கல்லறைகள் எனப்படும். வகைகள்: கற்திட்டை (டோல்மென்), சிஸ்ட், மென்ஹிர், தாழி, பாறைக் குடைவு குகைகள், ஈமத்தொட்டி (சார்க்கோபேகஸ்).",
-                    "en": "The Iron Age is also known as Megalithic since people created burials with large stones for the dead. Within these burials, the skeletons or a few bones of the dead persons were placed along with grave goods including iron objects, carnelian beads and bronze objects. Some of the burials do not have human bones and they have only the grave goods. They may be called memorial burials. The types include dolmens, cists, menhirs, urn burials, rock-cut caves and sarcophagi."
-                  },
-                  "hint": {
-                    "ta": "சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.",
-                    "en": "Shoot the words in order. Tap a word, or say it.",
-                    "taTranslated": true
-                  },
-                  "passAt": 2,
-                  "keyPoints": [
-                    {
-                      "id": "stones",
-                      "label": {
-                        "ta": "பெருங்கற்கள்",
-                        "en": "Big stones"
-                      },
-                      "full": {
-                        "ta": "இறந்தவர்களுக்குப் பெருங்கற்களால் கல்லறைகளை அமைத்தார்கள்.",
-                        "en": "People created burials with large stones for the dead."
-                      },
-                      "accept": [
-                        "large stones",
-                        "big stones",
-                        "large stone",
-                        "huge stones",
-                        "megalith",
-                        "megaliths",
-                        "megalithic",
-                        "stone burial",
-                        "stone burials",
-                        "stones",
-                        "பெருங்கல்",
-                        "பெருங்கற்கள்",
-                        "பெரிய கற்கள்",
-                        "பெரிய கல்",
-                        "கற்களால்",
-                        "பெருங்கற்காலம்",
-                        "perungal",
-                        "பெருங்கற்களால்",
-                        "பெருங்கற்களை",
-                        "பெரிய கற்களால்",
-                        "கற்களை",
-                        "கல்லறை",
-                        "கல்லறைகள்",
-                        "கல்லறைகளை",
-                        "கல்லால்"
-                      ]
-                    },
-                    {
-                      "id": "goods",
-                      "label": {
-                        "ta": "ஈமப்பொருட்கள்",
-                        "en": "Grave goods"
-                      },
-                      "full": {
-                        "ta": "எலும்புக்கூடு அல்லது சில எலும்புகளுடன் இரும்புப் பொருட்கள், மணிகள், வெண்கலப் பொருட்கள் ஆகிய ஈமப்பொருட்கள் வைக்கப்பட்டன.",
-                        "en": "The skeletons or a few bones were placed along with grave goods: iron objects, carnelian beads and bronze objects."
-                      },
-                      "accept": [
-                        "grave goods",
-                        "grave good",
-                        "goods",
-                        "iron objects",
-                        "iron",
-                        "beads",
-                        "carnelian beads",
-                        "bronze",
-                        "bronze objects",
-                        "skeleton",
-                        "skeletons",
-                        "few bones",
-                        "ஈமப்பொருட்கள்",
-                        "ஈமப்பொருள்",
-                        "ஈம பொருட்கள்",
-                        "இரும்பு",
-                        "இரும்புப் பொருட்கள்",
-                        "மணிகள்",
-                        "வெண்கல",
-                        "வெண்கலப் பொருட்கள்",
-                        "எலும்புக்கூடு",
-                        "emam",
-                        "ஈமப்பொருட்களாக",
-                        "ஈமப்பொருட்களை",
-                        "ஈமப் பொருட்கள்",
-                        "இரும்புப்",
-                        "இரும்புப் பொருட்களை",
-                        "மணிகளை",
-                        "வெண்கலப்",
-                        "வெண்கலப் பொருட்களை",
-                        "எலும்புக்கூட்டுடன்"
-                      ]
-                    },
-                    {
-                      "id": "memorial",
-                      "label": {
-                        "ta": "நினைவுக் கல்லறை",
-                        "en": "Memorial burials"
-                      },
-                      "full": {
-                        "ta": "சில கல்லறைகளில் எலும்புகள் இல்லை, ஈமப்பொருட்கள் மட்டுமே உள்ளன; இவை நினைவுக் கல்லறைகள் எனப்படும்.",
-                        "en": "Some burials have no human bones, only grave goods. They may be called memorial burials."
-                      },
-                      "accept": [
-                        "memorial",
-                        "memorial burial",
-                        "memorial burials",
-                        "no bones",
-                        "no human bones",
-                        "without bones",
-                        "only grave goods",
-                        "நினைவுக் கல்லறை",
-                        "நினைவுக் கல்லறைகள்",
-                        "நினைவு",
-                        "நினைவுச்சின்னம்",
-                        "எலும்புகள் இல்லை",
-                        "எலும்பு இல்லை",
-                        "நினைவு கல்லறை",
-                        "நினைவுச் சின்னம்",
-                        "நினைவுச் சின்னங்கள்",
-                        "நினைவுக்கல்லறை",
-                        "எலும்புகள் இல்லாத",
-                        "ஈமப்பொருட்கள் மட்டும்",
-                        "ஈமப்பொருட்கள் மட்டுமே"
-                      ],
-                      "taTranslated": true
-                    },
-                    {
-                      "id": "types",
-                      "label": {
-                        "ta": "வகைகள்",
-                        "en": "Types"
-                      },
-                      "full": {
-                        "ta": "கற்திட்டை (டோல்மென்), சிஸ்ட், மென்ஹிர், தாழி, பாறைக் குடைவு குகைகள், ஈமத்தொட்டி (சார்க்கோபேகஸ்) ஆகியவை வகைகள்.",
-                        "en": "The types include dolmens, cists, menhirs, urn burials, rock-cut caves and sarcophagi."
-                      },
-                      "accept": [
-                        "dolmen",
-                        "dolmens",
-                        "cist",
-                        "cists",
-                        "menhir",
-                        "menhirs",
-                        "urn",
-                        "urns",
-                        "urn burial",
-                        "urn burials",
-                        "rock cut",
-                        "rock-cut",
-                        "rock cut caves",
-                        "cave",
-                        "caves",
-                        "sarcophagus",
-                        "sarcophagi",
-                        "டோல்மென்",
-                        "கற்திட்டை",
-                        "சிஸ்ட்",
-                        "மென்ஹிர்",
-                        "குத்துக்கல்",
-                        "தாழி",
-                        "பாறைக் குடைவு",
-                        "பாறைக் குடைவு குகைகள்",
-                        "குகை",
-                        "குகைகள்",
-                        "சார்க்கோபேகஸ்",
-                        "ஈமத்தொட்டி",
-                        "ஈமத் தொட்டி",
-                        "thaali",
-                        "dolman",
-                        "கற்திட்டைகள்",
-                        "டோல்மென்கள்",
-                        "சிஸ்ட்கள்",
-                        "மென்ஹிர்கள்",
-                        "தாழிகள்",
-                        "பாறைக் குடைவு குகை",
-                        "ஈமத்தொட்டிகள்",
-                        "டால்மன்",
-                        "டோல்மன்",
-                        "வகை",
-                        "வகைகள்"
-                      ]
-                    }
-                  ],
-                  "source": [
-                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
-                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
-                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/",
-                    "https://www.netexplanations.com/samacheer-kalvi-9th-social-science-history-solutions-chapter-1-pdf/",
-                    "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html",
-                    "https://samacheerkalviguru.com/samacheer-kalvi-9th-social-science-guide-history-chapter-1-in-tamil/"
-                  ],
-                  "exercise": "V. Answer the following briefly, no. 3",
-                  "games": false,
-                  "note": "Stars marked taTranslated are in the English guides only; their Tamil lines are a plain translation of the verified English point."
-                },
-                {
                   "id": "c9-ss-l4-q26",
                   "type": "brief",
                   "section": {
@@ -4206,168 +3677,56 @@
                   },
                   "prompt": {
                     "ta": "கருவி செய்வதில் கீழ்ப் பழங்கற்கால மக்களிடமிருந்த தொழில்நுட்பத் திறனை ஆராய்க.",
-                    "en": "Examine the tool making technical skills of lower Paleolithic people."
+                    "en": "Examine the tool making technical skills of lower Palaeolithic people."
                   },
                   "answer": {
-                    "ta": "கீழ்ப் பழங்கற்கால மக்கள் பெரிய கற்களைச் செதில்களாகச் சீவிப் பல கருவிகளை வடிவமைத்தார்கள். கைக்கோடாரி, வெட்டுக்கத்தி போன்ற இருமுகக் கருவிகளைச் செய்தார்கள். கோடரிக் கருவிகள் அச்சூலியன் எனப்படும்.",
-                    "en": "The human ancestors flaked large stone blocks and designed various tools including hand axes. They made tools such as hand axes and cleavers to meet their needs. Bifaces are tools flaked on both sides. The hand axe tools are also known as Acheulian."
+                    "en": "The human ancestors flaked large stone blocks and designed various tools including hand axes.",
+                    "ta": "மனித முன்னோர்கள் பெரிய கல் தொகுதிகளைச் செதில்களாக உடைத்து, கைக்கோடரிகள் உள்ளிட்ட பலவகையான கருவிகளை வடிவமைத்தார்கள்.",
+                    "taTranslated": true
                   },
                   "hint": {
                     "ta": "சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.",
                     "en": "Shoot the words in order. Tap a word, or say it.",
                     "taTranslated": true
                   },
-                  "passAt": 2,
+                  "passAt": 1,
                   "keyPoints": [
-                    {
-                      "id": "axes",
-                      "label": {
-                        "ta": "கைக்கோடாரி",
-                        "en": "Hand axes"
-                      },
-                      "full": {
-                        "ta": "கைக்கோடாரி, வெட்டுக்கத்தி போன்ற பல கருவிகளைச் செய்தார்கள்.",
-                        "en": "They made tools such as hand axes and cleavers."
-                      },
-                      "accept": [
-                        "hand axe",
-                        "hand axes",
-                        "handaxe",
-                        "handaxes",
-                        "axe",
-                        "axes",
-                        "ax",
-                        "cleaver",
-                        "cleavers",
-                        "கைக்கோடாரி",
-                        "கைக்கோடரி",
-                        "கை கோடாரி",
-                        "கோடாரி",
-                        "கோடரி",
-                        "வெட்டுக்கத்தி",
-                        "வெட்டுக் கத்தி",
-                        "வெட்டுக்கருவி",
-                        "kaikodari",
-                        "kodari",
-                        "கைக்கோடாரிகள்",
-                        "கைக்கோடரிகள்",
-                        "கோடாரிகள்",
-                        "கோடரிகள்",
-                        "கோடாரிக்கருவிகள்",
-                        "கோடரிக்கருவிகள்",
-                        "கத்தி",
-                        "வெட்டுக்கத்திகள்",
-                        "வெட்டுக் கருவிகள்"
-                      ]
-                    },
                     {
                       "id": "flake",
                       "label": {
-                        "ta": "கல் சீவுதல்",
-                        "en": "Flaking stones"
+                        "ta": "செதில் உடைத்தல், கைக்கோடரி",
+                        "en": "Stone tools"
                       },
                       "full": {
-                        "ta": "பெரிய கற்களைச் செதில்களாகச் சீவிப் பல கருவிகளை வடிவமைத்தார்கள்.",
-                        "en": "They flaked large stone blocks and designed various tools."
+                        "en": "The human ancestors flaked large stone blocks and designed various tools including hand axes.",
+                        "ta": "மனித முன்னோர்கள் பெரிய கல் தொகுதிகளைச் செதில்களாக உடைத்து, கைக்கோடரிகள் உள்ளிட்ட பலவகையான கருவிகளை வடிவமைத்தார்கள்.",
+                        "taTranslated": true
                       },
                       "accept": [
-                        "flake",
+                        "human ancestors",
+                        "ancestors",
                         "flaked",
+                        "flake",
                         "flaking",
-                        "flakes",
-                        "chip",
-                        "chips",
-                        "chipped",
-                        "chipping",
-                        "large stone",
-                        "large stones",
-                        "big stones",
+                        "large stone blocks",
                         "stone blocks",
+                        "designed",
+                        "various tools",
+                        "hand axes",
+                        "hand axe",
+                        "handaxe",
+                        "tools",
+                        "மனித முன்னோர்கள்",
+                        "முன்னோர்கள்",
                         "செதில்",
                         "செதில்களாக",
-                        "செதில்களாகச்",
-                        "சீவி",
-                        "சீவிய",
-                        "சீவுதல்",
-                        "பெரிய கற்கள்",
-                        "பெரிய கல்",
-                        "sethil",
-                        "செதில்களாகச் சீவி",
-                        "செதில்களை",
-                        "சீவிப்",
-                        "சீவினர்",
-                        "சீவினார்கள்",
-                        "பெரிய கற்களை",
                         "கற்களை",
-                        "கற்களைச்",
-                        "உடைத்து",
-                        "உடைத்தார்கள்"
-                      ]
-                    },
-                    {
-                      "id": "bi",
-                      "label": {
-                        "ta": "இரு பக்கம்",
-                        "en": "Both sides"
-                      },
-                      "full": {
-                        "ta": "இருமுகக் கருவிகள் இருபுறமும் செதுக்கப்பட்டவை.",
-                        "en": "Bifaces are tools flaked on both sides."
-                      },
-                      "accept": [
-                        "biface",
-                        "bifaces",
-                        "bi face",
-                        "bi faces",
-                        "both sides",
-                        "two sides",
-                        "both the sides",
-                        "either side",
-                        "two faces",
-                        "இருமுகம்",
-                        "இருமுகக்",
-                        "இருமுகக் கருவிகள்",
-                        "இரு முக",
-                        "இரு பக்கம்",
-                        "இருபக்கம்",
-                        "இருபுறம்",
-                        "இரண்டு பக்கம்",
-                        "irumugam",
-                        "இருமுகக் கருவிகளை",
-                        "இருமுகக்கருவிகள்",
-                        "இருமுகக்கருவிகளான",
-                        "இரண்டு புறமும்",
-                        "இரு புறமும்",
-                        "இருபுறமும்",
-                        "இரண்டு பக்கமும்",
-                        "இரு பக்கமும்"
-                      ],
-                      "taTranslated": true
-                    },
-                    {
-                      "id": "ach",
-                      "label": {
-                        "ta": "அச்சூலியன்",
-                        "en": "Acheulian"
-                      },
-                      "full": {
-                        "ta": "கோடரிக் கருவிகள் அச்சூலியன் எனப்படும்.",
-                        "en": "The hand axe tools are also known as Acheulian."
-                      },
-                      "accept": [
-                        "acheulian",
-                        "acheulean",
-                        "acheuleen",
-                        "ashulian",
-                        "ashuliyan",
-                        "asulian",
-                        "acheul",
-                        "அச்சூலியன்",
-                        "அச்சூலியம்",
-                        "அச்சுலியன்",
-                        "achuliyan",
-                        "அச்சூலியன் எனப்படும்",
-                        "அச்சூலிய"
+                        "பெரிய கல்",
+                        "வடிவமைத்தார்கள்",
+                        "கைக்கோடரி",
+                        "கைக்கோடரிகள்",
+                        "கருவிகள்",
+                        "கருவிகளை"
                       ]
                     }
                   ],
@@ -4379,8 +3738,124 @@
                     "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html"
                   ],
                   "exercise": "V. Answer the following briefly, no. 4",
-                  "games": false,
-                  "note": "Stars marked taTranslated are in the English guides only; their Tamil lines are a plain translation of the verified English point."
+                  "games": false
+                },
+                {
+                  "id": "c9-ss-l4-q27",
+                  "type": "brief",
+                  "section": {
+                    "ta": "சுருக்கமான விடை தருக",
+                    "en": "Answer in brief"
+                  },
+                  "prompt": {
+                    "en": "The history of humans is closely related to the history of the earth. Elucidate.",
+                    "ta": "மனிதர்களின் வரலாறு பூமியின் வரலாற்றுடன் நெருக்கமாகத் தொடர்புடையது. விளக்குக.",
+                    "taTranslated": true
+                  },
+                  "answer": {
+                    "en": "The history of humans is closely related to the history of the earth. The earth contains geological, archaeological and biological records of historical times in its upper layers. They are important for reconstructing the history of the earth and various living organisms.",
+                    "ta": "மனிதர்களின் வரலாறு பூமியின் வரலாற்றுடன் நெருக்கமாகத் தொடர்புடையது. பூமியின் மேல் அடுக்குகளில் வரலாற்றுக் காலங்களின் நிலவியல், தொல்லியல் மற்றும் உயிரியல் பதிவுகள் உள்ளன. பூமியின் வரலாற்றையும் பல்வேறு உயிரினங்களையும் மீள்கட்டமைக்க இவை முக்கியமானவை.",
+                    "taTranslated": true
+                  },
+                  "hint": {
+                    "ta": "சொற்களை வரிசையாகச் சுடுங்கள். சொல்லைத் தட்டுங்கள், அல்லது சொல்லுங்கள்.",
+                    "en": "Shoot the words in order. Tap a word, or say it.",
+                    "taTranslated": true
+                  },
+                  "passAt": 2,
+                  "keyPoints": [
+                    {
+                      "id": "related",
+                      "label": {
+                        "en": "Humans and earth",
+                        "ta": "மனிதர், பூமி"
+                      },
+                      "full": {
+                        "en": "The history of humans is closely related to the history of the earth.",
+                        "ta": "மனிதர்களின் வரலாறு பூமியின் வரலாற்றுடன் நெருக்கமாகத் தொடர்புடையது.",
+                        "taTranslated": true
+                      },
+                      "accept": [
+                        "history of humans",
+                        "human history",
+                        "history of the earth",
+                        "earth's history",
+                        "closely related",
+                        "related",
+                        "மனிதர்களின் வரலாறு",
+                        "பூமியின் வரலாறு",
+                        "தொடர்புடையது",
+                        "நெருக்கமாக",
+                        "வரலாறு"
+                      ],
+                      "taTranslated": true
+                    },
+                    {
+                      "id": "records",
+                      "label": {
+                        "en": "Records in layers",
+                        "ta": "அடுக்குகளில் பதிவுகள்"
+                      },
+                      "full": {
+                        "en": "The earth contains geological, archaeological and biological records of historical times in its upper layers.",
+                        "ta": "பூமியின் மேல் அடுக்குகளில் வரலாற்றுக் காலங்களின் நிலவியல், தொல்லியல் மற்றும் உயிரியல் பதிவுகள் உள்ளன.",
+                        "taTranslated": true
+                      },
+                      "accept": [
+                        "geological",
+                        "archaeological",
+                        "biological",
+                        "records",
+                        "upper layers",
+                        "layers",
+                        "historical times",
+                        "earth contains",
+                        "நிலவியல்",
+                        "தொல்லியல்",
+                        "உயிரியல்",
+                        "பதிவுகள்",
+                        "மேல் அடுக்கு",
+                        "அடுக்குகள்",
+                        "அடுக்குகளில்"
+                      ],
+                      "taTranslated": true
+                    },
+                    {
+                      "id": "rebuild",
+                      "label": {
+                        "en": "Reconstructing history",
+                        "ta": "வரலாற்றை மீள்கட்டமைத்தல்"
+                      },
+                      "full": {
+                        "en": "They are important for reconstructing the history of the earth and various living organisms.",
+                        "ta": "பூமியின் வரலாற்றையும் பல்வேறு உயிரினங்களையும் மீள்கட்டமைக்க இவை முக்கியமானவை.",
+                        "taTranslated": true
+                      },
+                      "accept": [
+                        "important",
+                        "reconstructing",
+                        "reconstruct",
+                        "living organisms",
+                        "organisms",
+                        "முக்கியமானவை",
+                        "மீள்கட்டமைக்க",
+                        "மீள்கட்டமைத்தல்",
+                        "உயிரினங்கள்",
+                        "உயிரினங்களையும்"
+                      ],
+                      "taTranslated": true
+                    }
+                  ],
+                  "source": [
+                    "https://cdn1.byjus.com/wp-content/uploads/2020/01/Samacheer-Kalvi-Class-9-Social-Science-Book-EM-History.pdf",
+                    "https://samacheerkalvi.guru/samacheer-kalvi-9th-social-science-history-solutions-chapter-1/",
+                    "https://samacheerkalvi.guide/samacheer-kalvi-9th-social-science-guide-history-chapter-1/",
+                    "https://www.netexplanations.com/samacheer-kalvi-9th-social-science-history-solutions-chapter-1-pdf/",
+                    "https://www.kalvikavi.com/2022/02/9th-social-science-guide-book-back_49.html",
+                    "https://samacheerkalviguru.com/samacheer-kalvi-9th-social-science-guide-history-chapter-1-in-tamil/"
+                  ],
+                  "exercise": "V. Answer the following briefly (StudyBuddy lesson database)",
+                  "games": false
                 }
               ]
             }

@@ -1310,7 +1310,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210c';
+    tag.src = 'js/whisper.js?v=vivamain-20261210d';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2723,7 +2723,9 @@ function startRecognizer(opts) {
       else interim = row.alternatives[0] || interim;
     });
     if (heardNow.dropped) noteStt('ignored echo rows=' + heardNow.dropped);
-    if (shooterLive() && !live) return;
+    /* the shooting game hears the answer's own words, which are often also in the question: the general
+       echo filter must not swallow them. Rows heard while the tutor talks are still skipped in shooterHearRows. */
+    if (shooterLive()) live = live || rows.map(function (row) { return (row.alternatives && row.alternatives[0]) || ''; }).join(' ').trim();
     if (!live) {
       /* only the tutor's own voice so far: stay quiet and keep listening */
       if (heardNow.dropped) {
@@ -4897,6 +4899,8 @@ function briefFinish(question, transcript, speech, st) {
    ========================================================================== */
 var SH = null;
 var shGen = 0;
+/* the field height the falling speed (px/s) was tuned for; taller or shorter fields scale the speed so a word takes the same time to fall */
+var SH_REF_H = 260;
 
 function shooterNew() {
   return { phase: 'look', pos: 0, lives: 0, maxLives: 0, anyMiss: false, wordMiss: false, outs: {}, slow: false, score: 0, combo: 0, bestCombo: 0, consumed: 0, heard: [] };
@@ -4959,7 +4963,7 @@ function briefFieldHtml(session, question) {
     '<span class="sh-hearts" id="sh-hearts" role="img" aria-label="' + esc(ui('shootHeartsLabel')) + '">' + esc(shooterHeartsText(shot)) + '</span></div>' +
     '<div class="sh-board' + (look ? ' is-look' : '') + '" id="sh-board">' + shooterBoardInner(bite, shot, look) + '</div>' +
     '<div class="sh-field" id="sh-field"><div class="sh-ship" id="sh-ship" aria-hidden="true">🚀</div></div>' +
-    '<p class="sh-heard" id="sh-heard" aria-live="off"></p>' +
+    '<p class="sh-heard" id="sh-heard" aria-live="off">' + esc(ui('shootHeard')) + '</p>' +
     '<div class="sh-foot"><p class="sh-note" id="sh-note" role="status">' + esc(look ? ui('shootLook') : ui('shootPlay')) + '</p>' +
     '<button type="button" class="sh-go" id="sh-go" data-action="shoot-go"' + (look ? '' : ' hidden') + '>' + esc(ui('shootGo')) + '</button></div></div>';
 }
@@ -5102,16 +5106,71 @@ function shooterAddPill(word, ok, lane, y) {
   el.type = 'button';
   el.className = 'sh-pill';
   el.textContent = word;
-  if (word.length >= 13) el.style.fontSize = '12px';
   var rock = { el: el, ok: ok, w: word, y: y, speed: TVTShooter.speed(SH.session.shot.slow, SH.bite.index + 1), dead: false, lane: lane };
   el.style.transform = 'translate(-50%, ' + y + 'px)';
   el.addEventListener('pointerdown', function (ev) { ev.preventDefault(); shooterTap(rock); });
   el.addEventListener('click', function (ev) { if (ev.detail === 0) shooterTap(rock); });
   SH.field.appendChild(el);
-  var half = el.offsetWidth / 2 + 4;
-  el.style.left = Math.max(half, Math.min(W - half, lane * laneW + laneW / 2)) + 'px';
   SH.rocks.push(rock);
+  shooterPlacePill(rock);
   return rock;
+}
+
+/* Put a pill in the middle of its lane. A word wider than its lane is shrunk (never below 11px) and then wraps,
+   so three lanes always fit, even long Tamil words. Called again when the screen size or orientation changes. */
+function shooterPlacePill(rock) {
+  var W = SH.field.clientWidth || 320;
+  var laneW = W / TVTShooter.LANES;
+  var el = rock.el;
+  el.style.fontSize = '';
+  el.style.maxWidth = Math.max(40, laneW - 6) + 'px';
+  /* the pill's own width against the text it holds (scrollWidth misses the right padding on some pills) */
+  /* fits when the pill is inside its lane AND the word itself is inside the pill (not clipped by the padding) */
+  var fits = function () {
+    var rg = document.createRange();
+    rg.selectNodeContents(el);
+    var textW = rg.getBoundingClientRect().width;
+    var cs = getComputedStyle(el);
+    var inner = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    return el.getBoundingClientRect().width <= laneW - 6 + 0.5 && textW <= inner + 0.5;
+  };
+  var base = parseFloat(getComputedStyle(el).fontSize) || 14;
+  for (var i = 0; i < 14 && !fits() && base > 10; i++) {
+    base = Math.max(10, base * 0.9);
+    el.style.fontSize = base.toFixed(2) + 'px';
+  }
+  /* only a word that still does not fit at the smallest size wraps onto two lines */
+  el.style.whiteSpace = fits() ? '' : 'normal';
+  var half = el.offsetWidth / 2 + 3;
+  var x = rock.lane * laneW + laneW / 2;
+  el.style.left = Math.max(half, Math.min(W - half, x)) + 'px';
+}
+
+/* Screen size or orientation changed mid-game: lanes are recomputed from the new field width, the falling words
+   keep their place as a share of the field height, so nothing is lost and nothing jumps to the rocket. */
+function shooterRelayout() {
+  if (!SH || !SH.field || !SH.field.isConnected) return;
+  var H = SH.field.clientHeight || 1;
+  SH.rocks.forEach(function (r) {
+    if (SH.fieldH && SH.fieldH !== H) r.y = r.y * H / SH.fieldH;
+    r.el.style.transform = 'translate(-50%, ' + r.y.toFixed(1) + 'px)';
+    shooterPlacePill(r);
+  });
+  SH.fieldH = H;
+}
+
+var shResizeTimer = 0;
+function shooterOnResize() {
+  var vv = window.visualViewport;
+  var h = vv && vv.height ? vv.height : window.innerHeight;
+  document.documentElement.style.setProperty('--vvh', Math.round(h) + 'px');
+  clearTimeout(shResizeTimer);
+  shResizeTimer = setTimeout(shooterRelayout, 60);
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('resize', shooterOnResize);
+  window.addEventListener('orientationchange', shooterOnResize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', shooterOnResize);
 }
 
 /* after a wrong shot a fresh wrong word falls in, so the right one is never alone */
@@ -5159,10 +5218,15 @@ function shooterTick(ts) {
   var dt = run.last ? Math.min(0.05, (ts - run.last) / 1000) : 0;
   run.last = ts;
   var H = run.field.clientHeight;
+  if (run.fieldW !== run.field.clientWidth || run.fieldH !== H) {
+    run.fieldW = run.field.clientWidth;
+    shooterRelayout();
+  }
+  var k = H / SH_REF_H;
   var escaped = false;
   run.rocks.forEach(function (r) {
     if (r.dead) return;
-    r.y += r.speed * dt;
+    r.y += r.speed * k * dt;
     if (!r.ok && r.y > H) r.y = -40;
     if (r.ok && r.y > H - 56) escaped = true;
     r.el.style.transform = 'translate(-50%, ' + r.y.toFixed(1) + 'px)';
@@ -5526,7 +5590,7 @@ function shooterShowHeard(text) {
   var el = document.getElementById('sh-heard');
   if (!el) return;
   var words = String(text || '').split(/\s+/).filter(Boolean).slice(-7);
-  el.textContent = words.length ? ui('shootHeard') + ' ' + words.join(' ') : '';
+  el.textContent = ui('shootHeard') + (words.length ? ' ' + words.join(' ') : '');
 }
 
 function shooterFeed(text, cursorKey, isFinal, alts) {
@@ -5559,7 +5623,6 @@ function shooterHearRows(rows) {
     if (!String(top).trim()) return;
     /* the tutor's own voice is never shot */
     if (row.wasSpeaking || state.tutorSpeaking) return;
-    if (state.ttsEndedAt && row.seenAt && row.seenAt - state.ttsEndedAt < 900 && TVTListen.isEcho(top, tutorEchoSource())) return;
     shown = top;
     if (shot.phase !== 'play' && shot.phase !== 'look') return;
     shooterFeed(top, 'r' + idx, !!row.isFinal, (row.alternatives || []).slice(1));

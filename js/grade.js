@@ -554,9 +554,9 @@
     var asked = questionWordSet(question);
     var aliases = aliasWordSet(question);
     return tokens.filter(function (token) {
+      if (aliases[token]) return true;
       if (asked[token]) return false;
       if (STOP[token] && text !== token) return false;
-      if (aliases[token]) return true;
       if (tooShort(token) || STOP[token]) return false;
       return true;
     });
