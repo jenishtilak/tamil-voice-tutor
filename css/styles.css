@@ -3792,3 +3792,52 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
 
 .subj-links { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
 .subj-say[data-mode="soft"] { color: var(--on-dark-2); }
+
+/* ==========================================================================
+   Build j: Spelling practice. Dark board, paper card, 8px grid; tiles show the letter count.
+   ========================================================================== */
+.lp-extra { margin-top: 8px; }
+.lp-extra .lp-row { width: 100%; }
+.lp-sub { display: block; font-size: 0.8125rem; font-weight: 600; color: #46545a; font-family: inherit; }
+.spell { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; padding: 8px; color: var(--on-dark); }
+.sp-progress { display: flex; align-items: center; gap: 16px; }
+.sp-count { flex: none; font-weight: 800; color: var(--on-dark); }
+.sp-progress .fc-bar { flex: 1; height: 8px; border-radius: 8px; overflow: hidden; display: block; border: 1px solid var(--line-dark); }
+.sp-progress .fc-bar i { display: block; height: 100%; background: #d9a21b; }
+.sp-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px 16px;
+  background: var(--paper); color: var(--ink-c); border-radius: var(--r-card); box-shadow: var(--el-dark); }
+.sp-listen { display: flex; gap: 16px; }
+.sp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800;
+  background: #24423a; color: #f3efe4; border: 0; }
+.sp-btn svg { width: 22px; height: 22px; }
+.sp-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 100%; }
+.sp-tile { width: 40px; height: 48px; display: grid; place-items: center; border-radius: 8px; background: #fffdf8; border: 2px solid #b9ae98; border-bottom-width: 4px;
+  font-size: 1.5rem; font-weight: 800; color: #1f2a2e; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.sp-tile.is-now { border-color: #a5432f; box-shadow: 0 0 0 3px rgba(200, 85, 61, 0.22); }
+.sp-tile.is-filled { background: #e4f0e8; border-color: #2f7a5b; color: #1f3d2c; }
+.sp-tile.is-revealed { background: #f6e3dc; border-color: #a5432f; color: #1f2a2e; }
+.sp-tile.is-shake { animation: sp-shake .36s ease-in-out; border-color: #a5432f; }
+@keyframes sp-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.sp-note { margin: 0; min-height: 1.5em; text-align: center; font-weight: 700; color: #1f2a2e; }
+.sp-heard { margin: 0; min-height: 1.25em; text-align: center; font-size: 0.875rem; color: #46545a; }
+.sp-type { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.sp-type label { font-size: 0.875rem; color: #46545a; font-weight: 700; }
+.sp-input { width: 160px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid #b9ae98; background: #fffdf8; color: #1f2a2e; font: inherit; font-size: 1.125rem; text-transform: uppercase; }
+.sp-input:focus { outline: 3px solid #d9a21b; outline-offset: 1px; }
+.sp-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.sp-mic { width: 64px; height: 64px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--accent-btn); color: #fff; box-shadow: 0 0 0 6px rgba(200, 85, 61, 0.22); }
+.sp-mic svg { width: 26px; height: 26px; }
+.sp-mic.is-live { background: #d9a21b; color: #1f2a2e; box-shadow: 0 0 0 6px rgba(217, 162, 27, 0.25); }
+.sp-end h2 { margin: 0; font-size: 1.5rem; color: #1f2a2e; }
+.sp-end h3 { margin: 0; font-size: 1rem; color: #46545a; }
+.sp-score { margin: 0; font-size: 1.25rem; font-weight: 800; color: #1f3d2c; }
+.sp-revisit { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sp-revisit li { padding: 8px 16px; border-radius: 999px; background: #f6e3dc; color: #1f2a2e; font-weight: 800; }
+.sp-allgood { margin: 0; color: #1f3d2c; font-weight: 700; }
+.sp-end-actions { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+@media (min-width: 1024px) {
+  .spell { gap: 24px; padding: 16px 24px; }
+  .sp-tile { width: 56px; height: 64px; font-size: 2rem; }
+  .sp-card { gap: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .sp-tile.is-shake { animation: none; } }

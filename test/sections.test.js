@@ -123,7 +123,7 @@ for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
       const info = await page.evaluate(() => {
         const app = document.getElementById('app');
         return {
-          rows: Array.from(document.querySelectorAll('.lp-row')).map((r) => ({ s: r.getAttribute('data-section'), h: Math.round(r.getBoundingClientRect().height), name: r.querySelector('.lp-name').textContent.trim(), n: r.querySelector('.lp-count b').textContent, icon: !!r.querySelector('.lp-ico svg') })),
+          rows: Array.from(document.querySelectorAll('.lp-rows .lp-row')).map((r) => ({ s: r.getAttribute('data-section'), h: Math.round(r.getBoundingClientRect().height), name: r.querySelector('.lp-name').textContent.trim(), n: r.querySelector('.lp-count b').textContent, icon: !!r.querySelector('.lp-ico svg') })),
           crumb: document.querySelector('.lp-crumb').textContent.trim(),
           title: document.getElementById('lp-title').textContent.trim(),
           focus: document.activeElement.id,

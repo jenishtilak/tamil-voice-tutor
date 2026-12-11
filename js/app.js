@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211l';
+    tag.src = 'js/whisper.js?v=vivamain-20261211m';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4264,6 +4264,266 @@ function sectionIcon(type) {
 
 var SECTION_ALL = { en: 'All questions', ta: 'அனைத்து வினாக்கள்' };
 
+/* ==========================================================================
+   Spelling practice (build j): from the section page. The tutor says a key word of the lesson; blank
+   tiles show its letters. Say the letters (bee, see, double S, capital X...) or the whole word, or type.
+   A wrong letter gently shakes its tile; after 2 misses the letter is shown. Progress stays on the device.
+   ========================================================================== */
+var SPELL_KEY = 'tvt-spell-v1';
+var SPELL_TXT = {
+  en: { title: 'Spelling', word: 'Word {n} of {t}', listen: 'Listen', slow: 'Slow', say: 'Say the letters, or the whole word. You can type too.', heard: 'Heard: {x}', good: 'Well spelt!', shown: 'Here it is: {w}', miss: 'Not that one. Try again.', reveal: 'Show a letter', skip: 'Skip word', type: 'Type a letter', mic: 'Listen for letters', done: 'Spelling done', score: '{a} of {b} spelt without help', revisit: 'Words to revisit', allGood: 'No words to revisit. Great work!', again: 'Practise again', back: 'Back to sections', best: 'Best: {a} of {b}', row: 'Spelling practice', rowSub: '{n} key words' },
+  ta: { title: 'எழுத்துக்கூட்டல்', word: 'சொல் {n} / {t}', listen: 'கேளுங்கள்', slow: 'மெதுவாக', say: 'எழுத்துகளை ஒவ்வொன்றாகச் சொல்லுங்கள், அல்லது முழுச் சொல்லைச் சொல்லுங்கள். தட்டச்சும் செய்யலாம்.', heard: 'கேட்டது: {x}', good: 'சரியாக எழுதினீர்கள்!', shown: 'இதோ: {w}', miss: 'அது இல்லை. மீண்டும் முயலுங்கள்.', reveal: 'ஒரு எழுத்தைக் காட்டு', skip: 'சொல்லைத் தவிர்', type: 'ஒரு எழுத்தைத் தட்டச்சு செய்க', mic: 'எழுத்துகளைக் கேள்', done: 'எழுத்துக்கூட்டல் முடிந்தது', score: '{b}-இல் {a} உதவியின்றி', revisit: 'மீண்டும் பார்க்க வேண்டிய சொற்கள்', allGood: 'மீண்டும் பார்க்க வேண்டியவை இல்லை. அருமை!', again: 'மீண்டும் பயிற்சி', back: 'பகுதிகளுக்குத் திரும்பு', best: 'சிறந்தது: {b}-இல் {a}', row: 'எழுத்துக்கூட்டல் பயிற்சி', rowSub: '{n} முக்கியச் சொற்கள்' }
+};
+function spTxt(key) { return SPELL_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
+
+function spellLoad() {
+  try { return JSON.parse(localStorage.getItem(SPELL_KEY) || '{}') || {}; } catch (err) { return {}; }
+}
+function spellSave(lessonId, rec) {
+  try { var all = spellLoad(); all[lessonId] = rec; localStorage.setItem(SPELL_KEY, JSON.stringify(all)); } catch (err) { /* private mode */ }
+}
+function spellWords(lesson) { return TVTSpell.wordsFor(lesson, { max: 12 }); }
+
+function spellRowHtml(lesson, lang) {
+  var words = spellWords(lesson);
+  if (words.length < 3) return '';
+  var rec = spellLoad()[lesson.id];
+  var sub = SPELL_TXT[lang].rowSub.replace('{n}', String(words.length)) + (rec ? ' · ' + SPELL_TXT[lang].best.replace('{a}', String(rec.best || 0)).replace('{b}', String(rec.total || words.length)) : '');
+  return '<div class="lp-extra"><button type="button" class="lp-row lp-spell" data-action="start-spell">' +
+    '<span class="lp-ico" aria-hidden="true">' + icon('spell-check') + '</span>' +
+    '<span class="lp-name">' + esc(SPELL_TXT[lang].row) + '<small class="lp-sub">' + esc(sub) + '</small></span>' +
+    '<span class="lp-go" aria-hidden="true">' + icon('chevron') + '</span></button></div>';
+}
+
+function startSpell() {
+  var loc = locateLesson(state.lessonId);
+  if (!loc) return;
+  var words = spellWords(loc.lesson);
+  if (!words.length) return;
+  TVTSpeech.prime();
+  state.spell = { lessonId: loc.lesson.id, words: words, i: 0, pos: 0, miss: 0, filled: [], revealed: [], helped: {}, used: {}, heard: '', note: '', over: false, shake: -1 };
+  state.view = 'spell';
+  state.sheet = null;
+  render();
+  spellSayWord(1);
+}
+
+function spellStop() {
+  state.spellGen = (state.spellGen || 0) + 1;
+  if (state.spellRec) { try { state.spellRec.abort(); } catch (err) { /* ended */ } }
+  state.spellRec = null;
+}
+
+function spellWord() { var sp = state.spell; return sp ? sp.words[sp.i] : ''; }
+
+function spellHtml() {
+  var sp = state.spell;
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var bar = '<header class="bar"><button type="button" class="icon-btn" data-action="spell-back" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
+    '<h1 class="bar-title">' + esc(spTxt('title')) + '</h1>' + langSwitchHtml() + '</header>';
+  if (sp.over) {
+    var helped = sp.words.filter(function (w) { return sp.helped[w]; });
+    var good = sp.words.length - helped.length;
+    return '<section class="spell is-over" id="spell">' + bar +
+      '<div class="sp-card sp-end"><h2>' + esc(spTxt('done')) + '</h2>' +
+      '<p class="sp-score" id="sp-score">' + esc(spTxt('score').replace('{a}', String(good)).replace('{b}', String(sp.words.length))) + '</p>' +
+      (helped.length ? '<h3>' + esc(spTxt('revisit')) + '</h3><ul class="sp-revisit" id="sp-revisit">' + helped.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul>'
+        : '<p class="sp-allgood">' + esc(spTxt('allGood')) + '</p>') +
+      '<div class="sp-end-actions"><button type="button" class="fc-btn fc-secondary" data-action="spell-back">' + esc(spTxt('back')) + '</button>' +
+      '<button type="button" class="fc-btn fc-primary" data-action="spell-again">' + icon('repeat') + '<span>' + esc(spTxt('again')) + '</span></button></div></div></section>';
+  }
+  var word = spellWord();
+  var letters = word.split('');
+  var tiles = letters.map(function (ch, i) {
+    var cls = 'sp-tile';
+    if (sp.filled[i]) cls += ' is-filled';
+    if (sp.revealed[i]) cls += ' is-revealed';
+    if (i === sp.pos) cls += ' is-now';
+    if (i === sp.shake) cls += ' is-shake';
+    return '<span class="' + cls + '" data-i="' + i + '">' + esc(sp.filled[i] ? ch.toUpperCase() : '') + '</span>';
+  }).join('');
+  var pct = Math.round(100 * sp.i / sp.words.length);
+  return '<section class="spell" id="spell">' + bar +
+    '<div class="sp-progress"><span class="sp-count" id="sp-count">' + esc(spTxt('word').replace('{n}', String(sp.i + 1)).replace('{t}', String(sp.words.length))) + '</span>' +
+    '<span class="fc-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></div>' +
+    '<div class="sp-card">' +
+    '<div class="sp-listen"><button type="button" class="sp-btn" data-action="spell-listen">' + icon('speaker') + '<span>' + esc(spTxt('listen')) + '</span></button>' +
+    '<button type="button" class="sp-btn" data-action="spell-slow">' + icon('snail') + '<span>' + esc(spTxt('slow')) + '</span></button></div>' +
+    '<div class="sp-tiles" id="sp-tiles" role="img" aria-label="' + esc(letters.length + (lang === 'en' ? ' letters' : ' எழுத்துகள்')) + '">' + tiles + '</div>' +
+    '<p class="sp-note" id="sp-note" role="status">' + esc(sp.note || spTxt('say')) + '</p>' +
+    '<p class="sp-heard" id="sp-heard" aria-live="off">' + esc(sp.heard ? spTxt('heard').replace('{x}', sp.heard) : '') + '</p>' +
+    '<div class="sp-type"><label for="sp-input">' + esc(spTxt('type')) + '</label>' +
+    '<input id="sp-input" class="sp-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"></div>' +
+    '</div>' +
+    '<div class="sp-actions"><button type="button" class="hint-btn" data-action="spell-reveal">' + icon('bulb') + '<span>' + esc(spTxt('reveal')) + '</span></button>' +
+    '<button type="button" class="sp-mic' + (state.spellRec ? ' is-live' : '') + '" id="sp-mic" data-action="spell-mic" aria-label="' + esc(spTxt('mic')) + '">' + icon('mic') + '</button>' +
+    '<button type="button" class="linkish" data-action="spell-skip"><span>' + esc(spTxt('skip')) + '</span>' + icon('skip') + '</button></div>' +
+    '</section>';
+}
+
+/* repaint only the tiles and notes, so the mic keeps listening */
+function spellPaint() {
+  var sp = state.spell;
+  if (!sp || state.view !== 'spell' || sp.over) return;
+  var tiles = document.querySelectorAll('#sp-tiles .sp-tile');
+  var word = spellWord();
+  for (var i = 0; i < tiles.length; i++) {
+    tiles[i].textContent = sp.filled[i] ? word[i].toUpperCase() : '';
+    tiles[i].classList.toggle('is-filled', !!sp.filled[i]);
+    tiles[i].classList.toggle('is-revealed', !!sp.revealed[i]);
+    tiles[i].classList.toggle('is-now', i === sp.pos);
+    if (i === sp.shake) { tiles[i].classList.remove('is-shake'); void tiles[i].offsetWidth; tiles[i].classList.add('is-shake'); }
+  }
+  sp.shake = -1;
+  var note = document.getElementById('sp-note');
+  if (note) note.textContent = sp.note || spTxt('say');
+  var heard = document.getElementById('sp-heard');
+  if (heard) heard.textContent = sp.heard ? spTxt('heard').replace('{x}', sp.heard) : '';
+  var mic = document.getElementById('sp-mic');
+  if (mic) mic.classList.toggle('is-live', !!state.spellRec);
+}
+
+function spellSayWord(rate) {
+  var sp = state.spell;
+  if (!sp || sp.over) return;
+  spellStop();
+  var gen = state.spellGen;
+  var w = spellWord();
+  say({ ta: w, en: w }, { lang: 'en', rate: rate || 0.85 }).then(function () {
+    if (gen !== state.spellGen || state.view !== 'spell') return;
+    setTimeout(function () { if (gen === state.spellGen) spellListen(); }, 200);
+  }, function () { if (gen === state.spellGen) spellListen(); });
+}
+
+function spellListen() {
+  var sp = state.spell;
+  if (!sp || sp.over || state.view !== 'spell') return;
+  var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) return;
+  if (state.spellRec) { try { state.spellRec.abort(); } catch (err) { /* old */ } }
+  var gen = state.spellGen;
+  var rec;
+  try { rec = new Ctor(); } catch (err) { return; }
+  /* letter names are English words in both languages */
+  rec.lang = 'en-IN';
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.maxAlternatives = 3;
+  var word = spellWord();
+  sp.used = {};
+  rec.onresult = function (event) {
+    if (gen !== state.spellGen || state.spell !== sp || spellWord() !== word) return;
+    var heard = [];
+    for (var i = event.resultIndex || 0; i < event.results.length; i++) {
+      var alt = event.results[i][0] ? event.results[i][0].transcript : '';
+      heard.push(alt);
+      if (TVTSpell.saysWord(alt, word)) { spellWhole(); return; }
+      var letters = TVTSpell.lettersFrom(alt).filter(Boolean);
+      var from = sp.used[i] || 0;
+      for (var k = from; k < letters.length; k++) {
+        if (state.spell !== sp || spellWord() !== word) return;
+        spellFeed(letters[k]);
+      }
+      sp.used[i] = Math.max(from, letters.length);
+      if (event.results[i].isFinal) sp.used[i] = letters.length;
+    }
+    sp.heard = heard.join(' ').trim();
+    spellPaint();
+  };
+  rec.onerror = function () { /* onend restarts */ };
+  rec.onend = function () {
+    if (state.spellRec === rec) state.spellRec = null;
+    if (gen === state.spellGen && state.view === 'spell' && state.spell === sp && !sp.over && !state.tutorSpeaking) {
+      setTimeout(function () { if (gen === state.spellGen && !state.spellRec) spellListen(); }, 120);
+    }
+    spellPaint();
+  };
+  state.spellRec = rec;
+  try { rec.start(); } catch (err) { state.spellRec = null; }
+  spellPaint();
+}
+
+function spellFeed(letter) {
+  var sp = state.spell;
+  if (!sp || sp.over || !letter) return;
+  var word = spellWord();
+  if (sp.pos >= word.length) return;
+  var want = word[sp.pos].toUpperCase();
+  if (String(letter).toUpperCase() === want) {
+    sp.filled[sp.pos] = true;
+    sp.pos += 1;
+    sp.miss = 0;
+    sp.note = '';
+  } else {
+    sp.miss += 1;
+    sp.shake = sp.pos;
+    sp.note = spTxt('miss');
+    if (sp.miss >= 2) spellRevealOne();
+  }
+  if (sp.pos >= word.length) { spellWordDone(); return; }
+  spellPaint();
+}
+
+function spellRevealOne() {
+  var sp = state.spell;
+  if (!sp || sp.over) return;
+  var word = spellWord();
+  if (sp.pos >= word.length) return;
+  sp.filled[sp.pos] = true;
+  sp.revealed[sp.pos] = true;
+  sp.helped[word] = true;
+  sp.pos += 1;
+  sp.miss = 0;
+  sp.note = '';
+  if (sp.pos >= word.length) { spellWordDone(); return; }
+  spellPaint();
+}
+
+function spellWhole() {
+  var sp = state.spell;
+  var word = spellWord();
+  for (var i = 0; i < word.length; i++) sp.filled[i] = true;
+  sp.pos = word.length;
+  spellWordDone();
+}
+
+function spellWordDone() {
+  var sp = state.spell;
+  var word = spellWord();
+  sp.note = sp.helped[word] ? spTxt('shown').replace('{w}', word) : spTxt('good');
+  spellPaint();
+  var at = sp.i;
+  setTimeout(function () {
+    if (state.spell !== sp || sp.i !== at) return;
+    spellNext();
+  }, 1100);
+}
+
+function spellNext() {
+  var sp = state.spell;
+  if (!sp) return;
+  if (sp.pos < spellWord().length) sp.helped[spellWord()] = true;
+  sp.i += 1;
+  sp.pos = 0; sp.miss = 0; sp.filled = []; sp.revealed = []; sp.heard = ''; sp.note = ''; sp.used = {};
+  if (sp.i >= sp.words.length) {
+    sp.over = true;
+    spellStop();
+    var helped = sp.words.filter(function (w) { return sp.helped[w]; });
+    var prev = spellLoad()[sp.lessonId] || {};
+    var good = sp.words.length - helped.length;
+    spellSave(sp.lessonId, { best: Math.max(prev.best || 0, good), last: good, total: sp.words.length, revisit: helped, at: new Date().toISOString() });
+    render();
+    return;
+  }
+  render();
+  spellSayWord(1);
+}
+
+/* typed letters (keyboard or the on-screen box) count the same as spoken ones */
+function spellTyped(text) {
+  String(text || '').replace(/[^A-Za-z]/g, '').split('').forEach(function (ch) { if (state.spell && !state.spell.over) spellFeed(ch); });
+}
+
 function lessonPageHtml() {
   var loc = locateLesson(state.lessonId) || currentBundle();
   if (!loc || !loc.lesson) return homeHtml();
@@ -4298,7 +4558,7 @@ function lessonPageHtml() {
     '<h1 class="lp-title" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
     '</header>' +
     '<div class="lp-contents"><p class="lp-kicker">' + esc(contents) + '</p><p class="lp-pick">' + esc(pick) + '</p></div>' +
-    '<ol class="lp-rows">' + rows + '</ol>' +
+    '<ol class="lp-rows">' + rows + '</ol>' + spellRowHtml(lesson, lang) +
     '</div></section>';
 }
 
@@ -7984,10 +8244,12 @@ function viewHtml() {
   if (state.view === 'blasterend' && state.blaster) return blasterEndHtml();
   if (state.view === 'lesson') return lessonPageHtml();
   if (state.view === 'subjects') return subjectsHtml();
+  if (state.view === 'spell' && state.spell) return spellHtml();
   return homeHtml();
 }
 
 function render() {
+  if (state.view !== 'spell' && state.spellRec) spellStop();
   if (state.view !== 'subjects' && (state.subjRec || state.subjGen)) { if (state.subjRec) subjStopVoice(); }
   if (state.view !== 'home' && state.pickRec) stopVoicePick();
   if (state.holding || state.rec) stopListening();
@@ -7999,7 +8261,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'subjects' || state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
+    var fit = state.view === 'subjects' || state.view === 'spell' || state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
     var viewChanged = state._lastView !== state.view;
     state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
@@ -8110,6 +8372,14 @@ function onClick(event) {
   if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
   if (action === 'choose-lesson') { stopVoicePick(); chooseLesson(el.getAttribute('data-id')); return; }
   if (action === 'voice-pick') { voicePick(); return; }
+  if (action === 'start-spell') { startSpell(); return; }
+  if (action === 'spell-back') { navBack(); return; }
+  if (action === 'spell-listen') { spellSayWord(0.85); return; }
+  if (action === 'spell-slow') { spellSayWord(0.5); return; }
+  if (action === 'spell-reveal') { spellRevealOne(); return; }
+  if (action === 'spell-skip') { spellNext(); return; }
+  if (action === 'spell-again') { startSpell(); return; }
+  if (action === 'spell-mic') { if (state.spellRec) { spellStop(); spellPaint(); } else { state.spellGen = (state.spellGen || 0) + 1; spellListen(); } return; }
   if (action === 'choose-subject') { chooseSubject(el.getAttribute('data-part')); return; }
   if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
   if (action === 'subj-type') { subjType(); return; }
@@ -8197,6 +8467,10 @@ function bind() {
   }
   var form = document.getElementById('type-form');
   if (form) form.addEventListener('submit', onTypeSubmit);
+  var spIn = document.getElementById('sp-input');
+  if (spIn) {
+    spIn.addEventListener('input', function () { var v = spIn.value; spIn.value = ''; spellTyped(v); });
+  }
   ['class-select', 'subject-select', 'lesson-select'].forEach(function (id) {
     var select = document.getElementById(id);
     if (!select) return;
@@ -8235,6 +8509,8 @@ function onKey(event) {
     fcTurn();
     return;
   }
+  if (state.view === 'spell' && state.spell && !state.spell.over && /^[a-zA-Z]$/.test(event.key || '') && !(event.target && event.target.id === 'sp-input') && !event.ctrlKey && !event.metaKey && !event.altKey) { spellFeed(event.key); return; }
+  if (event.key === 'Escape' && state.view === 'spell') { navBack(); return; }
   if (event.key === 'Escape' && state.view === 'lesson' && !state.sheet) { lessonBack(); return; }
   if (event.key === 'Escape' && state.sheet) {
     state.sheet = null;
