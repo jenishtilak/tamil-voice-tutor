@@ -28,7 +28,8 @@ test('laptop layout widens the app from 1024px', () => {
   const block = css.slice(css.indexOf('Build i: laptops use the width'));
   assert.match(block, /@media \(min-width: 1024px\)/);
   assert.match(block, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(block, /\.lesson-page \.lp-rows \{ display: grid; grid-template-columns: repeat\(3/);
+  /* build o: the section page is one column of rows inside the shared screen system */
+  assert.match(css, /\.ux-secs \{[^}]*display: flex; flex-direction: column/);
 });
 
 let puppeteer = null;

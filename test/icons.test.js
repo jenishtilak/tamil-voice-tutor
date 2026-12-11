@@ -27,10 +27,10 @@ test('Subjects cards and section rows use the duotone icons; contrast of the ico
     assert.match(await page.evaluate(() => document.querySelector('.subj-credits').textContent), /Phosphor Icons \(MIT\)/);
     await page.evaluate(() => { state.part = 'History'; chooseClass('c9'); state.view = 'home'; render(); chooseLesson('c9-ss-l4'); });
     await s.waitFor(() => state.view === 'lesson', 8000);
-    const rows = await page.evaluate(() => [...document.querySelectorAll('.lp-row')].map((r) => !!r.querySelector('.lp-ico svg.pi')));
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.ux-secs .ux-sec')].map((r) => !!r.querySelector('.ux-ico svg.pi')));
     assert.equal(rows.length, 7);
     assert.ok(rows.every(Boolean));
-    const col = await page.evaluate(() => { const i = document.querySelector('.lp-ico'); return [getComputedStyle(i).color, getComputedStyle(i).backgroundColor]; });
+    const col = await page.evaluate(() => { const i = document.querySelector('.ux-ico'); return [getComputedStyle(i).color, getComputedStyle(i).backgroundColor]; });
     const lum = (c) => { const m = c.match(/\d+/g).map(Number).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
     const [a, b] = [lum(col[0]), lum(col[1])].sort((x, y) => y - x);
     assert.ok((a + 0.05) / (b + 0.05) >= 3, 'icon contrast on tile ' + col);

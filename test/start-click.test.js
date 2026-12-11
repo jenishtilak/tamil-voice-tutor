@@ -45,6 +45,7 @@ async function run(width, height) {
     const clickReal = async (sel) => {
       const box = await page.evaluate((s) => {
         const n = document.querySelector(s); if (!n) return null;
+        n.scrollIntoView({ block: 'nearest' });
         const r = n.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
         const top = document.elementFromPoint(x, y);
         return { x, y, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, onTop: !!(top && (top === n || n.contains(top))) };
@@ -65,11 +66,11 @@ async function run(width, height) {
     for (const [cls, lesson] of [['c9', 'c9-ss-l4'], ['c9', 'c9-ss-l1'], ['c2', null]]) {
       if ((await page.evaluate(() => state.view)) !== 'home') { await page.evaluate(() => goHome()); await sleep(1000); }
       await clickReal('.hud-round[data-id="' + cls + '"]');
-      await clickReal(lesson ? '.lesson-card[data-id="' + lesson + '"]' : '.lesson-card');
+      await clickReal(lesson ? '.ux-unit[data-id="' + lesson + '"]' : '.ux-unit');
       const selected = await page.evaluate(() => state.lessonId);
       /* a lesson with several question types opens its Lesson page: go back to the lessons to press Start */
-      if ((await page.evaluate(() => state.view)) === 'lesson') { await clickReal('.lp-back'); await waitFor(() => state.view === 'home', 8000); }
-      const start = await clickReal('.pick [data-action="start"]');
+      if ((await page.evaluate(() => state.view)) === 'lesson') { await clickReal('.ux-back'); await waitFor(() => state.view === 'home', 8000); }
+      const start = await clickReal('.ux [data-action="start"]');
       await waitFor(() => state.view === 'tutor', 15000);
       const view = await page.evaluate(() => state.view);
       out.push({ cls, wanted: lesson, selected, start, view });
@@ -95,9 +96,9 @@ for (const [w, h] of [[390, 844], [1280, 800]]) {
   });
 }
 
-test('classes with four or more lessons get the compact selection layout', () => {
-  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+test('long lesson lists scroll inside their frame while Start stays pinned at the bottom', () => {
   const css = fs.readFileSync(path.join(root, 'css/styles.css'), 'utf8');
-  assert.match(app, /longList \? ' is-long' : ''/);
-  assert.match(css, /\.pick\.is-long > \.hero-badge/);
+  assert.match(css, /\.ux-home \.ux-cta \{ position: static; flex: none;/);
+  assert.match(css, /\.ux-body \{[^}]*overflow-y: auto/);
+  assert.match(css, /scroll-padding-bottom: 136px/);
 });

@@ -84,10 +84,10 @@ async function session() {
   await waitFor(() => state.view === 'home', 8000);
   await sleep(1000);
   await click('.hud-round[data-id="c9"]');
-  await click('.lesson-card[data-id="c9-ss-l4"]');
+  await click('.ux-unit[data-id="c9-ss-l4"]');
   /* this lesson has several question types: its Lesson page opens; All questions starts the whole lesson */
   await waitFor(() => state.view === 'lesson', 8000);
-  await click('.lp-row[data-section="all"]');
+  await click('.ux-sec[data-section="all"]');
   await waitFor(() => state.view === 'tutor', 15000);
   await page.evaluate(() => setLang('en'));
   await page.evaluate(() => { state.tutor.index = 0; state.tutor.results = []; askCurrentQuestion(); });

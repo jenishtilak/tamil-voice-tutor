@@ -1142,17 +1142,14 @@ function showVoiceBanner() {
     if (existing) existing.remove();
     return;
   }
-  if (existing) {
-    existing.hidden = false;
-    var text = existing.querySelector('p');
-    if (text) text.textContent = voiceNoteText();
-    return;
-  }
-  var host = document.getElementById('app');
-  if (!host) return;
+  if (existing) return;
+  var slot = document.getElementById('ux-chip-slot');
   var wrap = document.createElement('div');
-  wrap.innerHTML = voiceBannerHtml();
-  if (wrap.firstChild) host.insertBefore(wrap.firstChild, host.firstChild);
+  wrap.innerHTML = voiceChipHtml();
+  if (!wrap.firstChild) return;
+  if (slot) { slot.appendChild(wrap.firstChild); return; }
+  var host = document.getElementById('app');
+  if (host) { wrap.firstChild.classList.add('is-floating'); host.insertBefore(wrap.firstChild, host.firstChild); }
 }
 
 function speakQuestion(question, opts) {
@@ -1326,7 +1323,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211n';
+    tag.src = 'js/whisper.js?v=vivamain-20261211o';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4294,11 +4291,11 @@ function spellRowHtml(lesson, lang) {
   var words = spellWords(lesson);
   if (words.length < 3) return '';
   var rec = spellLoad()[lesson.id];
-  var sub = SPELL_TXT[lang].rowSub.replace('{n}', String(words.length)) + (rec ? ' · ' + SPELL_TXT[lang].best.replace('{a}', String(rec.best || 0)).replace('{b}', String(rec.total || words.length)) : '');
-  return '<div class="lp-extra"><button type="button" class="lp-row lp-spell" data-action="start-spell">' +
-    '<span class="lp-ico" aria-hidden="true">' + pico('spell') + '</span>' +
-    '<span class="lp-name">' + esc(SPELL_TXT[lang].row) + '<small class="lp-sub">' + esc(sub) + '</small></span>' +
-    '<span class="lp-go" aria-hidden="true">' + icon('chevron') + '</span></button></div>';
+  var sub = SPELL_TXT[lang].rowSub.replace('{n}', String(words.length)) + (rec ? ' \u00B7 ' + SPELL_TXT[lang].best.replace('{a}', String(rec.best || 0)).replace('{b}', String(rec.total || words.length)) : '');
+  return '<li><button type="button" class="ux-sec ux-spell" data-action="start-spell">' +
+    '<span class="ux-ico" aria-hidden="true">' + pico('spell') + '</span>' +
+    '<span class="ux-name">' + esc(SPELL_TXT[lang].row) + '<small class="ux-sub">' + esc(sub) + '</small></span>' +
+    '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>';
 }
 
 function startSpell() {
@@ -4537,35 +4534,35 @@ function lessonPageHtml() {
   var lesson = loc.lesson;
   var total = (lesson.questions || []).length;
   var last = state.section || 'all';
-  var rows = [{ type: 'all', count: total }].concat(lessonSections(lesson)).map(function (x, i) {
+  var rows = [{ type: 'all', count: total }].concat(lessonSections(lesson)).map(function (x) {
     var name = x.type === 'all' ? (lang === 'en' ? SECTION_ALL.en : SECTION_ALL.ta) : sectionLabel(x.type, lang);
-    var qn = (lang === 'en' ? x.count + (x.count === 1 ? ' question' : ' questions') : x.count + ' வினாக்கள்');
-    return '<li><button type="button" class="lp-row lp-' + esc(x.type) + (x.type === last ? ' is-last' : '') + '" data-action="start-section" data-section="' + esc(x.type) + '">' +
-      '<span class="lp-num" aria-hidden="true">' + (i + 1) + '</span>' +
-      '<span class="lp-ico" aria-hidden="true">' + sectionIcon(x.type) + '</span>' +
-      '<span class="lp-name">' + esc(name) + '</span>' +
-      '<span class="lp-count"><b>' + x.count + '</b><small>' + esc(qn.replace(/^\d+\s/, '')) + '</small></span>' +
-      '<span class="lp-go" aria-hidden="true">' + icon('chevron') + '</span>' +
+    var qn = (lang === 'en' ? (x.count === 1 ? 'question' : 'questions') : '\u0BB5\u0BBF\u0BA9\u0BBE\u0B95\u0BCD\u0B95\u0BB3\u0BCD');
+    return '<li><button type="button" class="ux-sec ux-sec-' + esc(x.type) + (x.type === last ? ' is-last' : '') + '" data-action="start-section" data-section="' + esc(x.type) + '">' +
+      '<span class="ux-ico" aria-hidden="true">' + sectionIcon(x.type) + '</span>' +
+      '<span class="ux-name">' + esc(name) + '</span>' +
+      '<span class="ux-n"><b>' + x.count + '</b><small>' + esc(qn) + '</small></span>' +
+      '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span>' +
       '</button></li>';
   }).join('');
-  var back = lang === 'en' ? 'Back to lessons' : 'பாடங்களுக்குத் திரும்பு';
-  var contents = lang === 'en' ? 'Contents' : 'உள்ளடக்கம்';
-  var pick = lang === 'en' ? 'Choose a section to practise' : 'பயிற்சி செய்ய ஒரு பகுதியைத் தேர்ந்தெடுங்கள்';
-  var parts = String(t(lesson.title)).split(' · ');
-  var subjectLine = t(loc.cls.label) + ' · ' + t(loc.sub.label);
+  var back = state.part ? subjName(homePartInfo()) : (lang === 'en' ? 'Lessons' : '\u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD');
+  var parts = String(t(lesson.title)).split(' \u00B7 ');
+  var subjectLine = t(loc.cls.label) + ' \u00B7 ' + t(loc.sub.label);
   var unit = parts.length > 1 ? parts[0] : '';
-  var title = parts.length > 1 ? parts.slice(1).join(' · ') : parts[0];
-  return '<section class="lesson-page">' +
-    '<div class="lp-topbar"><button type="button" class="lp-back" data-action="lesson-back">' + icon('back') + '<span>' + esc(back) + '</span></button>' +
-    '<div class="top-lang">' + langSwitchHtml() + '</div></div>' +
-    '<div class="lp-book">' +
-    '<header class="lp-head">' +
-    '<p class="lp-crumb">' + esc(subjectLine) + (unit ? ' · ' + esc(unit) : '') + '</p>' +
-    '<h1 class="lp-title" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
-    '</header>' +
-    '<div class="lp-contents"><p class="lp-kicker">' + esc(contents) + '</p><p class="lp-pick">' + esc(pick) + '</p></div>' +
-    '<ol class="lp-rows">' + rows + '</ol>' + spellRowHtml(lesson, lang) +
-    '</div></section>';
+  var title = parts.length > 1 ? parts.slice(1).join(' \u00B7 ') : parts[0];
+  var best = dailyBest();
+  var quizMeta = ui('quizMin') + (best > 0 ? ' \u00B7 \u2605 ' + best : '');
+  var games = '<p class="ux-kicker ux-list-k">' + esc(uxTxt('games')) + '</p><ul class="ux-games">' +
+    '<li><button type="button" class="ux-sec ux-game" data-action="quiz"><span class="ux-ico" aria-hidden="true">' + pico('lightning') + '</span><span class="ux-name">' + esc(ui('quiz')) + '<small class="ux-sub">' + esc(quizMeta) + '</small></span><span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>' +
+    '<li><button type="button" class="ux-sec ux-game" data-action="blaster" data-lesson="' + esc(state.lessonId) + '"><span class="ux-ico" aria-hidden="true">' + pico('crosshair') + '</span><span class="ux-name">' + esc(ui('blaster')) + '<small class="ux-sub">' + esc(blasterMeta()) + '</small></span><span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li></ul>';
+  return '<section class="ux ux-lesson" id="ux-lesson">' +
+    uxTopbar({ action: 'lesson-back', label: back, cls: '' }) +
+    '<div class="ux-body"><header class="ux-hero ux-lhead">' +
+    '<p class="ux-kicker ux-crumb">' + esc(subjectLine) + (unit ? ' \u00B7 ' + esc(unit) : '') + '</p>' +
+    '<h1 class="ux-h1" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
+    '<p class="ux-sub">' + esc(uxTxt('sections')) + '</p>' +
+    '</header><div class="ux-main">' +
+    '<ol class="ux-secs">' + rows + spellRowHtml(lesson, lang) + '</ol>' + games +
+    '</div></div></section>';
 }
 
 /* open the Lesson page and add one history entry, so browser back returns to the lessons */
@@ -4597,7 +4594,7 @@ function showLessons() {
   lpEntry = false;
   render();
   setTimeout(function () {
-    var c = document.querySelector('.lesson-card[data-id="' + state.lessonId + '"]');
+    var c = document.querySelector('.ux-unit[data-id="' + state.lessonId + '"]');
     if (c && state.view === 'home') { try { c.focus({ preventScroll: true }); } catch (err) { /* old */ } }
   }, 0);
 }
@@ -4953,9 +4950,7 @@ function typeHtml() {
 }
 
 function voiceBannerHtml() {
-  if (state.voiceNoteDismissed || !state.tamilVoiceMissing) return '';
-  return '<div class="voice-banner" id="voice-banner"><p>' + esc(voiceNoteText()) + '</p>' +
-    '<button type="button" data-action="dismiss-voice" aria-label="Close">×</button></div>';
+  return voiceChipHtml();
 }
 
 function chatHtml(session) {
@@ -5051,6 +5046,161 @@ function homeTxt(key, x) {
   return String(book[key] || '').replace('{x}', x == null ? '' : x);
 }
 
+/* ==========================================================================
+   Build o: one screen system. Every screen has a slim top bar (Back, app mark, language, a small
+   Tamil-voice chip), ONE hero (headline + mic orb + live transcript, or the unit title), and clean rows.
+   ========================================================================== */
+var UX_TXT = {
+  en: { kicker: 'Vanakkam', pickUnit: 'Pick a unit', sayUnit: 'Say a unit, like \u201c{x}\u201d', sayUnitAny: 'Say a unit number or name', notStarted: 'Not started', quick: 'Quick practice', games: 'Games', chip: 'No Tamil voice', chipFull: 'Tamil voice is not installed on this device. Lessons are read in English.', dismiss: 'Dismiss', back: 'Back', startOne: 'Starts: {x}', sections: 'Choose a section to practise', moreWays: 'More ways to practise', heardUnit: 'Opening {x}\u2026', noUnit: 'I did not catch a unit. Say a number or a name, or tap a row.', brand: 'Tamil Voice Tutor', cont: 'Continue' },
+  ta: { kicker: '\u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD', pickUnit: '\u0B92\u0BB0\u0BC1 \u0BAA\u0BBE\u0B9F\u0BA4\u0BCD\u0BA4\u0BC8\u0BA4\u0BCD \u0BA4\u0BC7\u0BB0\u0BCD\u0BA8\u0BCD\u0BA4\u0BC6\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', sayUnit: '\u0B92\u0BB0\u0BC1 \u0BAA\u0BBE\u0B9F\u0BA4\u0BCD\u0BA4\u0BC8\u0B9A\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0B8E.\u0B95\u0BBE. \u201c{x}\u201d', sayUnitAny: '\u0B85\u0BB2\u0B95\u0BC1 \u0B8E\u0BA3\u0BCD \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u0BAA\u0BC6\u0BAF\u0BB0\u0BC8\u0B9A\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', notStarted: '\u0B87\u0BA9\u0BCD\u0BA9\u0BC1\u0BAE\u0BCD \u0BA4\u0BCA\u0B9F\u0B99\u0BCD\u0B95\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8', quick: '\u0BB5\u0BBF\u0BB0\u0BC8\u0BB5\u0BC1\u0BAA\u0BCD \u0BAA\u0BAF\u0BBF\u0BB1\u0BCD\u0B9A\u0BBF', games: '\u0BB5\u0BBF\u0BB3\u0BC8\u0BAF\u0BBE\u0B9F\u0BCD\u0B9F\u0BC1\u0B95\u0BB3\u0BCD', chip: '\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD \u0B95\u0BC1\u0BB0\u0BB2\u0BCD \u0B87\u0BB2\u0BCD\u0BB2\u0BC8', chipFull: '\u0B87\u0BA8\u0BCD\u0BA4 \u0B9A\u0BBE\u0BA4\u0BA9\u0BA4\u0BCD\u0BA4\u0BBF\u0BB2\u0BCD \u0BA4\u0BAE\u0BBF\u0BB4\u0BCD \u0B95\u0BC1\u0BB0\u0BB2\u0BCD \u0B87\u0BB2\u0BCD\u0BB2\u0BC8. \u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u0B86\u0B99\u0BCD\u0B95\u0BBF\u0BB2\u0BA4\u0BCD\u0BA4\u0BBF\u0BB2\u0BCD \u0BAA\u0B9F\u0BBF\u0B95\u0BCD\u0B95\u0BAA\u0BCD\u0BAA\u0B9F\u0BC1\u0BAE\u0BCD.', dismiss: '\u0BAE\u0BC2\u0B9F\u0BC1', back: '\u0BAA\u0BBF\u0BA9\u0BCD', startOne: '\u0BA4\u0BCA\u0B9F\u0B99\u0BCD\u0B95\u0BC1\u0BAE\u0BCD: {x}', sections: '\u0BAA\u0BAF\u0BBF\u0BB1\u0BCD\u0B9A\u0BBF \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF \u0B92\u0BB0\u0BC1 \u0BAA\u0B95\u0BC1\u0BA4\u0BBF\u0BAF\u0BC8\u0BA4\u0BCD \u0BA4\u0BC7\u0BB0\u0BCD\u0BA8\u0BCD\u0BA4\u0BC6\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', moreWays: '\u0BAE\u0BC7\u0BB2\u0BC1\u0BAE\u0BCD \u0BAA\u0BAF\u0BBF\u0BB1\u0BCD\u0B9A\u0BBF', heardUnit: '{x} \u0BA4\u0BBF\u0BB1\u0B95\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', noUnit: '\u0B85\u0BB2\u0B95\u0BC1 \u0BAA\u0BC1\u0BB0\u0BBF\u0BAF\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8. \u0B8E\u0BA3\u0BCD \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u0BAA\u0BC6\u0BAF\u0BB0\u0BC8\u0B9A\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u0BB5\u0BB0\u0BBF\u0BAF\u0BC8\u0BA4\u0BCD \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.', brand: '\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD \u0B95\u0BC1\u0BB0\u0BB2\u0BCD \u0B86\u0B9A\u0BBF\u0BB0\u0BBF\u0BAF\u0BB0\u0BCD', cont: '\u0BA4\u0BCA\u0B9F\u0BB0\u0BB5\u0BC1\u0BAE\u0BCD' }
+};
+function uxTxt(key, x) { return String(UX_TXT[state.lang === 'en' ? 'en' : 'ta'][key] || '').replace('{x}', x == null ? '' : x); }
+
+/* the voice mark: five bars, like a waveform */
+function waveMarkSvg() {
+  return '<svg class="ux-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect x="3" y="12" width="3.6" height="8" rx="1.8"/><rect x="9" y="7" width="3.6" height="18" rx="1.8"/><rect x="14.2" y="3" width="3.6" height="26" rx="1.8"/><rect x="19.4" y="9" width="3.6" height="14" rx="1.8"/><rect x="25.4" y="13" width="3.6" height="6" rx="1.8"/></svg>';
+}
+
+/* "Civics · Unit 3: Human Rights" -> { n: 3, title: "Human Rights" }; lessons with no unit get n 0 */
+function unitInfo(lesson) {
+  var title = String((lesson && lesson.title && t(lesson.title)) || '');
+  var m = title.match(/^(?:[^\u00B7:]{1,40}\u00B7\s*)?(?:Unit|\u0B85\u0BB2\u0B95\u0BC1)\s*(\d+)\s*[:.\u2013-]\s*(.+)$/i);
+  if (m) return { n: parseInt(m[1], 10), title: m[2].trim() };
+  var m2 = title.match(/^[^\u00B7:]{1,40}\u00B7\s*(.+)$/);
+  return { n: 0, title: (m2 ? m2[1] : title).trim() };
+}
+function unitsSorted(lessons) {
+  var units = [];
+  var rest = [];
+  lessons.forEach(function (l) { (unitInfo(l).n ? units : rest).push(l); });
+  units.sort(function (a, b) { return unitInfo(a).n - unitInfo(b).n; });
+  return units.concat(rest);
+}
+
+/* the voice-chip: a small dismissible pill, never a full-width banner */
+function voiceChipHtml() {
+  if (state.voiceNoteDismissed || !state.tamilVoiceMissing) return '';
+  var full = isDesktop() ? uxTxt('chipFull') : voiceNoteText();
+  return '<span class="ux-chip" id="voice-banner" role="status"><button type="button" class="ux-chip-t" data-action="voice-chip" aria-expanded="false" title="' + esc(full) + '">' + icon('speaker') + '<span>' + esc(uxTxt('chip')) + '</span></button>' +
+    '<button type="button" class="ux-chip-x" data-action="dismiss-voice" aria-label="' + esc(uxTxt('dismiss')) + '">\u00D7</button>' +
+    '<span class="ux-chip-full" hidden>' + esc(full) + '</span></span>';
+}
+
+/* slim top bar: Back (optional), the voice mark, then the chip and the language switch on the right */
+function uxTopbar(back) {
+  var left = '';
+  if (back) {
+    left += '<button type="button" class="ux-back ' + (back.cls || '') + '" data-action="' + esc(back.action) + '">' + icon('back') + '<span>' + esc(back.label) + '</span></button>';
+  }
+  return '<header class="ux-top"><div class="ux-top-l">' + left + '<span class="ux-brand">' + waveMarkSvg() + '<b>' + esc(uxTxt('brand')) + '</b></span></div>' +
+    '<div class="ux-top-r"><span id="ux-chip-slot">' + voiceChipHtml() + '</span>' + langSwitchHtml() + '</div></header>';
+}
+
+/* the hero mic: an orb with a level ring and a small live waveform; the transcript line sits under it */
+function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
+  var bars = '';
+  for (var i = 0; i < 11; i++) bars += '<i></i>';
+  return '<div class="ux-voice"><div class="ux-orb" data-orb><span class="ux-ring r1" aria-hidden="true"></span><span class="ux-ring r2" aria-hidden="true"></span>' +
+    '<button type="button" id="' + micId + '" class="ux-mic" data-action="' + action + '" aria-label="' + esc(ariaLabel) + '">' + icon('mic') + '</button></div>' +
+    '<div class="ux-wave" aria-hidden="true">' + bars + '</div>' +
+    '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div>';
+}
+
+/* ---- the orb is alive: it follows the real mic level when the app already holds a mic stream (or on
+   desktop with ?meter=1); otherwise it follows the recogniser itself (sound start, interim words), so it
+   never opens a second competing mic stream on a phone. Idle = gentle breathing; reduced motion = static. ---- */
+var WAVE_REST = [18, 26, 38, 50, 62, 72, 62, 50, 38, 26, 18];
+var orbState = { level: 0, target: 0, floor: 0, on: false, raf: 0, real: false, meter: null, stream: null, pending: false, last: 0 };
+function uxReduced() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } }
+function orbApply(ts) {
+  var o = orbState;
+  var lvl = Math.max(0, Math.min(1, o.level));
+  var orbs = document.querySelectorAll('.ux-orb');
+  var waves = document.querySelectorAll('.ux-wave');
+  var i;
+  for (i = 0; i < orbs.length; i++) orbs[i].style.setProperty('--lvl', lvl.toFixed(3));
+  for (i = 0; i < waves.length; i++) {
+    var bars = waves[i].children;
+    for (var k = 0; k < bars.length; k++) {
+      var rest = WAVE_REST[k % WAVE_REST.length];
+      var wob = uxReduced() ? 1 : 0.65 + 0.35 * Math.sin((ts || 0) / 90 + k * 1.7);
+      bars[k].style.height = Math.round(Math.max(rest, Math.min(100, rest + lvl * (100 - rest) * wob))) + '%';
+    }
+  }
+  var host = document.getElementById('app');
+  if (host) host.setAttribute('data-orb-level', lvl.toFixed(2));
+}
+function orbTick(ts) {
+  var o = orbState;
+  o.raf = 0;
+  if (!o.real) {
+    /* words or sound since the last frame hold the level up for about 700 ms, then it eases back to the listening floor */
+    var since = performance.now() - (o.lastPulse || 0);
+    if (since > 700) o.target = Math.max(o.floor, o.target * 0.9);
+  }
+  o.level += (o.target - o.level) * 0.35;
+  if (Math.abs(o.level - o.target) < 0.004) o.level = o.target;
+  orbApply(ts);
+  if (o.on || o.level > 0.01 || o.target > 0.01) o.raf = requestAnimationFrame(orbTick);
+}
+function orbKick() {
+  var o = orbState;
+  if (uxReduced()) { o.level = Math.min(0.6, o.target); orbApply(0); return; }
+  if (!o.raf && typeof requestAnimationFrame === 'function') o.raf = requestAnimationFrame(orbTick);
+}
+function orbPulse(v, direct) {
+  var o = orbState;
+  if (direct) { o.real = true; o.target = Math.max(o.floor, v); } else o.target = Math.max(o.floor, o.target, v);
+  orbKick();
+}
+function orbMeterStop() {
+  var o = orbState;
+  if (o.meter) { try { o.meter.stop(); } catch (err) { /* stopped */ } o.meter = null; }
+  if (o.stream) { o.stream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (err) { /* ended */ } }); o.stream = null; }
+  o.real = false;
+}
+function orbMeterStart() {
+  var o = orbState;
+  if (o.meter || o.pending || !window.TVTMicLevel || !meterWanted()) return;
+  var onLevel = function (level) { orbPulse(level, true); };
+  if (state.micStream) { o.meter = TVTMicLevel.attach(state.micStream, onLevel); return; }
+  if (!isDesktop() || !meterExtraWanted() || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  o.pending = true;
+  navigator.mediaDevices.getUserMedia({ audio: TVTMicLevel.constraints() }).then(function (stream) {
+    o.pending = false;
+    if (!o.on) { stream.getTracks().forEach(function (tr) { tr.stop(); }); return; }
+    o.stream = stream;
+    o.meter = TVTMicLevel.attach(stream, onLevel);
+    if (!o.meter) orbMeterStop();
+  }).catch(function () { o.pending = false; });
+}
+function orbMode(on) {
+  var o = orbState;
+  o.on = !!on;
+  o.floor = on ? 0.16 : 0;
+  var orbs = document.querySelectorAll('.ux-orb');
+  for (var i = 0; i < orbs.length; i++) orbs[i].classList.toggle('is-live', !!on);
+  if (on) { orbMeterStart(); o.target = Math.max(o.target, o.floor); } else { orbMeterStop(); o.target = 0; }
+  orbKick();
+}
+/* a recogniser reports sound before it reports words: use it to move the ring */
+function orbWatch(rec) {
+  if (!rec || typeof rec.addEventListener !== 'function') return;
+  ['audiostart', 'soundstart', 'speechstart'].forEach(function (n, i) {
+    rec.addEventListener(n, function () { orbPulse(0.3 + i * 0.25); });
+  });
+  rec.addEventListener('soundend', function () { orbState.target = orbState.floor; });
+}
+/* words arriving = speech: size the pulse by how much new text came in */
+function orbWords(text) {
+  var n = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+  var o = orbState;
+  var grew = n !== o.lastWords;
+  o.lastWords = n;
+  orbPulse(grew ? Math.min(0.95, 0.5 + n * 0.08) : 0.35);
+  orbState.lastPulse = performance.now();
+}
+
 /* The short name of a lesson's topic: "History" from "History · Unit 1: …", else the subject. */
 function lessonTopic(lesson, sub, lang) {
   var title = (lesson.title && lesson.title[lang]) || '';
@@ -5127,6 +5277,7 @@ function setPickSay(text, mode) {
   if (el) { el.textContent = text; el.setAttribute('data-mode', mode || ''); }
   var btn = document.getElementById('pick-mic');
   if (btn) btn.classList.toggle('is-live', mode === 'listen');
+  orbMode(mode === 'listen');
 }
 
 function stopVoicePick() {
@@ -5134,32 +5285,70 @@ function stopVoicePick() {
   state.pickRec = null;
 }
 
+function parseUnitVoice(text, lessons) {
+  var raw = String(text || '').toLowerCase().replace(/[.,!?"'\u201C\u201D]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!raw || !lessons || !lessons.length) return '';
+  var num = 0;
+  var m = raw.match(/(?:unit|lesson|chapter|number|no|\u0B85\u0BB2\u0B95\u0BC1|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD)\s*(\d{1,2}|[a-z\u0B80-\u0BFF]+)/);
+  if (m) num = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : (NUM_WORDS[m[1]] || 0);
+  if (!num) { var d = raw.match(/^\D*(\d{1,2})\D*$/); if (d) num = parseInt(d[1], 10); }
+  if (!num) raw.split(' ').some(function (w) { if (NUM_WORDS[w]) { num = NUM_WORDS[w]; return true; } return false; });
+  if (num) {
+    var hit = lessons.filter(function (l) { return unitInfo(l).n === num; })[0];
+    if (hit) return hit.id;
+  }
+  var best = '';
+  var bestScore = 0;
+  lessons.forEach(function (l) {
+    var words = unitInfo(l).title.toLowerCase().split(/[^a-z0-9\u0B80-\u0BFF]+/).filter(function (w) { return w.length >= 4; });
+    var score = 0;
+    words.forEach(function (w) { if (raw.indexOf(w) >= 0) score += 1; });
+    if (score > bestScore) { bestScore = score; best = l.id; }
+  });
+  return bestScore >= 1 ? best : '';
+}
+
 function voicePick() {
   if (state.view !== 'home') return;
-  if (state.pickRec) { stopVoicePick(); setPickSay(homeTxt('say', voicePickExample()), ''); return; }
+  if (state.pickRec) { stopVoicePick(); setPickSay(uxSayLine(), ''); return; }
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Ctor) { setPickSay(homeTxt('noVoice'), 'soft'); return; }
   var rec;
   try { rec = new Ctor(); } catch (err) { setPickSay(homeTxt('noMic'), 'soft'); return; }
   rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
-  rec.interimResults = false;
+  rec.interimResults = true;
   rec.maxAlternatives = 3;
   rec.continuous = false;
   var done = false;
+  var part = homePart();
   rec.onresult = function (event) {
     if (done || state.view !== 'home') return;
     var texts = [];
+    var final = false;
     var i;
     var j;
     for (i = 0; i < event.results.length; i++) {
+      if (event.results[i].isFinal) final = true;
       for (j = 0; j < event.results[i].length; j++) texts.push(event.results[i][j].transcript);
     }
     var heard = texts[0] || '';
+    if (heard) orbWords(heard);
+    if (!final) { if (heard) setPickSay('\u201C' + heard + '\u201D', 'listen'); return; }
+    done = true;
+    state.pickRec = null;
+    if (part) {
+      var unitId = '';
+      var lessons = subjectLessons(part);
+      for (i = 0; i < texts.length && !unitId; i++) unitId = parseUnitVoice(texts[i], lessons);
+      if (!unitId) { setPickSay(homeTxt('heard', heard) + ' ' + uxTxt('noUnit'), 'soft'); return; }
+      var info = unitInfo(locateLesson(unitId).lesson);
+      setPickSay(uxTxt('heardUnit', (info.n ? 'Unit ' + info.n + ': ' : '') + info.title), 'ok');
+      chooseLesson(unitId);
+      return;
+    }
     var pick = null;
     for (i = 0; i < texts.length && !pick; i++) pick = parseVoicePick(texts[i], state.content);
     if (!pick) pick = parseVoicePick(texts.join(' '), state.content);
-    done = true;
-    state.pickRec = null;
     if (!pick) { setPickSay(homeTxt('heard', heard) + ' ' + homeTxt('noClass'), 'soft'); return; }
     if (pick.lessonId) chooseLesson(pick.lessonId);
     else chooseClass(pick.classId);
@@ -5169,16 +5358,27 @@ function voicePick() {
     if (done) return;
     done = true;
     state.pickRec = null;
-    if (state.view === 'home') setPickSay(homeTxt('noClass'), 'soft');
+    if (state.view === 'home') setPickSay(part ? uxTxt('noUnit') : homeTxt('noClass'), 'soft');
   };
   rec.onend = function () {
     if (state.pickRec === rec) state.pickRec = null;
-    if (!done && state.view === 'home') setPickSay(homeTxt('noClass'), 'soft');
+    if (!done && state.view === 'home') setPickSay(part ? uxTxt('noUnit') : homeTxt('noClass'), 'soft');
     done = true;
   };
   state.pickRec = rec;
+  orbWatch(rec);
   try { rec.start(); } catch (err) { state.pickRec = null; setPickSay(homeTxt('noMic'), 'soft'); return; }
-  setPickSay(homeTxt('listening'), 'listen');
+  setPickSay(part ? uxTxt('sayUnitAny') : homeTxt('listening'), 'listen');
+}
+
+/* the prompt under the orb is always about THIS screen: a unit inside a subject, a class + subject otherwise */
+function uxSayLine() {
+  var part = homePart();
+  if (!part) return homeTxt('say', voicePickExample());
+  var list = unitsSorted(subjectLessons(part));
+  var best = '';
+  list.forEach(function (l) { var ti = unitInfo(l).title; if (unitInfo(l).n && (!best || ti.length < best.length)) best = ti; });
+  return best ? uxTxt('sayUnit', best) : uxTxt('sayUnitAny');
 }
 
 /* Day keys (YYYY-MM-DD, local) on which this device saved a lesson or a quiz score. */
@@ -5326,23 +5526,25 @@ function subjectsHtml() {
     var meta = open ? (p.done ? subjTxt('done').replace('{a}', String(p.done)).replace('{b}', String(p.total)) : subjTxt('none')) : subjTxt('soon');
     return '<button type="button" class="subj-card' + (open ? '' : ' is-soon') + (state.part === s.id ? ' is-last' : '') + '" data-action="choose-subject" data-part="' + esc(s.id) + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
       '<span class="subj-ico" aria-hidden="true">' + pico(s.pi) + '</span>' +
-      '<span class="subj-name">' + esc(subjName(s)) + '</span>' +
-      '<span class="subj-count">' + esc(open ? count : subjTxt('soon')) + '</span>' +
+      '<span class="subj-text"><span class="subj-name">' + esc(subjName(s)) + '</span>' +
+      '<span class="subj-count">' + esc(open ? count : subjTxt('soon')) + '</span></span>' +
       (open ? '<span class="subj-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
       '<span class="subj-meta">' + esc(open ? meta : '') + '</span></button>';
   }).join('');
-  return '<section class="subjects" id="subjects">' +
-    '<div class="subj-top"><div class="top-lang">' + langSwitchHtml() + '</div></div>' +
-    '<header class="subj-head"><div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
-    '<div><h1 class="subj-title" id="subj-title" tabindex="-1">' + esc(subjTxt('ask')) + '</h1>' +
-    '<p class="subj-sub">' + esc(subjTxt('sub')) + '</p></div></header>' +
+  return '<section class="ux ux-subjects" id="subjects">' + uxTopbar(null) +
+    '<div class="ux-body">' +
+    '<div class="ux-hero">' +
+    '<p class="ux-kicker">' + esc(uxTxt('kicker')) + '</p>' +
+    '<h1 class="ux-h1 subj-title" id="subj-title" tabindex="-1">' + esc(subjTxt('ask')) + '</h1>' +
+    uxOrbHtml('subj-mic', 'subj-mic', subjTxt('mic'), 'subj-say', state.subjSay || subjTxt('idle')) +
+    '</div>' +
+    '<div class="ux-main">' +
     '<div class="subj-grid">' + cards + '</div>' +
-    '<div class="subj-voice"><button type="button" class="subj-mic" id="subj-mic" data-action="subj-mic" aria-label="' + esc(subjTxt('mic')) + '">' + icon('mic') + '</button>' +
-    '<p class="subj-say" id="subj-say" role="status" aria-live="polite">' + esc(state.subjSay || subjTxt('idle')) + '</p></div>' +
-    '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : 'படங்கள்: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> · <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
+    continueHtml() +
     '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
     '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button></div>' +
-    '</section>';
+    '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> \u00B7 <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
+    '</div></div></section>';
 }
 
 function setSubjSay(text, mode) {
@@ -5351,6 +5553,7 @@ function setSubjSay(text, mode) {
   if (el) { el.textContent = text; el.setAttribute('data-mode', mode || ''); }
   var btn = document.getElementById('subj-mic');
   if (btn) btn.classList.toggle('is-live', mode === 'listen');
+  orbMode(mode === 'listen');
 }
 
 function subjStopVoice() {
@@ -5430,6 +5633,7 @@ function subjListen(tries) {
       for (var j = 0; j < event.results[i].length; j++) texts.push(event.results[i][j].transcript);
     }
     heardAny = texts[0] || heardAny;
+    if (texts[0] && !done) { orbWords(texts[0]); if (!final) setSubjSay('\u201C' + texts[0] + '\u201D', 'listen'); }
     var hits = matchSubjects(texts[0] || '', allowed);
     if (hits.length !== 1) {
       for (var k = 1; k < texts.length && hits.length !== 1; k++) { var h2 = matchSubjects(texts[k], allowed); if (h2.length === 1) hits = h2; }
@@ -5460,6 +5664,7 @@ function subjListen(tries) {
     if (!done) { done = true; retry(); }
   };
   state.subjRec = rec;
+  orbWatch(rec);
   try { rec.start(); } catch (err) { state.subjRec = null; setSubjSay(subjTxt('idle'), 'soft'); return; }
   setSubjSay(subjTxt('listening'), 'listen');
 }
@@ -5473,7 +5678,7 @@ function chooseSubject(part) {
   state.part = part;
   state.classId = 'c9';
   state.subjectId = 'ss';
-  if (!list.some(function (l) { return l.id === state.lessonId; })) state.lessonId = list[0].id;
+  if (!list.some(function (l) { return l.id === state.lessonId; })) state.lessonId = unitsSorted(list)[0].id;
   state.emptyClass = '';
   rememberSelection();
   showLessons();
@@ -5486,62 +5691,82 @@ function homePartInfo() {
   return SUBJECTS.filter(function (s) { return s.id === homePart(); })[0] || SUBJECTS[0];
 }
 
+function unitRowHtml(lesson, sub, on) {
+  var u = unitInfo(lesson);
+  var count = (lesson.questions || []).length;
+  var rec = ((state.progress && state.progress.lessons) || {})[lesson.id];
+  var total = rec ? (rec.lastTotal || count) : 0;
+  var pct = rec && total ? Math.max(0, Math.min(100, Math.round(100 * (rec.bestCorrect || 0) / total))) : -1;
+  var meta = ui('questionsCount').replace('{n}', String(count)) + ' \u00B7 ' + (pct >= 0 ? (state.lang === 'en' ? 'Best ' : '\u0B9A\u0BBF\u0BB1\u0BA8\u0BCD\u0BA4\u0BA4\u0BC1 ') + pct + '%' : uxTxt('notStarted'));
+  var num = u.n ? '<span class="ux-num" aria-hidden="true">' + u.n + '</span>' : (sub && sub.id !== 'ss' ? '<span class="ux-num" aria-hidden="true">' + esc(lesson.number) + '</span>' : '<span class="ux-num is-quick" aria-hidden="true">' + pico('book') + '</span>');
+  var ring = '';
+  if (pct >= 0) {
+    var r = 11;
+    var c = 2 * Math.PI * r;
+    ring = '<svg class="ux-prog" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="' + r + '" class="ux-prog-t"/><circle cx="14" cy="14" r="' + r + '" class="ux-prog-f" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) + '"/></svg>';
+  }
+  return '<li><button type="button" class="ux-unit' + (on ? ' is-on' : '') + '" data-subject="' + esc(sub ? sub.id : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+    num + '<span class="ux-unit-t"><strong>' + esc(u.title) + '</strong><small>' + esc(meta) + '</small></span>' + ring +
+    '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>';
+}
+
 function homeHtml() {
   var rounds = classesSorted().map(function (cls) {
     var on = cls.id === state.classId ? ' is-on' : '';
     return '<button type="button" class="hud-round' + on + '" data-action="choose-class" data-id="' + esc(cls.id) + '" aria-pressed="' + (cls.id === state.classId ? 'true' : 'false') + '">' + esc(t(cls.label)) + '</button>';
   }).join('');
-  var lessons = '';
+  var all = [];
   var loc = currentBundle();
   if (loc && loc.cls) {
     (loc.cls.subjects || []).forEach(function (sub) {
       (sub.lessons || []).forEach(function (lesson) {
         if (homePart() && lesson.part !== homePart()) return;
-        var on = lesson.id === state.lessonId;
-        var count = (lesson.questions || []).length;
-        var meta = t(sub.label) + ' · ' + ui('questionsCount').replace('{n}', String(count));
-        lessons += '<button type="button" class="lesson-card' + (on ? ' is-on' : '') + '" data-subject="' + esc(sub.id) + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-          '<span class="lesson-num" aria-hidden="true">' + icon(sub.icon || 'book') + '<em>' + esc(lesson.number) + '</em></span>' +
-          '<span class="lesson-info"><strong>' + esc(t(lesson.title)) + '</strong><small>' + esc(meta) + '</small></span>' +
-          '<span class="lesson-check" aria-hidden="true">' + icon('tick') + '</span></button>';
+        all.push({ lesson: lesson, sub: sub });
       });
     });
   }
-  var best = dailyBest();
-  var quizMeta = ui('quizMin') + (best > 0 ? ' · ★ ' + best : '');
+  if (homePart()) {
+    var order = unitsSorted(all.map(function (x) { return x.lesson; }));
+    all.sort(function (a, b) { return order.indexOf(a.lesson) - order.indexOf(b.lesson); });
+  }
+  var inList = all.some(function (x) { return x.lesson.id === state.lessonId; });
+  var firstQuick = true;
+  var lessons = '';
+  all.forEach(function (x) {
+    if (homePart() && !unitInfo(x.lesson).n && firstQuick) { firstQuick = false; lessons += '<li class="ux-divider" aria-hidden="true"><span>' + esc(uxTxt('quick')) + '</span></li>'; }
+    lessons += unitRowHtml(x.lesson, x.sub, inList ? x.lesson.id === state.lessonId : x.lesson === all[0].lesson);
+  });
+  var picked = (inList ? all.filter(function (x) { return x.lesson.id === state.lessonId; })[0] : all[0]) || null;
+  var pu = picked ? unitInfo(picked.lesson) : null;
+  var pickedName = pu ? (pu.n ? (state.lang === 'en' ? 'Unit ' : '\u0B85\u0BB2\u0B95\u0BC1 ') + pu.n + ': ' : '') + pu.title : '';
+  var noSections = picked && !lessonHasSections(picked.lesson);
   var whisper = state.debug
     ? '<button type="button" class="whisper-toggle" data-action="whisper-toggle" aria-pressed="' + (state.useWhisper ? 'true' : 'false') + '">' +
       esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
     : '';
-  var longList = !!(loc && loc.cls && (loc.cls.subjects || []).reduce(function (n, sub) { return n + (sub.lessons || []).length; }, 0) >= 4);
-  var cont = continueHtml();
-  return '<section class="pick home-v2' + (longList ? ' is-long' : '') + (cont ? ' has-continue' : '') + '">' +
-    '<div class="top-lang">' + langSwitchHtml() + '</div>' +
-    '<div class="home-left">' +
-    '<div class="home-hero">' +
-    '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
-    '<div class="hero-bubble"><h1 class="gate-title">' + esc(ui('appTitle')) + '</h1><p id="hero-hello">' + esc(homeTxt('hello')) + '</p></div>' +
-    '</div>' +
-    '<div class="voice-pick">' +
-    '<button type="button" id="pick-mic" class="pick-mic" data-action="voice-pick" aria-label="' + esc(homeTxt('sayAria')) + '">' + icon('mic') + '</button>' +
-    '<p class="pick-say" id="pick-say" role="status" aria-live="polite">' + esc(homeTxt('say', voicePickExample())) + '</p>' +
-    '</div>' +
-    cont +
-    '<p class="earphone-note">' + icon('headphones') + '<span>' + esc(ui('earphones')) + '</span></p>' +
-    '</div>' +
-    '<div class="home-right">' +
-    (homePart() ? '<div class="pick-part"><button type="button" class="part-back" data-action="to-subjects">' + icon('back') + '<span>' + esc(state.lang === 'en' ? 'Subjects' : 'பாடங்கள்') + '</span></button>' +
-      '<h2 class="part-title" id="part-title">' + pico(homePartInfo().pi) + '<span>' + esc(subjName(homePartInfo())) + '</span></h2></div>'
-      : '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' + '<div class="pick-nums">' + rounds + '</div>') +
-    '<div class="pick-lessons">' + lessons + '</div>' +
+  var part = homePart();
+  var hero = part
+    ? '<p class="ux-kicker">' + esc(state.lang === 'en' ? 'Class 9 \u00B7 Social Science' : '\u0BB5\u0B95\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1 9 \u00B7 \u0B9A\u0BAE\u0BC2\u0B95 \u0B85\u0BB1\u0BBF\u0BB5\u0BBF\u0BAF\u0BB2\u0BCD') + '</p>' +
+      '<h1 class="ux-h1 ux-h1-subj" id="part-title" tabindex="-1"><span class="ux-h1-ico" aria-hidden="true">' + pico(homePartInfo().pi) + '</span><span>' + esc(subjName(homePartInfo())) + '</span></h1>'
+    : '<p class="ux-kicker">' + esc(uxTxt('kicker')) + '</p>' +
+      '<h1 class="ux-h1" id="hero-hello" tabindex="-1">' + esc(homeTxt('hello')) + '</h1>';
+  return '<section class="ux ux-home" id="ux-home">' +
+    uxTopbar({ action: 'to-subjects', label: part ? (state.lang === 'en' ? 'Subjects' : '\u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD') : uxTxt('back'), cls: '' }) +
+    '<div class="ux-body"><div class="ux-hero">' + hero +
+    uxOrbHtml('pick-mic', 'voice-pick', homeTxt('sayAria'), 'pick-say', uxSayLine()) +
+    '</div><div class="ux-main">' +
+    (part ? '<p class="ux-kicker ux-list-k">' + esc(uxTxt('pickUnit')) + '</p>' : '<div class="pick-nums">' + rounds + '</div>') +
+    '<ol class="ux-units">' + lessons + '</ol>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
-    '<div class="cta-stack">' +
-    '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
-    '<div class="cta-row">' +
-    '<button type="button" class="btn-secondary" data-action="quiz">' + icon('flame') + '<span>' + esc(ui('quiz')) + '</span><span class="quiz-pill-meta">' + esc(quizMeta) + '</span></button>' +
-    '<button type="button" class="btn-secondary btn-blaster" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('rocket') + '<span>' + esc(ui('blaster')) + '</span><span class="quiz-pill-meta">' + esc(blasterMeta()) + '</span></button>' +
-    '</div>' +
-    whisper + '</div>' + builtWithHtml() + '</div></section>';
+    (noSections ? '<div class="ux-more"><span>' + esc(uxTxt('moreWays')) + '</span>' +
+      '<button type="button" class="ux-link" data-action="quiz">' + icon('flame') + esc(ui('quiz')) + '</button>' +
+      '<button type="button" class="ux-link" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('rocket') + esc(ui('blaster')) + '</button></div>' : '') +
+    whisper +
+    '</div></div>' +
+    '<div class="ux-cta">' +
+    (pickedName ? '<p class="ux-cta-note">' + esc(uxTxt('startOne', pickedName)) + '</p>' : '') +
+    '<button type="button" class="ux-btn ux-start" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button></div>' +
+    builtWithHtml() + '</section>';
 }
 
 function sheetHtml() {
@@ -8497,7 +8722,8 @@ function onClick(event) {
   if (action === 'fc-next') { fcNext(); return; }
   if (action === 'fc-listen') { if (state.tutor && activeQuestion()) fcListenAloud(state.tutor, activeQuestion()); return; }
   if (action === 'gate-type') { state.view = 'gate'; state.gateEntering = true; state.greeted = true; showSubjects(); subjType(); return; }
-  if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
+  if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
+  if (action === 'voice-chip') { var chip = document.getElementById('voice-banner'); if (chip) { var full = chip.querySelector('.ux-chip-full'); var open = full.hidden; full.hidden = !open; el.setAttribute('aria-expanded', open ? 'true' : 'false'); chip.classList.toggle('is-open', open); } return; }
   if (action === 'play-summary') { event.preventDefault(); playSummary(); return; }
   if (action === 'play-again') { playAgain(); return; }
   if (action === 'quit') { quitQuiz(); return; }

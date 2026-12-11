@@ -46,13 +46,15 @@ test('recap puts WhatsApp share and play above the long report, and caps the lis
   assert.match(app, /moreN: '\+\{n\} மேலும்'/);
 });
 
-test('Quiz and Answer Blaster share one row under Start', () => {
+test('home has ONE primary action (Start); Quiz and Answer Blaster live on the section page; no earphones pill, no robot, no full-width voice banner', () => {
   const app = read('js/app.js');
-  const i = app.indexOf('<div class="cta-row">');
-  assert.ok(i > 0);
-  const seg = app.slice(i, i + 900);
-  assert.ok(seg.indexOf('data-action="quiz"') > 0 && seg.indexOf('data-action="blaster"') > 0);
-  assert.match(read('css/styles.css'), /\.cta-row \{ display: grid; grid-template-columns: 1fr 1fr/);
+  const home = app.slice(app.indexOf('function homeHtml()'), app.indexOf('function sheetHtml()'));
+  assert.match(home, /data-action="start"/);
+  assert.doesNotMatch(home, /earphone|faceMarkup|hero-bubble|continueHtml/);
+  const page = app.slice(app.indexOf('function lessonPageHtml()'), app.indexOf('/* open the Lesson page'));
+  assert.ok(page.indexOf('data-action="quiz"') > 0 && page.indexOf('data-action="blaster"') > 0);
+  assert.doesNotMatch(app.slice(app.indexOf('function voiceChipHtml()'), app.indexOf('/* slim top bar')), /voice-banner"><p>/);
+  assert.match(read('css/styles.css'), /\.ux-chip \{[^}]*border-radius: 999px/);
 });
 
 test('smallest labels meet the readability floor (>= 0.75rem)', () => {
@@ -87,7 +89,7 @@ async function demoPath(width, height) {
     }, sel);
     const click = async (sel) => {
       const b = await inView(sel); assert.ok(b, sel + ' exists');
-      const c = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+      const c = await page.evaluate((s) => { document.querySelector(s).scrollIntoView({ block: 'nearest' }); const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
       await page.mouse.click(c[0], c[1]); await sleep(700);
     };
     await waitFor(() => state.view === 'subjects', 60000);
@@ -98,10 +100,13 @@ async function demoPath(width, height) {
     await waitFor(() => state.view === 'home', 8000);
     await sleep(1500);
     await click('.hud-round[data-id="c9"]');
-    const sel = { start: await inView('.pick [data-action="start"]'), quiz: await inView('.pick [data-action="quiz"]'), blaster: await inView('.pick [data-action="blaster"]'), lang: await inView('.lang button') };
-    await click('.lesson-card[data-id="c9-ss-l4"]');
+    const sel = { start: await inView('.ux [data-action="start"]'), lang: await inView('.lang button') };
+    await click('.ux-unit[data-id="c9-ss-l4"]');
     await waitFor(() => state.view === 'lesson', 8000);
-    await click('.lp-row[data-section="all"]');
+    /* the section page scrolls inside its own frame: bring the games into view, then they must be fully on screen */
+    await page.evaluate(() => document.querySelector('.ux [data-action="blaster"]').scrollIntoView({ block: 'end' })); await sleep(300);
+    sel.quiz = await inView('.ux [data-action="quiz"]'); sel.blaster = await inView('.ux [data-action="blaster"]');
+    await click('.ux-sec[data-section="all"]');
     await waitFor(() => state.view === 'tutor', 15000);
     await sleep(1200);
     const tutor = { mic: await inView('.mic'), next: await inView('.actions button:last-child') };

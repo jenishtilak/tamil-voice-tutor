@@ -38,7 +38,7 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
       assert.ok(info.cards.every((c) => !c.dis && c.svg));
       assert.equal(info.title, lang === 'en' ? 'Which subject do you want to study?' : 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?');
       const rows = new Set(info.cards.map((c) => c.top)).size;
-      assert.equal(rows, w < 1024 ? 2 : 1, 'layout rows ' + JSON.stringify(info.cards));
+      assert.equal(rows, 2, 'layout rows ' + JSON.stringify(info.cards));
       /* no Start gate: silent until the first tap, with a calm hint */
       assert.equal(await page.evaluate(() => !!document.getElementById('gate-start')), false, 'no Start button');
       assert.equal((await page.evaluate(() => (window.__said || []).length)), 0, 'nothing spoken before a tap');
@@ -63,19 +63,19 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
       assert.ok(await s.waitFor(() => !!state.subjRec, 5000));
       await s.say(lang === 'en' ? 'geography' : 'புவியியல்', false);
       assert.ok(await s.waitFor(() => state.view === 'home' && state.part === 'Geography', 4000), 'voice opens Geography');
-      const lessons = await page.evaluate(() => [...document.querySelectorAll('.lesson-card')].map((c) => locateLesson(c.dataset.id).lesson.part));
+      const lessons = await page.evaluate(() => [...document.querySelectorAll('.ux-unit')].map((c) => locateLesson(c.dataset.id).lesson.part));
       assert.ok(lessons.length >= 5 && lessons.every((p) => p === 'Geography'), JSON.stringify(lessons));
       /* lesson page -> Back -> lessons -> Back -> Subjects */
-      await s.click('.lesson-card[data-id="c9-ss-sb-g1"]');
+      await s.click('.ux-unit[data-id="c9-ss-sb-g1"]');
       assert.ok(await s.waitFor(() => state.view === 'lesson', 5000));
-      await s.click('.lp-back');
+      await s.click('.ux-back');
       assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Back to lessons');
-      await s.click('.part-back');
+      await s.click('.ux-back');
       assert.ok(await s.waitFor(() => state.view === 'subjects', 5000), 'Back to Subjects');
       /* tap works; browser back from a lesson page steps up the same way */
       await s.click('.subj-card[data-part="Civics"]');
       assert.ok(await s.waitFor(() => state.view === 'home' && state.part === 'Civics', 5000), 'tap opens Civics');
-      await s.click('.lesson-card[data-id="c9-ss-sb-c1"]');
+      await s.click('.ux-unit[data-id="c9-ss-sb-c1"]');
       assert.ok(await s.waitFor(() => state.view === 'lesson', 5000));
       await page.goBack();
       assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'browser back to lessons');
@@ -120,7 +120,7 @@ test('no Start gate: the loading checklist hands over to Subjects; a card tap wo
     await s.click('.subj-card[data-part="History"]');
     assert.ok(await s.waitFor(() => state.view === 'home' && state.part === 'History', 5000), 'first tap on a card opens History');
     assert.equal(await page.evaluate(() => state.gesture), true, 'the tap unlocked audio');
-    await s.click('.part-back');
+    await s.click('.ux-back');
     assert.ok(await s.waitFor(() => state.view === 'subjects', 5000));
     await s.click('[data-action="subj-type"]');
     assert.equal(await page.evaluate(() => !!state.subjRec), false);

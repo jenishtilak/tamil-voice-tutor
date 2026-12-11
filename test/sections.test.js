@@ -75,8 +75,8 @@ test('the inline "Practise a section" chips are gone; the Lesson page rows are w
   assert.doesNotMatch(css, /\.sec-chip/);
   assert.match(app, /action === 'start-section'/);
   assert.match(app, /action === 'lesson-back'/);
-  assert.match(css, /\.lp-row \{[^}]*min-height: 56px/);
-  assert.match(css, /\.lp-back \{[^}]*min-height: 44px/);
+  assert.match(css, /\.ux-sec \{[^}]*min-height: 72px/);
+  assert.match(css, /\.ux-back \{[^}]*min-height: 44px/);
 });
 
 async function open(width, height) {
@@ -118,16 +118,16 @@ for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
       await page.evaluate((l) => { state.lang = l; render(); }, lang);
       await click('.hud-round[data-id="c9"]');
       assert.equal(await page.evaluate(() => document.querySelectorAll('.sec-chip, .sec-row').length), 0, 'no inline chips');
-      await click('.lesson-card[data-id="c9-ss-l4"]');
+      await click('.ux-unit[data-id="c9-ss-l4"]');
       await s.waitFor(() => state.view === 'lesson', 8000);
       const info = await page.evaluate(() => {
         const app = document.getElementById('app');
         return {
-          rows: Array.from(document.querySelectorAll('.lp-rows .lp-row')).map((r) => ({ s: r.getAttribute('data-section'), h: Math.round(r.getBoundingClientRect().height), name: r.querySelector('.lp-name').textContent.trim(), n: r.querySelector('.lp-count b').textContent, icon: !!r.querySelector('.lp-ico svg') })),
-          crumb: document.querySelector('.lp-crumb').textContent.trim(),
+          rows: Array.from(document.querySelectorAll('.ux-secs .ux-sec[data-section]')).map((r) => ({ s: r.getAttribute('data-section'), h: Math.round(r.getBoundingClientRect().height), name: r.querySelector('.ux-name').textContent.trim(), n: r.querySelector('.ux-n b').textContent, icon: !!r.querySelector('.ux-ico svg') })),
+          crumb: document.querySelector('.ux-crumb').textContent.trim(),
           title: document.getElementById('lp-title').textContent.trim(),
           focus: document.activeElement.id,
-          back: !!document.querySelector('.lp-back'),
+          back: !!document.querySelector('.ux-back'),
           vScroll: app.scrollHeight - app.clientHeight, hScroll: app.scrollWidth - app.clientWidth
         };
       });
@@ -139,7 +139,7 @@ for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
       assert.match(info.crumb, lang === 'en' ? /Class 9 · Social Science · History/ : /வகுப்பு 9 · சமூக அறிவியல் · வரலாறு/);
       assert.match(info.title, lang === 'en' ? /^Unit 1: Evolution of Humans/ : /^அலகு 1/);
       assert.ok(info.vScroll <= 1 && info.hScroll <= 1, 'no page scroll ' + JSON.stringify(info));
-      await click('.lp-row[data-section="match"]');
+      await click('.ux-sec[data-section="match"]');
       await s.waitFor(() => state.view === 'tutor', 15000);
       const q = await page.evaluate(() => { const q = activeQuestion(); return { type: q.type, id: q.id, total: tutorLesson(state.tutor, locateLesson(state.tutor.lessonId).lesson).questions.length }; });
       assert.equal(q.type, 'match');
@@ -162,9 +162,9 @@ test('Back button, browser back and Escape leave the Lesson page for the lessons
   try {
     const { page, click } = s;
     await click('.hud-round[data-id="c9"]');
-    const openPage = async () => { await click('.lesson-card[data-id="c9-ss-l4"]'); assert.ok(await s.waitFor(() => state.view === 'lesson', 8000)); };
+    const openPage = async () => { await click('.ux-unit[data-id="c9-ss-l4"]'); assert.ok(await s.waitFor(() => state.view === 'lesson', 8000)); };
     await openPage();
-    await click('.lp-back');
+    await click('.ux-back');
     assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Back button');
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-id')), 'c9-ss-l4', 'focus returns to the lesson card');
     await openPage();
@@ -175,7 +175,7 @@ test('Back button, browser back and Escape leave the Lesson page for the lessons
     assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Escape');
     /* open, start Match, browser back: back steps up to the section page (build i hierarchy), then the lessons */
     await openPage();
-    await click('.lp-row[data-section="match"]');
+    await click('.ux-sec[data-section="match"]');
     assert.ok(await s.waitFor(() => state.view === 'tutor', 15000));
     await page.goBack();
     assert.ok(await s.waitFor(() => state.view === 'lesson', 5000), 'browser back from a question returns to the section page');
@@ -192,9 +192,9 @@ test('every section row starts its own section; All questions runs the whole les
     await click('.hud-round[data-id="c9"]');
     const want = { all: 25, mcq: 8, fill: 3, match: 5, tf: 6, brief: 3 };
     for (const sec of ROWS) {
-      await click('.lesson-card[data-id="c9-ss-l4"]');
+      await click('.ux-unit[data-id="c9-ss-l4"]');
       assert.ok(await s.waitFor(() => state.view === 'lesson', 8000));
-      await click('.lp-row[data-section="' + sec + '"]');
+      await click('.ux-sec[data-section="' + sec + '"]');
       assert.ok(await s.waitFor(() => state.view === 'tutor', 15000), sec);
       const r = await page.evaluate(() => ({ type: activeQuestion().type, n: state.tutor.questions.length, section: state.tutor.section, fc: !!document.getElementById('fc') }));
       assert.equal(r.n, want[sec], sec + ' count');
@@ -213,9 +213,9 @@ test('keyboard: Tab reaches the rows, Enter starts the focused section', { skip,
   try {
     const { page, click } = s;
     await click('.hud-round[data-id="c9"]');
-    await click('.lesson-card[data-id="c9-ss-l4"]');
+    await click('.ux-unit[data-id="c9-ss-l4"]');
     assert.ok(await s.waitFor(() => state.view === 'lesson', 8000));
-    await page.focus('.lp-row[data-section="fill"]');
+    await page.focus('.ux-sec[data-section="fill"]');
     await page.keyboard.press('Enter');
     assert.ok(await s.waitFor(() => state.view === 'tutor' && state.tutor.section === 'fill', 15000));
   } finally { await s.close(); }
@@ -225,10 +225,10 @@ test('a lesson with one question type keeps the direct Start flow and never open
   const s = await open(1280, 800);
   try {
     await s.click('.hud-round[data-id="c2"]');
-    await s.click('.lesson-card');
+    await s.click('.ux-unit');
     await sleep(500);
     assert.equal(await s.page.evaluate(() => state.view), 'home');
-    await s.click('.pick [data-action="start"]');
+    await s.click('.ux [data-action="start"]');
     assert.ok(await s.waitFor(() => state.view === 'tutor', 15000));
   } finally { await s.close(); }
 });
