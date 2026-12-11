@@ -72,7 +72,7 @@ var COPY = {
     checking: 'Checking…',
     play: 'Play the summary',
     repeatQuestion: 'Repeat question',
-    earphones: '🎧 Best with earphones',
+    earphones: 'Best with earphones',
     startTyping: 'Start with typing now',
     loadVoice: 'Loading voice engine',
     prepLesson: 'Preparing lesson',
@@ -96,8 +96,8 @@ var COPY = {
     blasterReport: 'See the parent report',
     blasterRight: 'Right answers',
     optNotQuite: 'Not quite. Try another option.',
-    optCorrect: 'Correct! ✓',
-    optGreat: '✨ Great job!',
+    optCorrect: 'Correct!',
+    optGreat: 'Great job!',
     optTapNudge: 'Not sure? Tap one.',
     ideasLabel: 'Ideas',
     moreN: '+{n} more',
@@ -127,8 +127,8 @@ var COPY = {
     shootHeard: 'Heard:',
     shootLevel: 'Level {n}',
     shootCleared: 'IDEA {n}/{t} CLEARED',
-    shootCombo: '🔥 {n} COMBO!',
-    shootLevelUp: '🚀 LEVEL {n}',
+    shootCombo: '{n} COMBO!',
+    shootLevelUp: 'LEVEL {n}',
     shootHeartsLabel: 'Hearts',
     briefTap: 'Tap a star to see that idea.',
     briefAll: 'All ideas covered!',
@@ -203,7 +203,7 @@ var COPY = {
     checking: 'சரிபார்க்கிறேன்…',
     play: 'சுருக்கத்தைக் கேள்',
     repeatQuestion: 'கேள்வியை மீண்டும் கேள்',
-    earphones: '🎧 இயர்போனுடன் சிறப்பு',
+    earphones: 'இயர்போனுடன் சிறப்பு',
     startTyping: 'இப்போதே தட்டச்சு செய்து தொடங்கு',
     loadVoice: 'குரல் அமைப்பு ஏறுகிறது',
     prepLesson: 'பாடம் தயாராகிறது',
@@ -227,8 +227,8 @@ var COPY = {
     blasterReport: 'பெற்றோர் அறிக்கையைப் பார்',
     blasterRight: 'சரியான பதில்கள்',
     optNotQuite: 'சரியில்லை. வேறொரு விடையை முயலுங்கள்.',
-    optCorrect: 'சரி! ✓',
-    optGreat: '✨ அருமை!',
+    optCorrect: 'சரி!',
+    optGreat: 'அருமை!',
     optTapNudge: 'தெரியவில்லையா? ஒன்றைத் தட்டுங்கள்.',
     ideasLabel: 'கருத்துகள்',
     moreN: '+{n} மேலும்',
@@ -258,8 +258,8 @@ var COPY = {
     shootHeard: 'கேட்டது:',
     shootLevel: 'நிலை {n}',
     shootCleared: 'கருத்து {n}/{t} முடிந்தது',
-    shootCombo: '🔥 {n} தொடர்!',
-    shootLevelUp: '🚀 நிலை {n}',
+    shootCombo: '{n} தொடர்!',
+    shootLevelUp: 'நிலை {n}',
     shootHeartsLabel: 'இதயங்கள்',
     briefTap: 'நட்சத்திரத்தைத் தட்டினால் அந்தக் கருத்து தெரியும்.',
     briefAll: 'எல்லாக் கருத்துகளும் சொல்லியாயிற்று!',
@@ -364,42 +364,30 @@ function shuffle(list) {
   return arr;
 }
 
-function icon(name) {
-  var common = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-  var paths = {
-    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.2A2.5 2.5 0 0 1 6.5 17H20"/>',
-    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/>',
-    flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
-    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8 21h8"/>',
-    speaker: '<path d="M4 10h3l4-3v10l-4-3H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>',
-    bulb: '<path d="M9 18h6M10 21h4"/><path d="M8.2 14a5 5 0 1 1 7.6 0c-.7.7-1.3 1.3-1.3 2.2h-5c0-.9-.6-1.5-1.3-2.2z"/>',
-    spark: '<path d="M12 2.5l1.1 5.6L18.5 9l-5.4 1.2L12 15.5l-1.1-5.3L5.5 9l5.4-.9z"/>',
-    back: '<path d="M15 5l-7 7 7 7"/>',
-    chevron: '<path d="M9 6l6 6-6 6"/>',
-    beaker: '<path d="M9 3h6M10 3v6L5.5 18A3 3 0 0 0 8 22h8a3 3 0 0 0 2.5-4L14 9V3"/><path d="M8 14h8"/>',
-    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/>',
-    flame: '<path d="M12 3s4 4.2 4 8a4 4 0 0 1-8 0c0-1.2.6-2 1.2-2.2.2 1.8 1.6 2.2 1.8.6.6-2.2.8-4.2 1-6.4z"/>',
-    play: '<path d="M8 5l12 7-12 7z" fill="currentColor" stroke="none"/>'
-  };
-  if (name === 'star') {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.7l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.2 6.8 18.7l1-5.8L3.6 8.8l5.8-.8z"/></svg>';
-  }
-  if (name === 'book') {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M4 3.2h15.2A1.2 1.2 0 0 1 20.4 4.4v15.2a1.2 1.2 0 0 1-1.2 1.2H7.4A3.4 3.4 0 0 1 4 17.4V3.2zm3.2 2.1v10.6c.6-.3 1.3-.5 2-.5h8.6V5.3H7.2z"/></svg>';
-  }
-  if (name === 'flag') {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 2h2.2v20H6z"/><path fill="currentColor" d="M8.2 3.2H19l-2.4 3.6L19 10.4H8.2z"/></svg>';
-  }
-  if (name === 'spark') {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.2l1.7 6.3 6.5 1.5-5.3 3.8 1.9 6.4L12 15.6 7.2 19.2l1.9-6.4L3.8 9l6.5-1.5z"/></svg>';
-  }
-  if (name === 'check') {
-    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#22C55E"/><path d="M7.5 12.4l3 3 6-6.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  }
+/* Line icons come from Lucide (js/lucide.js, ISC licence, inlined, no CDN).
+   Old names map onto Lucide names so every caller keeps working. */
+var ICON_MAP = {
+  book: 'book-open', globe: 'globe', flag: 'flag', mic: 'mic', speaker: 'volume-2', bulb: 'lightbulb',
+  spark: 'sparkles', back: 'chevron-left', chevron: 'chevron-right', beaker: 'flask-conical', sun: 'sun',
+  flame: 'flame', play: 'play', star: 'star', check: 'circle-check', skip: 'skip-forward', x: 'x',
+  rocket: 'rocket', heart: 'heart', heartOff: 'heart-crack', headphones: 'headphones', trophy: 'trophy',
+  again: 'rotate-ccw', tick: 'check', calc: 'calculator', lang: 'languages', atom: 'atom', leaf: 'leaf',
+  landmark: 'landmark', map: 'map', waves: 'audio-lines'
+};
+function icon(name, cls) {
   if (name === 'wa') {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2a8.2 8.2 0 0 0-7.1 12.3L4 20.2l4.8-.9A8.2 8.2 0 1 0 12 3.2zm4.7 11.5c-.2.6-1.1 1-1.5 1.1-.4 0-1-.2-3.3-1.2-2.8-1.2-4.6-4.2-4.7-4.4-.1-.2-1-1.3-1-2.5s.6-1.8.9-2c.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5.2.6.8 2 .8 2.1.1.2 0 .4-.1.5l-.4.5c-.1.2-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1.9 2 1.1 2.3 1.3.3.1.4.1.6-.1l.7-.8c.2-.2.3-.2.6-.1l1.8.8c.2.1.4.2.4.4.1.2.1.9-.1 1.7z"/></svg>';
   }
-  return '<svg ' + common + '>' + (paths[name] || '') + '</svg>';
+  var lucide = typeof window !== 'undefined' && window.TVTLucide;
+  var key = ICON_MAP[name] || name;
+  var cl = 'ic-' + name + (cls ? ' ' + cls : '');
+  if (lucide && lucide.icons[key]) {
+    /* Stars, the play triangle and hearts read better filled. */
+    var filled = name === 'star' || name === 'play' || name === 'heart';
+    var svg = lucide.svg(key, cl);
+    return filled ? svg.replace('fill="none"', 'fill="currentColor"') : svg;
+  }
+  return '<svg class="lu ' + cl + '" viewBox="0 0 24 24" aria-hidden="true"></svg>';
 }
 
 function starsHtml(count, max) {
@@ -1338,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210f';
+    tag.src = 'js/whisper.js?v=vivamain-20261210g';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4631,6 +4619,240 @@ function pickerHtml() {
     '</div>';
 }
 
+/* ==========================================================================
+   Home, voice-first (build g): the tutor greets, one big mic picks a lesson
+   by voice ("Class 9 History"), tapping a class or lesson still works, and a
+   Continue card shows only progress saved on this device.
+   ========================================================================== */
+var HOME_TXT = {
+  en: {
+    hello: 'Vanakkam! What shall we study today?',
+    say: 'Say "{x}"',
+    sayAria: 'Pick a lesson by voice',
+    listening: 'Listening… say a class and a subject',
+    heard: 'Heard: "{x}"',
+    noClass: 'I did not catch a class. Say it again, or tap a class below.',
+    noVoice: 'Voice pick needs Chrome. Tap a class below.',
+    noMic: 'The mic did not start. Tap a class below.',
+    cont: 'Continue',
+    best: 'Best {a} of {b}',
+    streak: '{n} day streak',
+    streak1: '1 day streak',
+    ring: '{n}% best score'
+  },
+  ta: {
+    hello: 'வணக்கம்! இன்று என்ன படிக்கலாம்?',
+    say: 'சொல்லுங்கள்: "{x}"',
+    sayAria: 'குரலால் பாடத்தைத் தேர்ந்தெடு',
+    listening: 'கேட்கிறேன்… வகுப்பும் பாடமும் சொல்லுங்கள்',
+    heard: 'கேட்டது: "{x}"',
+    noClass: 'வகுப்பு புரியவில்லை. மீண்டும் சொல்லுங்கள், அல்லது கீழே தட்டுங்கள்.',
+    noVoice: 'குரல் தேர்வுக்கு Chrome தேவை. கீழே ஒரு வகுப்பைத் தட்டுங்கள்.',
+    noMic: 'மைக் தொடங்கவில்லை. கீழே ஒரு வகுப்பைத் தட்டுங்கள்.',
+    cont: 'தொடரவும்',
+    best: 'சிறந்தது {a} / {b}',
+    streak: '{n} நாள் தொடர்',
+    streak1: '1 நாள் தொடர்',
+    ring: 'சிறந்த மதிப்பெண் {n}%'
+  }
+};
+function homeTxt(key, x) {
+  var book = HOME_TXT[state.lang === 'en' ? 'en' : 'ta'];
+  return String(book[key] || '').replace('{x}', x == null ? '' : x);
+}
+
+/* The short name of a lesson's topic: "History" from "History · Unit 1: …", else the subject. */
+function lessonTopic(lesson, sub, lang) {
+  var title = (lesson.title && lesson.title[lang]) || '';
+  if (title.indexOf(' · ') > 0) return title.split(' · ')[0];
+  return (sub.label && sub.label[lang]) || '';
+}
+
+function voicePickExample() {
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var loc = currentBundle();
+  if (!loc || !loc.cls) return '';
+  var topic = '';
+  (loc.cls.subjects || []).forEach(function (sub) {
+    (sub.lessons || []).forEach(function (lesson) {
+      var tp = lessonTopic(lesson, sub, lang);
+      if (!topic || (lesson.title[lang] || '').indexOf(' · ') > 0) topic = tp;
+    });
+  });
+  return t(loc.cls.label) + ' ' + topic;
+}
+
+var NUM_WORDS = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  'ஒன்று': 1, 'ஒன்றாம்': 1, 'இரண்டு': 2, 'இரண்டாம்': 2, 'மூன்று': 3, 'மூன்றாம்': 3, 'நான்கு': 4, 'நான்காம்': 4,
+  'ஐந்து': 5, 'ஐந்தாம்': 5, 'ஆறு': 6, 'ஆறாம்': 6, 'ஏழு': 7, 'ஏழாம்': 7, 'எட்டு': 8, 'எட்டாம்': 8,
+  'ஒன்பது': 9, 'ஒன்பதாம்': 9, 'பத்து': 10, 'பத்தாம்': 10
+};
+var SUBJECT_WORDS = {
+  ss: ['social', 'social science', 'samuga', 'சமூக', 'சமூக அறிவியல்'],
+  sci: ['science', 'ariviyal', 'அறிவியல்'],
+  evs: ['evs', 'environment', 'environmental', 'சுற்றுச்சூழல்']
+};
+
+/* "Class 9 History" -> { classId: 'c9', lessonId: 'c9-ss-l4' }. Pure, so it is tested in Node too. */
+function parseVoicePick(text, content) {
+  var raw = String(text || '').toLowerCase().replace(/[.,!?"'“”]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!raw || !content) return null;
+  var num = 0;
+  var m = raw.match(/(?:class|std|standard|grade|வகுப்பு)\s*(\d{1,2})/) || raw.match(/(\d{1,2})\s*(?:th|st|nd|rd)?\s*(?:class|std|standard|grade|வகுப்பு|ஆம்)/) || raw.match(/\b(\d{1,2})\b/);
+  if (m) num = parseInt(m[1], 10);
+  if (!num) {
+    raw.split(' ').some(function (w) { if (NUM_WORDS[w]) { num = NUM_WORDS[w]; return true; } return false; });
+  }
+  var classes = content.classes || [];
+  var cls = null;
+  classes.forEach(function (c) { if (num && c.level === num) cls = c; });
+  var pool = cls ? [cls] : (num ? [] : classes);
+  var best = null;
+  var bestScore = 0;
+  pool.forEach(function (c) {
+    (c.subjects || []).forEach(function (sub) {
+      var subHit = (SUBJECT_WORDS[sub.id] || []).concat([sub.label.en.toLowerCase(), sub.label.ta]).some(function (w) { return w && raw.indexOf(w) >= 0; });
+      (sub.lessons || []).forEach(function (lesson) {
+        var score = subHit ? 1 : 0;
+        ['en', 'ta'].forEach(function (lang) {
+          var topic = lessonTopic(lesson, sub, lang).toLowerCase();
+          if (topic && topic !== sub.label[lang].toLowerCase() && raw.indexOf(topic) >= 0) score += 4;
+          (lesson.title[lang] || '').toLowerCase().split(/[\s·:,–-]+/).forEach(function (w) {
+            if (w.length >= 5 && raw.indexOf(w) >= 0) score += 1;
+          });
+        });
+        if (score > bestScore) { bestScore = score; best = { cls: c, lesson: lesson }; }
+      });
+    });
+  });
+  if (best && bestScore >= 1) return { classId: best.cls.id, lessonId: best.lesson.id };
+  if (cls) return { classId: cls.id, lessonId: '' };
+  return null;
+}
+
+function setPickSay(text, mode) {
+  var el = document.getElementById('pick-say');
+  if (el) { el.textContent = text; el.setAttribute('data-mode', mode || ''); }
+  var btn = document.getElementById('pick-mic');
+  if (btn) btn.classList.toggle('is-live', mode === 'listen');
+}
+
+function stopVoicePick() {
+  if (state.pickRec) { try { state.pickRec.abort(); } catch (err) { /* already stopped */ } }
+  state.pickRec = null;
+}
+
+function voicePick() {
+  if (state.view !== 'home') return;
+  if (state.pickRec) { stopVoicePick(); setPickSay(homeTxt('say', voicePickExample()), ''); return; }
+  var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) { setPickSay(homeTxt('noVoice'), 'soft'); return; }
+  var rec;
+  try { rec = new Ctor(); } catch (err) { setPickSay(homeTxt('noMic'), 'soft'); return; }
+  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  rec.interimResults = false;
+  rec.maxAlternatives = 3;
+  rec.continuous = false;
+  var done = false;
+  rec.onresult = function (event) {
+    if (done || state.view !== 'home') return;
+    var texts = [];
+    var i;
+    var j;
+    for (i = 0; i < event.results.length; i++) {
+      for (j = 0; j < event.results[i].length; j++) texts.push(event.results[i][j].transcript);
+    }
+    var heard = texts[0] || '';
+    var pick = null;
+    for (i = 0; i < texts.length && !pick; i++) pick = parseVoicePick(texts[i], state.content);
+    if (!pick) pick = parseVoicePick(texts.join(' '), state.content);
+    done = true;
+    state.pickRec = null;
+    if (!pick) { setPickSay(homeTxt('heard', heard) + ' ' + homeTxt('noClass'), 'soft'); return; }
+    if (pick.lessonId) chooseLesson(pick.lessonId);
+    else chooseClass(pick.classId);
+    if (state.view === 'home') setPickSay(homeTxt('heard', heard), 'ok');
+  };
+  rec.onerror = function () {
+    if (done) return;
+    done = true;
+    state.pickRec = null;
+    if (state.view === 'home') setPickSay(homeTxt('noClass'), 'soft');
+  };
+  rec.onend = function () {
+    if (state.pickRec === rec) state.pickRec = null;
+    if (!done && state.view === 'home') setPickSay(homeTxt('noClass'), 'soft');
+    done = true;
+  };
+  state.pickRec = rec;
+  try { rec.start(); } catch (err) { state.pickRec = null; setPickSay(homeTxt('noMic'), 'soft'); return; }
+  setPickSay(homeTxt('listening'), 'listen');
+}
+
+/* Day keys (YYYY-MM-DD, local) on which this device saved a lesson or a quiz score. */
+function practiceDays() {
+  var data = state.progress || {};
+  var days = {};
+  var z = function (n) { return (n < 10 ? '0' : '') + n; };
+  Object.keys(data.lessons || {}).forEach(function (id) {
+    var at = data.lessons[id] && data.lessons[id].at;
+    var d = at ? new Date(at) : null;
+    if (d && !isNaN(d.getTime())) days[d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate())] = true;
+  });
+  Object.keys(data.quizDaily || {}).forEach(function (k) { if (data.quizDaily[k] > 0) days[k] = true; });
+  return days;
+}
+
+function practiceStreak() {
+  var days = practiceDays();
+  var z = function (n) { return (n < 10 ? '0' : '') + n; };
+  var d = new Date();
+  var key = function () { return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+  if (!days[key()]) d.setDate(d.getDate() - 1);
+  var n = 0;
+  while (days[key()] && n < 400) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+/* Only real saved progress: the most recent lesson finished on this device. Empty when there is none. */
+function continueHtml() {
+  var data = state.progress || {};
+  var lessons = data.lessons || {};
+  var lastId = '';
+  var lastAt = '';
+  Object.keys(lessons).forEach(function (id) {
+    var rec = lessons[id];
+    if (rec && rec.at && rec.at > lastAt && locateLesson(id)) { lastAt = rec.at; lastId = id; }
+  });
+  if (!lastId) return '';
+  var loc = locateLesson(lastId);
+  if (!loc || !classVisible(loc.cls)) return '';
+  var rec = lessons[lastId];
+  var total = rec.lastTotal || (loc.lesson.questions || []).length || 0;
+  var pct = total ? Math.max(0, Math.min(100, Math.round(100 * (rec.bestCorrect || 0) / total))) : 0;
+  var streak = practiceStreak();
+  var r = 20;
+  var c = 2 * Math.PI * r;
+  var ring = '<svg class="cont-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="' + r + '" class="ring-track"/>' +
+    '<circle cx="24" cy="24" r="' + r + '" class="ring-fill" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) + '"/></svg>';
+  return '<button type="button" class="continue-card" data-action="continue" data-id="' + esc(lastId) + '">' +
+    '<span class="cont-ring-wrap" role="img" aria-label="' + esc(homeTxt('ring').replace('{n}', String(pct))) + '">' + ring + '<b>' + pct + '%</b></span>' +
+    '<span class="cont-info"><small>' + esc(homeTxt('cont')) + ' · ' + esc(t(loc.cls.label)) + '</small>' +
+    '<strong>' + esc(t(loc.lesson.title)) + '</strong>' +
+    '<span class="cont-meta">' + esc(homeTxt('best').replace('{a}', String(rec.bestCorrect || 0)).replace('{b}', String(total))) +
+    (streak > 0 ? '<span class="cont-streak">' + icon('flame') + esc(streak === 1 ? homeTxt('streak1') : homeTxt('streak').replace('{n}', String(streak))) + '</span>' : '') +
+    '</span></span>' + icon('chevron', 'cont-go') + '</button>';
+}
+
+function continueLesson(id) {
+  var loc = locateLesson(id);
+  if (!loc) return;
+  stopVoicePick();
+  chooseLesson(id);
+}
+
 function homeHtml() {
   var rounds = classesSorted().map(function (cls) {
     var on = cls.id === state.classId ? ' is-on' : '';
@@ -4644,10 +4866,10 @@ function homeHtml() {
         var on = lesson.id === state.lessonId;
         var count = (lesson.questions || []).length;
         var meta = t(sub.label) + ' · ' + ui('questionsCount').replace('{n}', String(count));
-        lessons += '<button type="button" class="lesson-card' + (on ? ' is-on' : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-          '<span class="lesson-num" aria-hidden="true">' + esc(lesson.number) + '</span>' +
+        lessons += '<button type="button" class="lesson-card' + (on ? ' is-on' : '') + '" data-subject="' + esc(sub.id) + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<span class="lesson-num" aria-hidden="true">' + icon(sub.icon || 'book') + '<em>' + esc(lesson.number) + '</em></span>' +
           '<span class="lesson-info"><strong>' + esc(t(lesson.title)) + '</strong><small>' + esc(meta) + '</small></span>' +
-          '<span class="lesson-check" aria-hidden="true">✓</span></button>';
+          '<span class="lesson-check" aria-hidden="true">' + icon('tick') + '</span></button>';
       });
     });
   }
@@ -4658,12 +4880,23 @@ function homeHtml() {
       esc(state.useWhisper ? 'Using Whisper' : 'Use Whisper') + '</button>'
     : '';
   var longList = !!(loc && loc.cls && (loc.cls.subjects || []).reduce(function (n, sub) { return n + (sub.lessons || []).length; }, 0) >= 4);
-  return '<section class="pick' + (longList ? ' is-long' : '') + '">' +
+  var cont = continueHtml();
+  return '<section class="pick home-v2' + (longList ? ' is-long' : '') + (cont ? ' has-continue' : '') + '">' +
     '<div class="top-lang">' + langSwitchHtml() + '</div>' +
+    '<div class="home-left">' +
+    '<div class="home-hero">' +
     '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
-    '<div class="pick-header"><h1 class="gate-title">' + esc(ui('appTitle')) + '</h1>' +
-    '<p class="pick-kicker">' + esc(ui('pick')) + '</p></div>' +
-    '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
+    '<div class="hero-bubble"><h1 class="gate-title">' + esc(ui('appTitle')) + '</h1><p id="hero-hello">' + esc(homeTxt('hello')) + '</p></div>' +
+    '</div>' +
+    '<div class="voice-pick">' +
+    '<button type="button" id="pick-mic" class="pick-mic" data-action="voice-pick" aria-label="' + esc(homeTxt('sayAria')) + '">' + icon('mic') + '</button>' +
+    '<p class="pick-say" id="pick-say" role="status" aria-live="polite">' + esc(homeTxt('say', voicePickExample())) + '</p>' +
+    '</div>' +
+    cont +
+    '<p class="earphone-note">' + icon('headphones') + '<span>' + esc(ui('earphones')) + '</span></p>' +
+    '</div>' +
+    '<div class="home-right">' +
+    '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
@@ -4671,9 +4904,9 @@ function homeHtml() {
     '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
     '<div class="cta-row">' +
     '<button type="button" class="btn-secondary" data-action="quiz">' + icon('flame') + '<span>' + esc(ui('quiz')) + '</span><span class="quiz-pill-meta">' + esc(quizMeta) + '</span></button>' +
-    '<button type="button" class="btn-secondary btn-blaster" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('star') + '<span>' + esc(ui('blaster')) + '</span><span class="quiz-pill-meta">' + esc(blasterMeta()) + '</span></button>' +
+    '<button type="button" class="btn-secondary btn-blaster" data-action="blaster" data-lesson="' + esc(state.lessonId) + '">' + icon('rocket') + '<span>' + esc(ui('blaster')) + '</span><span class="quiz-pill-meta">' + esc(blasterMeta()) + '</span></button>' +
     '</div>' +
-    whisper + '</div>' + builtWithHtml() + '</section>';
+    whisper + '</div>' + builtWithHtml() + '</div></section>';
 }
 
 function sheetHtml() {
@@ -4706,6 +4939,10 @@ function sheetHtml() {
     '<div class="handle"></div><h2>' + esc(title) + '</h2>' + body + '</div></div>';
 }
 
+function qOfText(n, total) {
+  return state.lang === 'en' ? 'Question ' + n + ' of ' + total : 'கேள்வி ' + n + ' / ' + total;
+}
+
 function tutorHtml() {
   var session = state.tutor;
   var loc = locateLesson(session.lessonId);
@@ -4730,24 +4967,27 @@ function tutorHtml() {
     : '';
   return '<section class="lesson"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
-    '<div class="progress-row"><p class="step">' + esc((session.index + 1) + ' / ' + total) + '</p><div class="dots' + (total > 12 ? ' dots-many' : '') + '" aria-hidden="true">' + dots + '</div></div>' +
+    '<div class="progress-row"><p class="step">' + esc(qOfText(session.index + 1, total)) + '</p>' +
+    '<div class="q-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + (session.index + 1) + '"><i style="width:' + Math.round(100 * (session.index + 1) / Math.max(1, total)) + '%"></i></div>' +
+    '<div class="dots' + (total > 12 ? ' dots-many' : '') + '" aria-hidden="true">' + dots + '</div></div>' +
+    '<div class="q-row"><div class="q-tutor" aria-hidden="true">' + faceMarkup() + '</div>' +
     '<div class="q-card' + (TVTExercise.isTyped(question) ? ' is-typed' : '') + '"><div class="q-main">' +
     (TVTExercise.isTyped(question) ? '<p class="mq-q-tag">' + esc(TVTExercise.kindLabel(question, state.lang)) + '</p>' : '') +
     '<p class="q-text">' + esc(t(question.prompt)) + '</p></div>' +
-    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
+    '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div></div>' +
     exerciseHtml(session, question) +
     hint +
     '<div class="mic-wrap" id="mic-wrap" data-hear="wait">' +
     '<div class="mic-head"><div class="bot-slot">' + faceMarkup() + '</div>' +
     '<p class="hear-tag" id="hear-tag"><span class="hear-label">' + esc(ui('statusWait')) + '</span><span class="pulse-dots" aria-hidden="true"><i></i><i></i><i></i></span></p></div>' +
-    '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<div class="level" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
     '<p class="mic-db" id="mic-db" aria-hidden="true"></p>' +
     '<div class="mic-slot"><span class="chunk-ring" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><button type="button" id="mic-btn" class="mic' + (state.showPulse ? ' is-pulse' : '') + '" aria-pressed="false" aria-label="' + esc(ui('hold')) + '">' + icon('mic') + '</button></div></div>' +
     saidHtml() +
     choicesHtml(session, loc, question) +
     (TVTExercise.isOptionType(question) ? '' : typeHtml()) +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + icon('bulb') + '<span>' + esc(ui('hint')) + '</span></button>' +
-    '<button type="button" class="linkish" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon('chevron') + '</button></div>' +
+    '<button type="button" class="linkish" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon(session.index + 1 >= total ? 'chevron' : 'skip') + '</button></div>' +
     debug + '</section>';
 }
 
@@ -4778,7 +5018,7 @@ function recapHtml() {
   var recap = state.recap;
   var tags = (recap.results || []).map(function (item, index) {
     var ok = item.stars >= 2;
-    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '✓' : '✗') + '</span>';
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + icon(ok ? 'tick' : 'x') + '</span>';
   }).join('');
   var revise = '';
   if (recap.revise.length) {
@@ -4821,7 +5061,7 @@ function quizHtml() {
       '<div class="banner ' + (good ? 'good' : 'bad') + '" role="status">' + esc(answer) + '</div>';
   }
   var marks = (quiz.marks || []).map(function (ok) {
-    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (ok ? '✓' : '✗') + '</span>';
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + icon(ok ? 'tick' : 'x') + '</span>';
   }).join('');
   return '<section class="hud-screen is-happy">' +
     '<header class="bar"><button type="button" class="icon-btn" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
@@ -4844,7 +5084,7 @@ function quizHtml() {
 
 function quizEndHtml() {
   var quiz = state.quiz;
-  var high = quiz.isNew ? '<p class="high">★ ' + esc(ui('newHigh')) + '</p>' : '';
+  var high = quiz.isNew ? '<p class="high">' + icon('trophy') + ' ' + esc(ui('newHigh')) + '</p>' : '';
   return '<section class="hud-screen is-happy">' +
     '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title">' + esc(quiz.stopped ? ui('quizStopped') : ui('timesUp')) + '</h1>' + langSwitchHtml() + '</header>' +
@@ -4942,7 +5182,8 @@ function optionsHtml(session, question) {
     return '<button type="button" class="opt-card' + cls + '" id="opt-' + i + '" data-action="pick-option" data-i="' + i + '"' +
       (off ? ' disabled aria-disabled="true"' : '') + '>' +
       '<span class="opt-badge" aria-hidden="true">' + esc(badge) + '</span>' +
-      '<span class="opt-text">' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span></button>';
+      '<span class="opt-text">' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span>' +
+      (locked && i === question.correct ? '<span class="opt-ok" aria-hidden="true">' + icon('tick') + '</span>' : '') + '</button>';
   }).join('');
   return '<div class="opt-grid' + (type === 'tf' ? ' is-tf' : '') + '" id="opt-grid" role="group" aria-label="' + esc(TVTExercise.kindLabel(question, state.lang)) + '">' + cards + '</div>' +
     '<p class="opt-msg' + (session.optMsg === 'optGreat' ? ' is-good' : '') + '" id="opt-msg" role="status">' + esc(session.optMsg ? ui(session.optMsg) : '') + '</p>';
@@ -4960,7 +5201,8 @@ function optionFeedbackFx(good) {
   burstAt(r.left + r.width / 2, r.top + r.height / 2);
   var banner = document.createElement('div');
   banner.className = 'fx-banner';
-  banner.textContent = ui('optCorrect');
+  var pts = session.last && session.last.stars > 0 ? session.last.stars : 0;
+  banner.innerHTML = '<span>' + esc(ui('optCorrect')) + '</span>' + (pts ? '<b class="fx-points">+' + pts + ' ' + icon('star') + '</b>' : '');
   banner.style.left = (r.left + r.width / 2) + 'px';
   banner.style.top = (r.top - 6) + 'px';
   document.body.appendChild(banner);
@@ -4974,7 +5216,7 @@ function burstAt(x, y) {
   for (n = 0; n < 14; n++) {
     var sp = document.createElement('div');
     sp.className = 'bl-spark fx-fixed' + (n % 3 === 0 ? ' is-star' : '');
-    sp.textContent = n % 3 === 0 ? '★' : '';
+    sp.textContent = '';
     sp.style.left = x + 'px';
     sp.style.top = y + 'px';
     sp.style.color = cols[n % 4];
@@ -5076,7 +5318,10 @@ function shooterBoardInner(bite, shot, show) {
 }
 
 function shooterHeartsText(shot) {
-  return '❤️'.repeat(Math.max(0, shot.lives)) + '🖤'.repeat(Math.max(0, shot.maxLives - shot.lives));
+  var html = '';
+  var i;
+  for (i = 0; i < shot.maxLives; i++) html += '<span class="sh-heart' + (i < shot.lives ? ' on' : '') + '">' + icon(i < shot.lives ? 'heart' : 'heartOff') + '</span>';
+  return html;
 }
 
 /* After the answer in brief is over: every idea, with the sentence that was shot. */
@@ -5084,7 +5329,7 @@ function shooterSummaryHtml(session, question) {
   var b = session.brief;
   var rows = (question.keyPoints || []).map(function (p) {
     var got = b.hit.indexOf(p.id) >= 0;
-    return '<li class="sh-sum' + (got ? ' got' : ' shown') + '"><span class="sh-sum-mark" aria-hidden="true">' + (got ? '✓' : '★') + '</span>' +
+    return '<li class="sh-sum' + (got ? ' got' : ' shown') + '"><span class="sh-sum-mark" aria-hidden="true">' + icon(got ? 'tick' : 'star') + '</span>' +
       '<span class="sh-sum-text"><b>' + esc(t(p.label)) + '</b> ' + esc(t(p.full)) + '</span></li>';
   }).join('');
   return '<div class="sh sh-over" id="sh"><ul class="sh-list">' + rows + '</ul>' +
@@ -5338,10 +5583,10 @@ function briefFieldHtml(session, question) {
     '<div class="sh-head"><span class="sh-idea" id="sh-idea">' + esc(ui('shootIdea').replace('{n}', String(bite.index + 1)).replace('{t}', String(total))) + '<span class="sh-idea-label"> · ' + esc(t(bite.point.label)) + '</span></span>' +
     '<span class="sh-level" id="sh-level">' + esc(ui('shootLevel').replace('{n}', String(bite.index + 1))) + '</span>' +
     '<span class="sh-count" id="sh-count">' + shot.pos + '/' + bite.tokens.length + '</span>' +
-    '<span class="sh-score" id="sh-score">★ ' + shot.score + ' ×' + TVTShooter.mult(shot.combo) + '</span>' +
-    '<span class="sh-hearts" id="sh-hearts" role="img" aria-label="' + esc(ui('shootHeartsLabel')) + '">' + esc(shooterHeartsText(shot)) + '</span></div>' +
+    '<span class="sh-score" id="sh-score">' + shot.score + ' ×' + TVTShooter.mult(shot.combo) + '</span>' +
+    '<span class="sh-hearts" id="sh-hearts" role="img" aria-label="' + esc(ui('shootHeartsLabel')) + '">' + shooterHeartsText(shot) + '</span></div>' +
     '<div class="sh-board' + (look ? ' is-look' : '') + '" id="sh-board">' + shooterBoardInner(bite, shot, look) + '</div>' +
-    '<div class="sh-field" id="sh-field"><div class="sh-ship" id="sh-ship" aria-hidden="true">🚀</div></div>' +
+    '<div class="sh-field" id="sh-field"><div class="sh-ship" id="sh-ship" aria-hidden="true">' + icon('rocket') + '</div></div>' +
     '<p class="sh-heard" id="sh-heard" aria-live="off">' + esc(ui('shootHeard')) + '</p>' +
     '<div class="sh-foot"><p class="sh-note" id="sh-note" role="status">' + esc(look ? ui('shootLook') : ui('shootPlay')) + '</p>' +
     '<button type="button" class="sh-go" id="sh-go" data-action="shoot-go"' + (look ? '' : ' hidden') + '>' + esc(ui('shootGo')) + '</button></div></div>';
@@ -5469,7 +5714,7 @@ function shooterPaintBoard(force) {
 
 function shooterPaintHearts() {
   var el = document.getElementById('sh-hearts');
-  if (el && SH) el.textContent = shooterHeartsText(SH.session.shot);
+  if (el && SH) el.innerHTML = shooterHeartsText(SH.session.shot);
 }
 
 function shooterShuffle(list) {
@@ -5514,7 +5759,8 @@ function shooterPlacePill(rock) {
     var textW = rg.getBoundingClientRect().width;
     var cs = getComputedStyle(el);
     var inner = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-    return el.getBoundingClientRect().width <= laneW - 6 + 0.5 && textW <= inner + 0.5;
+    /* 4px of slack: a Tamil weight that loads later draws the same word a little wider */
+    return el.getBoundingClientRect().width <= laneW - 6 + 0.5 && textW <= inner - 4;
   };
   var base = parseFloat(getComputedStyle(el).fontSize) || 14;
   for (var i = 0; i < 14 && !fits() && base > 10; i++) {
@@ -5530,6 +5776,11 @@ function shooterPlacePill(rock) {
 
 /* Screen size or orientation changed mid-game: lanes are recomputed from the new field width, the falling words
    keep their place as a share of the field height, so nothing is lost and nothing jumps to the rocket. */
+/* A font that arrives mid-game (Tamil weights load on first use) changes word widths: place the pills again. */
+if (typeof document !== 'undefined' && document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener('loadingdone', function () { if (typeof SH !== 'undefined' && SH && SH.field) shooterRelayout(); });
+}
+
 function shooterRelayout() {
   if (!SH || !SH.field || !SH.field.isConnected) return;
   var H = SH.field.clientHeight || 1;
@@ -5660,8 +5911,8 @@ function shooterSfx(kind) {
 }
 
 var SH_REDUCED = (function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } })();
-var SH_RIGHT_LINES = { 3: 'NICE! ✨', 5: 'GREAT! ⭐', 8: 'ON FIRE! 🔥', 12: 'UNSTOPPABLE! 🚀', 16: 'LEGEND! 👑' };
-var SH_WRONG_LINES = ['OOPS! 💔', 'NOT QUITE 💭', 'MISSED! ❌', 'TRY AGAIN 💪'];
+var SH_RIGHT_LINES = { 3: 'NICE!', 5: 'GREAT!', 8: 'ON FIRE!', 12: 'UNSTOPPABLE!', 16: 'LEGEND!' };
+var SH_WRONG_LINES = ['Oops!', 'Not quite', 'Missed', 'Try again'];
 
 function shooterTimed(el, ms) { setTimeout(function () { el.remove(); }, ms); }
 
@@ -5728,7 +5979,7 @@ function shooterFxRight(x, y) {
   shooterBurst(x, y);
   var line = SH_RIGHT_LINES[shot.streak];
   if (line) { shooterBang(line, '#7CFFB2', '34px'); shooterSfx('great'); }
-  else if (shot.streak > 16 && shot.streak % 4 === 0) { shooterBang(shot.streak + ' IN A ROW! 🔥', '#FFD86B', '32px'); shooterSfx('great'); }
+  else if (shot.streak > 16 && shot.streak % 4 === 0) { shooterBang(shot.streak + ' IN A ROW!', '#FFD86B', '32px'); shooterSfx('great'); }
 }
 
 /* wrong shot: red flash, ring, shards, the field shakes (StudyBuddy pbFxWrong) */
@@ -5774,7 +6025,7 @@ function shooterPaintScore() {
   var el = document.getElementById('sh-score');
   if (!el || !SH) return;
   var shot = SH.session.shot;
-  el.textContent = '★ ' + shot.score + ' ×' + TVTShooter.mult(shot.combo);
+  el.textContent = shot.score + ' ×' + TVTShooter.mult(shot.combo);
 }
 
 
@@ -5862,7 +6113,7 @@ function shooterOut() {
   shot.phase = 'out';
   shot.outs[point.id] = (shot.outs[point.id] || 0) + 1;
   shot.slow = true;
-  shooterBanner('💔 ' + ui('shootOut'), '#FF8FA3');
+  shooterBanner(ui('shootOut'), '#FF8FA3');
   shooterSfx('slip');
   var note = document.getElementById('sh-note');
   var shown = shot.outs[point.id] >= TVTShooter.OUT_REVEAL;
@@ -6555,7 +6806,7 @@ function blasterBurst(id, label) {
   for (n = 0; n < 14; n++) {
     var sp = document.createElement('div');
     sp.className = 'bl-spark' + (n % 3 === 0 ? ' is-star' : '');
-    sp.textContent = n % 3 === 0 ? '★' : '';
+    sp.textContent = '';
     sp.style.left = c.x + 'px';
     sp.style.top = c.y + 'px';
     sp.style.color = cols[n % 4];
@@ -6614,7 +6865,7 @@ function blasterHtml() {
     var state2 = target.gone ? ' is-gone' : (round.status === 'revealed' ? (target.right ? ' is-reveal' : ' is-dim') : '');
     if (round.status === 'correct' && target.right) state2 = ' is-pop';
     return '<button type="button" class="bl-star' + state2 + '" id="bl-' + esc(target.id) + '" data-action="blast" data-id="' + esc(target.id) + '" aria-label="' + esc(main) + '">' +
-      '<span class="bl-star-glyph" aria-hidden="true">★</span>' +
+      '<span class="bl-star-glyph" aria-hidden="true">' + icon('star') + '</span>' +
       '<span class="bl-star-text"><b>' + esc(main) + '</b>' + (sub && sub !== main ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
   }).join('');
   return '<section class="lesson blaster-screen">' +
@@ -6622,12 +6873,12 @@ function blasterHtml() {
     '<h1 class="bar-title gold">' + esc(ui('blaster')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="progress-row"><p class="step">' + esc(ui('blasterRound') + ' ' + (game.cursor + 1) + ' / ' + game.order.length) + '</p>' +
     '<div class="dots" aria-hidden="true">' + dots + '</div>' +
-    '<p class="bl-points"><span id="bl-score">' + game.score + '</span> ★</p></div>' +
+    '<p class="bl-points"><span id="bl-score">' + game.score + '</span> ' + icon('star') + '</p></div>' +
     '<div class="q-card bl-q"><p class="q-text">' + esc(t(q.prompt)) + '</p>' +
     '<button type="button" class="speak" data-action="replay" aria-label="' + esc(ui('repeatQuestion')) + '">' + icon('speaker') + '</button></div>' +
     '<div class="bl-clock-track" aria-hidden="true"><i id="bl-clock"></i></div>' +
     '<div class="bl-field" id="bl-field" style="--n:' + round.targets.length + '">' + stars +
-    '<div class="bl-ship" id="bl-ship" aria-hidden="true">🚀</div></div>' +
+    '<div class="bl-ship" id="bl-ship" aria-hidden="true">' + icon('rocket') + '</div></div>' +
     '<p class="bl-note' + (b.noteText ? ' is-on' : '') + '" id="bl-note" role="status">' + esc(b.noteText || ui('blasterSay')) + '</p>' +
     '<p class="bl-heard" id="bl-heard" hidden></p>' +
     noteHtml(b) +
@@ -6645,15 +6896,15 @@ function blasterEndHtml() {
   var sum = b.summary || TVTBlaster.summary(b.game);
   var tags = sum.results.map(function (item, index) {
     var ok = item.stars >= 2;
-    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? '★' : '·') + '</span>';
+    return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? icon('star') : '·') + '</span>';
   }).join('');
   return '<section class="hud-screen is-happy blaster-end">' +
     '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title gold">' + esc(ui('blasterDone')) + '</h1>' + langSwitchHtml() + '</header>' +
-    '<div class="bl-end-sky" aria-hidden="true"><span>★</span><span>✦</span><span>★</span><span>✧</span><span>★</span></div>' +
+    '<div class="bl-end-sky" aria-hidden="true">' + icon('star') + icon('sparkles') + icon('star') + icon('sparkles') + icon('star') + '</div>' +
     '<div class="score-card"><p class="end-score" id="bl-end-score">' + sum.score + '</p>' +
     '<p class="score-label">' + esc(ui('score')) + '</p>' +
-    (b.isNew ? '<p class="high">★ ' + esc(ui('newHigh')) + '</p>' : '') +
+    (b.isNew ? '<p class="high">' + icon('trophy') + ' ' + esc(ui('newHigh')) + '</p>' : '') +
     '<div class="star-row">' + starsHtml(sum.stars) + '</div>' +
     '<div class="stat-pills"><span class="stat-pill">' + esc(ui('blasterRight')) + ': ' + sum.correct + ' / ' + sum.total + '</span>' +
     '<span class="stat-pill">' + esc(ui('bestStreak')) + ': ' + (sum.bestStreak || 0) + '</span></div>' +
@@ -6948,6 +7199,7 @@ function viewHtml() {
 }
 
 function render() {
+  if (state.view !== 'home' && state.pickRec) stopVoicePick();
   if (state.holding || state.rec) stopListening();
   if (state.view !== 'gate' && state.tipTimer) {
     clearInterval(state.tipTimer);
@@ -7054,7 +7306,9 @@ function onClick(event) {
     return;
   }
   if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
-  if (action === 'choose-lesson') { chooseLesson(el.getAttribute('data-id')); return; }
+  if (action === 'choose-lesson') { stopVoicePick(); chooseLesson(el.getAttribute('data-id')); return; }
+  if (action === 'voice-pick') { voicePick(); return; }
+  if (action === 'continue') { continueLesson(el.getAttribute('data-id')); return; }
   if (action === 'start-section') { startSection(el.getAttribute('data-section')); return; }
   if (action === 'lesson-back') { lessonBack(); return; }
   if (action === 'pick-class') { pickClass(el.getAttribute('data-id')); return; }
