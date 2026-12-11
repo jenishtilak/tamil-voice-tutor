@@ -4207,3 +4207,44 @@ html:not([data-theme="dark"]) .ux-subjects, html:not([data-theme="dark"]) .ux-pr
 @media (max-width: 480px) {
   .ux-subjects .subj-card { min-height: 160px; }
 }
+
+/* ===== build s: loading screen and light-theme contrast fixes ===== */
+/* the loading title kept the old cream ink (#f2ede3) from the dark chalkboard style */
+html:not([data-theme="dark"]) .gate .gate-title { color: #1A1F22 !important; -webkit-text-fill-color: #1A1F22 !important; }
+html:not([data-theme="dark"]) .gate .gate-sub { color: #4A5258 !important; }
+html:not([data-theme="dark"]) .built-with, html:not([data-theme="dark"]) .built-with *, html:not([data-theme="dark"]) .fine { opacity: 1; color: #4A5258 !important; }
+/* flashcard: the card counter and the option letters were cream on a light card */
+html:not([data-theme="dark"]) .fc-frac { color: #4A5258; }
+html:not([data-theme="dark"]) .fc-opts li { background: #F1ECE1; color: #1A1F22; }
+html:not([data-theme="dark"]) .fc-opts b { background: #E4DFD3; color: #1A1F22; }
+/* subject tiles: percent chip and small labels reach 4.5:1 on every tile */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(0, 0, 0, 0.28); color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: rgba(26, 31, 34, 0.2); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta { color: #1A1F22; opacity: 1; }
+/* brand buttons: deeper coral is not used here; brand is teal. Make sure white ink sits on the deep brand fill */
+html:not([data-theme="dark"]) .ux-progress .ux-btn, html:not([data-theme="dark"]) .ux-home .ux-btn { background: var(--q-brand); color: #FFFFFF; }
+/* build s contrast fixes, continued */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: rgba(26, 31, 34, 0.28); color: #1A1F22; }
+html:not([data-theme="dark"]) .ux-home .hud-round.is-on { background: var(--acc); }
+html:not([data-theme="dark"]) .ux-home[data-accent="civics"] .hud-round.is-on,
+html:not([data-theme="dark"]) .ux-home:not([data-accent]) .hud-round.is-on { background: #B23F38; color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-home[data-accent="geography"] .hud-round.is-on { background: #0C6E56; color: #FFFFFF; }
+/* dark theme: small labels on the coral Civics tile, and coral kicker text on charcoal */
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-count,
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-meta { color: #1a1f22; }
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(26, 31, 34, 0.24); }
+html[data-theme="dark"] .ux-kicker { color: #ff7a85; }
+html[data-theme="dark"] .ux-subjects .ux-kicker { color: var(--q-yellow); }
+/* percent chip: solid chip so the number is always AA */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: #FFFFFF; color: #1A1F22; }
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: #1a1f22; color: #f3f5f6; }
+/* build s: toast and the Tamil-voice chip were dark-theme colours (light text on a light chip, dark text on a dark toast) */
+.toast { background: #1A1F22 !important; color: #F6F3EC !important; border-color: #1A1F22 !important; }
+html:not([data-theme="dark"]) .ux-chip { background: #FBF1D6; border-color: #C9A23A; color: #5C4400; }
+html:not([data-theme="dark"]) .ux-chip-x:hover, html:not([data-theme="dark"]) .ux-chip-t:hover { color: #1A1F22; }
+/* build s: the short "Loading" label (before the lesson data arrives) and the suit-up caption follow the theme */
+.su-loading .su-label { color: #7A5C06; }
+html[data-theme="dark"] .su-loading .su-label { color: #ffc93c; }
+html[data-theme="dark"] .su-root .su-label { color: #ffc93c; }

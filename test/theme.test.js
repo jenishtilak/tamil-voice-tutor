@@ -75,3 +75,64 @@ test('accents: Subjects uses the brand teal; the lesson list uses its subject co
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });
+
+/* Build s: the loading screen title kept the old cream ink and vanished on the light base. Check every visible
+   text on the loading screen (and the toast) against its real background, in both themes. */
+const auditContrast = () => {
+  const parse = (s) => { const m = String(s).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[,\s\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const over = (t, b) => { const a = t.a + b.a * (1 - t.a); return { r: (t.r * t.a + b.r * b.a * (1 - t.a)) / a, g: (t.g * t.a + b.g * b.a * (1 - t.a)) / a, b: (t.b * t.a + b.b * b.a * (1 - t.a)) / a, a }; };
+  const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const bgOf = (el) => {
+    const layers = [];
+    let n = el;
+    while (n && n.nodeType === 1) { const bc = parse(getComputedStyle(n).backgroundColor); if (bc && bc.a > 0) layers.push(bc); n = n.parentElement; }
+    layers.push({ r: 255, g: 255, b: 255, a: 1 });
+    let res = layers[layers.length - 1];
+    for (let i = layers.length - 2; i >= 0; i--) res = over(layers[i], res);
+    return res;
+  };
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('svg')) continue;
+    const txt = [...el.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent.trim()).join(' ').trim();
+    if (!txt) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden') continue;
+    let op = 1, n = el;
+    while (n && n.nodeType === 1) { op *= parseFloat(getComputedStyle(n).opacity); n = n.parentElement; }
+    if (op < 0.15) continue;
+    const bg = bgOf(el);
+    let fg = parse(cs.webkitTextFillColor && cs.webkitTextFillColor !== 'rgba(0, 0, 0, 0)' ? cs.webkitTextFillColor : cs.color);
+    fg = over({ ...fg, a: fg.a * op }, bg);
+    const fs = parseFloat(cs.fontSize), fw = parseInt(cs.fontWeight) || 400;
+    const need = fs >= 24 || (fs >= 18.66 && fw >= 700) ? 3 : 4.5;
+    const ratio = cr(fg, bg);
+    out.push({ text: txt.slice(0, 40), cls: String(el.className), ratio: +ratio.toFixed(2), need, ok: ratio >= need });
+  }
+  return out;
+};
+
+for (const [theme, q] of [['light', '?paced=1'], ['dark', '?paced=1&dark=1']]) {
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    test('loading screen text is AA-readable in the ' + theme + ' theme at ' + w + 'x' + h, { skip, timeout: 300000 }, async () => {
+      const s = await launch(w, h, q);
+      try {
+        const { page } = s;
+        assert.ok(await s.waitFor(() => !!document.getElementById('gate'), 30000), 'loading screen shows');
+        await sleep(1200);
+        const rows = await page.evaluate(auditContrast);
+        assert.ok(rows.some((r) => /gate-title/.test(r.cls)), 'the title is on screen: ' + JSON.stringify(rows.map((r) => r.text)));
+        const bad = rows.filter((r) => !r.ok);
+        assert.deepEqual(bad, [], 'low contrast: ' + JSON.stringify(bad));
+        await page.evaluate(() => toast('Saved'));
+        await sleep(300);
+        const t = (await page.evaluate(auditContrast)).find((r) => r.cls === 'toast');
+        if (t) assert.ok(t.ok, 'toast contrast ' + JSON.stringify(t));
+        assert.deepEqual(s.errors, []);
+      } finally { await s.close(); }
+    });
+  }
+}
