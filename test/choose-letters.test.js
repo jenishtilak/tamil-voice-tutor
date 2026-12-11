@@ -114,7 +114,10 @@ for (const lang of ['en', 'ta']) {
       const waitFor = async (fn, ms, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(50); } return false; };
       assert.ok(await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000), 'content loads');
       await page.evaluate((l) => { state.lang = l; chooseClass('c9'); state.view = 'home'; render(); chooseLesson('c9-ss-l4'); startLesson(); startSection('mcq'); }, lang);
-      assert.ok(await waitFor(() => state.view === 'tutor' && !!document.getElementById('opt-grid') && state.tutor.phase === 'ask', 40000), 'choose question opens');
+      assert.ok(await waitFor(() => state.view === 'tutor' && !!document.getElementById('fc') && state.tutor.phase === 'ask', 40000), 'choose card opens');
+      /* build j: a choose question is a deck card first; flip it to the quiz with the A-D buttons */
+      await page.evaluate(() => fcLaunch());
+      assert.ok(await waitFor(() => !!document.getElementById('opt-grid'), 5000), 'choose quiz opens');
       await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);
       await sleep(2500);
       const badges = await page.$$eval('.opt-badge', (els) => els.map((e) => e.textContent.trim()));

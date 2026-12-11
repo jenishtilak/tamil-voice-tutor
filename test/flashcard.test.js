@@ -159,7 +159,7 @@ test('study card: one big card with the question and the full answer, "Card 1 of
         fontA: parseFloat(getComputedStyle(document.getElementById('fc-a')).fontSize)
       };
     });
-    assert.equal(info.count, 'Card 1 of 3');
+    assert.equal(info.count, 'Card 23 of 25');
     assert.equal(info.q, briefs[0].prompt.en);
     assert.equal(info.a, briefs[0].answer.en.replace(/\s+/g, ' ').trim(), "StudyBuddy's full answer");
     assert.ok(info.listen && info.hints);
@@ -290,7 +290,7 @@ test('result: the missed words are highlighted on the card; Flip back to study, 
     assert.deepEqual(res.got.slice(2), ideaTwo, 'the whole second idea was remembered');
     assert.match(res.status, /missed/i);
     assert.deepEqual(res.buttons, ['Flip back to study', 'Try again', 'Next']);
-    assert.equal(res.count, 'Card 1 of 3');
+    assert.equal(res.count, 'Card 23 of 25');
     /* flip back to study */
     await h.page.click('[data-action="fc-study"]');
     assert.ok(await h.waitFor(() => state.tutor.fc.stage === 'study' && !!document.getElementById('fc-card'), 3000), 'back on the study card');

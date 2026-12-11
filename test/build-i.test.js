@@ -137,6 +137,8 @@ test('laptop 1280x800 is wider than the phone column; phone 390x844 keeps its wi
   const d = await open(1280, 800);
   try {
     await toSection(d, 'mcq', 'en');
+    await d.page.evaluate(() => { if (document.getElementById('fc')) fcLaunch(); });
+    await d.waitFor(() => !!document.getElementById('opt-grid'), 5000);
     const w = await d.page.$eval('#app', (el) => el.getBoundingClientRect().width);
     assert.ok(w >= 960, 'desktop shell width ' + w);
     const cols = await d.page.$eval('#opt-grid', (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);

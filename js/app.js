@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211j';
+    tag.src = 'js/whisper.js?v=vivamain-20261211k';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2743,9 +2743,13 @@ function startRecognizer(opts) {
       /* the flashcard: only "flip" / "ready" (or "next" on the result card) mean anything here */
       var cardHeard = rows.filter(function (row) { return !row.wasSpeaking; }).map(function (row) { return row.alternatives.join(' '); }).join(' ');
       if (state.tutorSpeaking) cardHeard = '';
-      fcHearVoice(cardHeard);
-      if (fcReading()) fcReadRows(rows);
-      return;
+      if (fcQuizFromFront(cardHeard)) {
+        /* fall through: the quiz is live now and hears this answer */
+      } else {
+        fcHearVoice(cardHeard);
+        if (fcReading()) fcReadRows(rows);
+        return;
+      }
     }
     /* the shooting game hears the answer's own words, which are often also in the question: the general
        echo filter must not swallow them. Rows heard while the tutor talks are still skipped in shooterHearRows. */
@@ -5323,7 +5327,7 @@ function tutorHtml() {
     hint = '<div class="hint-pop" id="hint-pop">' + icon('bulb') + '<span>' + esc(t(question.hint)) + '</span></div>';
   }
   var nextLabel = session.index + 1 >= total ? ui('recap') : ui('next');
-  var fcStudy = TVTExercise.isBrief(question) && !session.briefOver && fcStage(session) !== 'play';
+  var fcStudy = (TVTExercise.isBrief(question) && !session.briefOver && fcStage(session) !== 'play') || fcDeckOn(session, question);
   var debug = state.debug
     ? '<details class="debug-log"><summary>Debug</summary><pre id="stt-log" class="stt-log"></pre></details>'
     : '';
@@ -5349,7 +5353,7 @@ function tutorHtml() {
     choicesHtml(session, loc, question) +
     (TVTExercise.isOptionType(question) ? '' : typeHtml()) +
     '<div class="actions"><button type="button" class="hint-btn" data-action="hint">' + icon('bulb') + '<span>' + esc(ui('hint')) + '</span></button>' +
-    '<button type="button" class="linkish" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon(session.index + 1 >= total ? 'chevron' : 'skip') + '</button></div>' +
+    '<button type="button" class="linkish' + ((session.attempt || 0) >= 2 || (session.optTried || []).length >= 2 ? ' is-offer' : '') + '" data-action="next"><span>' + esc(nextLabel) + '</span>' + icon(session.index + 1 >= total ? 'chevron' : 'skip') + '</button></div>' +
     debug + '</section>';
 }
 
@@ -5722,6 +5726,28 @@ function shooterSummaryHtml(session, question) {
    back with the missed words highlighted. "Practice with hints" is the Revise-style
    shooter as before.
    ========================================================================== */
+/* Every question type is a deck card. The flip opens its game: fill-ups and choose -> quiz,
+   answer in brief -> the shooter, everything else (true/false, match) -> read-along. */
+function fcKind(question) {
+  if (!question) return 'read';
+  if (TVTExercise.isBrief(question)) return 'play';
+  if (question.type === 'mcq' || question.type === 'fill') return 'quiz';
+  return 'read';
+}
+function fcDeckOn(session, question) {
+  if (!session || !question || TVTExercise.isBrief(question)) return false;
+  var st = fcStage(session);
+  return session.phase === 'ask' && (st === 'study' || st === 'read');
+}
+/* the answer as read-along segments: brief = its key ideas, others = the answer (plus why, for true/false) */
+function fcSegments(question) {
+  if (TVTExercise.isBrief(question)) return question.keyPoints || [];
+  var acc = ((question.keyPoints || [])[0] || {}).accept || [];
+  var segs = [{ id: 'ans', label: question.answer, full: question.answer, accept: acc }];
+  if (question.explain) segs.push({ id: 'why', label: question.explain, full: question.explain, accept: [] });
+  return segs;
+}
+
 function fcStage(session) {
   return (session && session.fc && session.fc.stage) || 'study';
 }
@@ -5733,9 +5759,10 @@ function fcBriefs(session) {
 }
 
 function fcCardNumber(session, question) {
-  var list = fcBriefs(session);
-  var i = list.indexOf(question);
-  return { n: (i < 0 ? 0 : i) + 1, t: list.length || 1 };
+  var loc = locateLesson(session.lessonId);
+  var qs = loc ? tutorLesson(session, loc.lesson).questions : [];
+  var i = qs.indexOf(question);
+  return { n: (i < 0 ? 0 : i) + 1, t: qs.length || 1 };
 }
 
 /* words of the whole answer, idea by idea, each marked got / missed / unseen */
@@ -5785,8 +5812,8 @@ function fcFadeSetup() {
 }
 
 var FC_TXT = {
-  en: { tap: 'Tap to flip', read: 'Read the answer aloud', reveal: 'Show the answer', play: 'Play from memory', prev: 'Previous card', next: 'Next card', listen: 'Listen', seen: 'Answer seen' },
-  ta: { tap: 'திருப்ப தட்டவும்', read: 'விடையைச் சத்தமாகப் படியுங்கள்', reveal: 'விடையைக் காட்டு', play: 'நினைவிலிருந்து விளையாடு', prev: 'முந்தைய அட்டை', next: 'அடுத்த அட்டை', listen: 'கேளுங்கள்', seen: 'விடை பார்த்தாச்சு' }
+  en: { quiz: 'Flip to the quiz', readGo: 'Flip to read along', readDone: 'Done · next card', readAll: 'Well read!', tap: 'Tap to flip', read: 'Read the answer aloud', reveal: 'Show the answer', play: 'Play from memory', prev: 'Previous card', next: 'Next card', listen: 'Listen', seen: 'Answer seen' },
+  ta: { quiz: 'வினாடி வினாவுக்குத் திருப்பு', readGo: 'சேர்ந்து படிக்கத் திருப்பு', readDone: 'முடிந்தது · அடுத்த அட்டை', readAll: 'நன்றாகப் படித்தீர்கள்!', tap: 'திருப்ப தட்டவும்', read: 'விடையைச் சத்தமாகப் படியுங்கள்', reveal: 'விடையைக் காட்டு', play: 'நினைவிலிருந்து விளையாடு', prev: 'முந்தைய அட்டை', next: 'அடுத்த அட்டை', listen: 'கேளுங்கள்', seen: 'விடை பார்த்தாச்சு' }
 };
 function fcTxt(key) { return FC_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
 
@@ -5795,7 +5822,7 @@ function fcReadWordsHtml(session, question, markMissed) {
   var b = session.brief || {};
   var mem = session.fc && session.fc.mem;
   var n = 0;
-  return (question.keyPoints || []).map(function (p) {
+  return fcSegments(question).map(function (p) {
     var toks = TVTShooter.tokens(t(p.full));
     var done = (b.hit || []).indexOf(p.id) >= 0;
     var best = mem && mem[p.id] ? mem[p.id] : 0;
@@ -5808,6 +5835,26 @@ function fcReadWordsHtml(session, question, markMissed) {
   }).join(' ');
 }
 
+/* the front: only the question. Choose shows A-D, true/false shows True and False, a fill-up shows its blank as a line */
+function fcFrontHtml(question) {
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var text = t(question.prompt);
+  var q;
+  if (question.type === 'fill' || /_{2,}/.test(text)) {
+    q = text.split(/_{2,}/).map(esc).join('<span class="fc-blank" aria-label="' + esc(lang === 'en' ? 'blank' : 'கோடிட்ட இடம்') + '"></span>');
+  } else {
+    q = esc(text);
+  }
+  var opts = '';
+  if (question.type === 'mcq' || question.type === 'tf') {
+    opts = '<ol class="fc-opts' + (question.type === 'tf' ? ' is-tf' : '') + '">' + (question.options || []).map(function (o, i) {
+      var badge = question.type === 'tf' ? (lang === 'en' ? (i === 0 ? 'T' : 'F') : (i === 0 ? 'ச' : 'த')) : TVTExercise.letterOf(i, lang);
+      return '<li><b aria-hidden="true">' + esc(badge) + '</b><span>' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  return '<div class="fc-front-in"><p class="fc-q">' + q + '</p>' + opts + '</div>';
+}
+
 function flashcardHtml(session, question) {
   var fc = session.fc;
   var result = fc.stage === 'result';
@@ -5816,11 +5863,11 @@ function flashcardHtml(session, question) {
   var num = fcCardNumber(session, question);
   var pct = Math.round(num.n / num.t * 100);
   var missed = result ? fcMissedCount(session, question) : 0;
-  var flipAttr = result ? '' : ' data-action="fc-turn"';
+  var flipAttr = result || fc.stage === 'read' ? '' : ' data-action="fc-turn"';
   var listen = '<button type="button" class="fc-listen" data-action="fc-listen" aria-label="' + esc(ui('fcListen')) + '" title="' + esc(ui('fcListen')) + '">' + icon('speaker') + '</button>';
   var front = '<div class="fc-face fc-front" aria-hidden="' + (back ? 'true' : 'false') + '">' +
     '<div class="fc-head"><p class="fc-kicker">' + esc(ui('fcQuestion')) + '</p>' + listen + '</div>' +
-    '<div class="fc-front-body"><p class="fc-q">' + esc(t(question.prompt)) + '</p></div>' +
+    '<div class="fc-front-body">' + fcFrontHtml(question) + '</div>' +
     '<p class="fc-tap">' + icon('hand') + '<span>' + esc(fcTxt('tap')) + '</span></p></div>';
   var backFace = '<div class="fc-face fc-back" aria-hidden="' + (back ? 'false' : 'true') + '">' +
     '<div class="fc-head"><p class="fc-kicker">' + esc(result ? ui('fcResultTitle') : ui('fcAnswer')) + '</p>' + listen + '</div>' +
@@ -5830,7 +5877,15 @@ function flashcardHtml(session, question) {
       : '<p class="fc-read" id="fc-read" role="status">' + esc(fcTxt('read')) + ' <b id="fc-read-n"></b></p>') +
     '</div>';
   var actions;
-  if (result) {
+  var brief = TVTExercise.isBrief(question);
+  var kind = fcKind(question);
+  var reading = fc.stage === 'read';
+  if (!brief) {
+    var go = '<button type="button" class="fc-btn fc-primary fc-flip" data-action="fc-launch">' + icon(kind === 'quiz' ? 'play' : 'book') + '<span>' + esc(fcTxt(kind === 'quiz' ? 'quiz' : 'readGo')) + '</span></button>';
+    var eye = '<button type="button" class="fc-eye" data-action="fc-reveal" aria-label="' + esc(fcTxt('reveal')) + '" title="' + esc(fcTxt('reveal')) + '">' + icon('eye') + '</button>';
+    if (reading) actions = '<button type="button" class="fc-btn fc-primary" data-action="fc-readdone">' + esc(fcTxt('readDone')) + '</button>';
+    else actions = (back ? '' : eye) + go;
+  } else if (result) {
     actions = '<button type="button" class="fc-btn fc-secondary" data-action="fc-study">' + esc(ui('fcBack')) + '</button>' +
       '<button type="button" class="fc-btn fc-secondary" data-action="fc-again">' + esc(ui('fcAgain')) + '</button>' +
       '<button type="button" class="fc-btn fc-primary" data-action="fc-next">' + esc(ui('fcNext')) + '</button>';
@@ -5845,7 +5900,7 @@ function flashcardHtml(session, question) {
   var navNext = num.t > 1 && !result
     ? '<button type="button" class="fc-nav" data-action="fc-nextcard" aria-label="' + esc(fcTxt('next')) + '"' + (num.n >= num.t ? ' disabled' : '') + '>' + icon('chevron') + '</button>'
     : '';
-  return '<div class="fc' + (result ? ' is-result' : '') + (back ? ' is-back' : ' is-front') + (fc.flipIn ? ' flip-in' : '') + '" id="fc">' +
+  return '<div class="fc fc-t-' + esc(question.type) + (fc.stage === 'read' ? ' is-reading' : '') + (result ? ' is-result' : '') + (back ? ' is-back' : ' is-front') + (fc.flipIn ? ' flip-in' : '') + '" id="fc">' +
     '<div class="fc-top"><span class="fc-count" id="fc-count">' + esc(ui('fcCard').replace('{n}', String(num.n)).replace('{t}', String(num.t))) + '</span>' +
     '<span class="fc-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' +
     '<span class="fc-frac" aria-hidden="true">' + num.n + '/' + num.t + '</span></div>' +
@@ -5853,7 +5908,7 @@ function flashcardHtml(session, question) {
     '<div class="fc-card' + (back ? ' is-back' : '') + (fc.turnAnim ? ' is-turning' : '') + '" id="fc-card"' + flipAttr + ' tabindex="0" role="button" aria-label="' + esc(back ? ui('fcQuestion') : ui('fcAnswer')) + '">' +
     front + backFace + '</div></div>' +
     '<div class="fc-actions">' + nav + '<div class="fc-main-action">' + actions + '</div>' + navNext + '</div>' +
-    (result ? '' : '<button type="button" class="fc-link" data-action="fc-hints">' + esc(ui('fcHints')) + '</button>') +
+    (result || !brief ? '' : '<button type="button" class="fc-link" data-action="fc-hints">' + esc(ui('fcHints')) + '</button>') +
     '</div>';
 }
 
@@ -5861,6 +5916,8 @@ function flashcardHtml(session, question) {
 function fcTurn(showBack) {
   var session = state.tutor;
   if (!session || !fcLive() || fcStage(session) !== 'study') return;
+  var tq = activeQuestion();
+  if (tq && !TVTExercise.isBrief(tq) && showBack == null) { fcLaunch(); return; }
   var fc = fcEnsure(session);
   var want = showBack == null ? !fc.back : !!showBack;
   if (!!fc.back === want) return;
@@ -5878,6 +5935,7 @@ function fcGoCard(delta) {
   var session = state.tutor;
   var question = activeQuestion();
   if (!session || !question || !fcLive() || fcStage(session) === 'result') return;
+  if (!TVTExercise.isBrief(question)) { fcStep(delta); return; }
   var list = fcBriefs(session);
   var here = list.indexOf(question);
   var target = list[here + delta];
@@ -5900,7 +5958,7 @@ function fcGoCard(delta) {
 /* ---- Read-along on the answer side: spoken words light up, like StudyBuddy's Read aloud ---- */
 function fcReadTokens(question) {
   var out = [];
-  (question.keyPoints || []).forEach(function (p) {
+  fcSegments(question).forEach(function (p) {
     TVTShooter.tokens(t(p.full)).forEach(function (tk) { out.push({ w: tk.w, point: p }); });
   });
   return out;
@@ -5910,7 +5968,7 @@ function fcReading() {
   var session = state.tutor;
   if (!fcLive() || !session) return false;
   var st = fcStage(session);
-  return st === 'study' && !!session.fc.back;
+  return (st === 'study' && !!session.fc.back) || st === 'read';
 }
 
 function fcReadPaint() {
@@ -5974,6 +6032,12 @@ function fcReadFeed(text, key, isFinal, alts) {
   }
   if (isFinal) delete r.cur[key];
   fcReadPaint();
+  if (fcStage(session) === 'read' && words.length && Object.keys(r.lit).length >= words.length && !r.doneAt) {
+    r.doneAt = Date.now();
+    var note = document.getElementById('fc-read');
+    if (note) note.textContent = fcTxt('readAll');
+    setTimeout(function () { if (state.tutor === session && activeQuestion() === question) fcReadDone(); }, 900);
+  }
 }
 
 function fcReadRows(rows) {
@@ -6050,7 +6114,8 @@ function fcLive() {
   var session = state.tutor;
   if (state.view !== 'tutor' || !session || session.phase !== 'ask' || session.briefOver) return false;
   var q = activeQuestion();
-  if (!q || !TVTExercise.isBrief(q) || !document.getElementById('fc')) return false;
+  if (!q || !document.getElementById('fc')) return false;
+  if (!TVTExercise.isBrief(q)) return fcDeckOn(session, q);
   return fcStage(session) !== 'play';
 }
 
@@ -6074,10 +6139,115 @@ function fcWatch() {
 function fcHearVoice(text) {
   if (!fcLive()) return false;
   var stage = fcStage(state.tutor);
+  var q = activeQuestion();
+  if (q && !TVTExercise.isBrief(q) && stage === 'study' && fcHeardFlip(text)) { fcLaunch(); return true; }
   if (stage === 'study' && !state.tutor.fc.back && fcHeardFlip(text)) { fcTurn(true); return true; }
   if (stage === 'study' && state.tutor.fc.back) { fcReadFeed(text, 'whole' + Date.now(), true, null); return true; }
   if (stage === 'result' && /\bnext\b|அடுத்து/i.test(String(text || ''))) { fcNext(); return true; }
   return true;
+}
+
+/* next card = skip this one (it counts as not answered); previous card = do the last one again */
+function fcStep(delta) {
+  var session = state.tutor;
+  if (!session) return;
+  if (delta > 0) { onNext(); return; }
+  if (session.index <= 0) return;
+  if (state.tutorSpeaking) { state.speakGen += 1; TVTSpeech.cancel(); state.tutorSpeaking = false; }
+  stopListening();
+  session.results.length = Math.min(session.results.length, session.index - 1);
+  session.index = session.results.length;
+  session.attempt = 0;
+  session.explained = false;
+  session.matchedIds = [];
+  session.hintUsed = false;
+  session.hintOpen = false;
+  session.phase = 'ask';
+  session.last = null;
+  session.note = '';
+  askCurrentQuestion();
+}
+
+/* flip a deck card into its game */
+function fcLaunch() {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question || session.phase !== 'ask') return;
+  if (TVTExercise.isBrief(question)) { fcFlipToPlay('memory'); return; }
+  var fc = fcEnsure(session);
+  if (state.tutorSpeaking) { state.speakGen += 1; TVTSpeech.cancel(); state.tutorSpeaking = false; state.prearmed = false; }
+  if (fcKind(question) === 'quiz') {
+    fc.stage = 'quiz';
+    fc.back = false;
+    render();
+    fcQuizMicSoon(0);
+    return;
+  }
+  fc.stage = 'read';
+  fc.back = true;
+  fc.seen = true;
+  fc.read = { lit: {}, cur: {} };
+  fc.turnAnim = !SH_REDUCED;
+  render();
+  setTimeout(function () { if (state.tutor && state.tutor.fc) state.tutor.fc.turnAnim = false; }, 600);
+  fcMicSoon();
+}
+
+/* the question was read on the card: open the mic for the quiz straight away */
+function fcQuizMicSoon(tries) {
+  setTimeout(function () {
+    var session = state.tutor;
+    if (state.view !== 'tutor' || !session || fcStage(session) !== 'quiz' || session.phase !== 'ask') return;
+    if (state.recRunning && !state.holding && !state.tutorSpeaking && tries < 12) { fcQuizMicSoon(tries + 1); return; }
+    if (state.tutorSpeaking || state.holding || state.recRunning || state.busy || state.capture || state.starting) return;
+    state.userDone = false;
+    openMicOrPulse({});
+  }, tries ? 100 : 300);
+}
+
+/* an answer said on the front of a quiz card (not "flip"): turn the card into the quiz in place, without a
+   re-render (that would drop the recognizer mid-word), so this same result is graded at once */
+function fcQuizFromFront(text) {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question || TVTExercise.isBrief(question) || fcStage(session) !== 'study') return false;
+  if (!String(text || '').trim() || fcHeardFlip(text)) return false;
+  /* true/false and match cards flip to read-along, but a spoken option is still taken as the answer */
+  if (fcKind(question) !== 'quiz') {
+    var m = null;
+    try { m = TVTExercise.matchOption(question, text); } catch (err) { m = null; }
+    if (!m || m.index < 0) return false;
+  }
+  var fc = fcEnsure(session);
+  fc.stage = 'quiz';
+  fc.back = false;
+  fc.quiet = true;
+  var sec = document.querySelector('.lesson.is-study');
+  if (sec) sec.classList.remove('is-study');
+  var cue = document.querySelector('.q-row.is-cue');
+  if (cue) cue.classList.remove('is-cue');
+  var qt = document.querySelector('.q-row .q-text');
+  if (qt) qt.textContent = t(question.prompt);
+  var card = document.getElementById('fc');
+  if (card) {
+    var holder = document.createElement('div');
+    holder.innerHTML = exerciseHtml(session, question);
+    while (holder.firstChild) card.parentNode.insertBefore(holder.firstChild, card);
+    card.parentNode.removeChild(card);
+  }
+  return true;
+}
+
+/* read-along finished (or Done): this card counts as studied with the answer shown, then the next card */
+function fcReadDone() {
+  var session = state.tutor;
+  var question = activeQuestion();
+  if (!session || !question || fcStage(session) !== 'read') return;
+  if (session.results.length === session.index) {
+    session.results.push({ stars: 1, raw: '', read: true, matchedIds: [], missedIds: ['ans'] });
+  }
+  session.fc.stage = 'study';
+  onNext();
 }
 
 /* the deck card flipped into its game (shooter now; quiz / read-along for the other types) */
@@ -6219,6 +6389,7 @@ function briefFieldHtml(session, question) {
 }
 
 function exerciseHtml(session, question) {
+  if (fcDeckOn(session, question)) { fcEnsure(session); return flashcardHtml(session, question); }
   if (TVTExercise.isOptionType(question)) return optionsHtml(session, question);
   if (TVTExercise.isBrief(question)) return briefFieldHtml(session, question);
   return '';
@@ -7973,6 +8144,8 @@ function onClick(event) {
   if (action === 'pick-option') { pickOption(Number(el.getAttribute('data-i'))); return; }
   if (action === 'shoot-go') { shooterGoTap(); return; }
   if (action === 'fc-flip') { fcFlipToPlay('memory'); return; }
+  if (action === 'fc-launch') { fcLaunch(); return; }
+  if (action === 'fc-readdone') { fcReadDone(); return; }
   if (action === 'fc-turn') { if (state.fcSwiped && Date.now() - state.fcSwiped < 400) return; fcTurn(); return; }
   if (action === 'fc-reveal') { fcTurn(true); return; }
   if (action === 'fc-prev') { fcGoCard(-1); return; }
