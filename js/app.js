@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211k';
+    tag.src = 'js/whisper.js?v=vivamain-20261211l';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4990,8 +4990,8 @@ var SUBJECTS = [
   { id: 'Economics', icon: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
 ];
 var SUBJ_TXT = {
-  en: { ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
-  ta: { ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
+  en: { ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
+  ta: { ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
 };
 function subjTxt(key) { return SUBJ_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
 function subjName(s) { return state.lang === 'en' ? s.en : s.ta; }
@@ -5073,7 +5073,8 @@ function subjectsHtml() {
     '<div class="subj-grid">' + cards + '</div>' +
     '<div class="subj-voice"><button type="button" class="subj-mic" id="subj-mic" data-action="subj-mic" aria-label="' + esc(subjTxt('mic')) + '">' + icon('mic') + '</button>' +
     '<p class="subj-say" id="subj-say" role="status" aria-live="polite">' + esc(state.subjSay || subjTxt('idle')) + '</p></div>' +
-    '<button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
+    '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
+    '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button></div>' +
     '</section>';
 }
 
@@ -5096,11 +5097,13 @@ function showSubjects() {
   state.sheet = null;
   state.subjSay = '';
   render();
+  if (!state.gesture) state.subjSay = subjTxt('calm');
+  setSubjSay(state.subjSay || subjTxt('idle'), state.gesture ? '' : 'soft');
   setTimeout(function () {
     var h = document.getElementById('subj-title');
     if (h && state.view === 'subjects') { try { h.focus({ preventScroll: true }); } catch (err) { /* old */ } }
   }, 0);
-  /* wait for the suit-up intro to finish so the question is not spoken over it */
+  if (!state.gesture) { setSubjSay(subjTxt('calm'), 'soft'); return; }
   var gen = (state.subjGen = (state.subjGen || 0) + 1);
   var waited = 0;
   (function wait() {
@@ -7863,7 +7866,6 @@ function gateHtml() {
     '</div>' +
     '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
     '<div class="gate-actions">' +
-    '<button type="button" class="go" id="gate-start" data-action="gate-start"' + (ready ? '' : ' hidden') + '>' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
     '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>' + esc(ui('startTyping')) + '</button>' +
     '</div>' + builtWithHtml() + '</section>';
 }
@@ -7904,8 +7906,7 @@ function paintGate() {
   noteStageSounds(bars, ready);
   var pctEl = document.getElementById('gate-pct');
   if (pctEl) pctEl.textContent = overall + '%';
-  var start = document.getElementById('gate-start');
-  if (start) start.hidden = !ready;
+  gateMaybeEnter();
   var typing = document.getElementById('gate-type');
   if (typing) typing.hidden = !(state.allowTypingStart || state.gateRetry);
 }
@@ -7927,42 +7928,34 @@ function playSuitUp() {
   } catch (err) { /* the intro must never stop a lesson */ }
 }
 
-function gateStart() {
-  prepareDesktopVoice();
+/* No Start gate: when the loading checklist is done the app opens the Subjects screen by itself, silently
+   (Chrome needs a tap before text to speech and the mic may run; the first tap on Subjects unlocks both). */
+function gateMaybeEnter() {
+  if (state.view !== 'gate' || state.gateEntering) return;
   if (!(whisperLib() && whisperLib().isReady())) return;
-  var startBtn = document.getElementById('gate-start');
-  if (startBtn) {
-    startBtn.classList.add('is-press');
-    try { startBtn.blur(); } catch (err) { /* visual only */ }
-  }
-  playSuitUp();
-  /* After the intro, open the class and lesson selection; the lesson starts
-     when the child presses Start there. */
-  var go = function () {
-    showSubjects();
-  };
+  state.gateEntering = true;
   state.greeted = true;
-  if (isDesktop()) requestMicPermission();
-  /* Let the intro cover the gate (already dimmed) before swapping views,
-     so the Start press does not jump or flash the next screen. */
-  setTimeout(go, 180);
+  /* let the finished checklist show for a moment */
+  setTimeout(function () { if (state.view === 'gate') showSubjects(); }, 700);
 }
 
-function gateType() {
-  prepareDesktopVoice();
-  var typeBtn = document.getElementById('gate-type');
-  if (typeBtn) {
-    typeBtn.classList.add('is-press');
-    try { typeBtn.blur(); } catch (err) { /* visual only */ }
-  }
-  playSuitUp();
+/* the first tap on Subjects (a card, the mic or anywhere else): audio and the mic are allowed from now on */
+function unlockVoice() {
+  if (state.gesture) return;
+  state.gesture = true;
+  try { prepareDesktopVoice(); } catch (err) { /* decoration of the permission flow only */ }
+  try { TVTSpeech.prime(); } catch (err) { /* no speech engine */ }
+  if (isDesktop()) requestMicPermission();
+}
+
+/* Type mode: a small link on Subjects. No mic on this screen; the lesson screens still offer voice when it is ready. */
+function subjType() {
+  unlockVoice();
+  subjStopVoice();
+  state.subjAsked = true;
   state.typingUntilVoice = true;
   if (whisperLib() && whisperLib().deferBenchmark) whisperLib().deferBenchmark();
-  state.greeted = true;
-  if (isDesktop()) requestMicPermission();
-  setTimeout(function () {
-    showSubjects();
-  }, 180);
+  setSubjSay(subjTxt('typing'), 'soft');
 }
 
 function greetThen(next) {
@@ -8027,6 +8020,7 @@ function render() {
 
 function afterRender() {
   navSync();
+  if (state.view === 'gate') gateMaybeEnter();
   paintTimer();
   paintEar();
   showVoiceBanner();
@@ -8095,6 +8089,14 @@ function onTypeSubmit(event) {
 function onClick(event) {
   if (event.target.closest('a[data-wa]')) { shareSummary(); return; }
   var el = event.target.closest('[data-action]');
+  if (state.view === 'subjects' && !state.gesture) {
+    var first = el && el.getAttribute('data-action');
+    if (first !== 'lang' && first !== 'subj-type') {
+      unlockVoice();
+      /* a tap anywhere on the screen (not a card) wakes the voice: heading spoken once, then the mic */
+      if (first !== 'choose-subject' && first !== 'subj-other') { subjVoiceStart(!state.subjAsked); if (first === 'subj-mic') return; }
+    }
+  }
   if (!el) return;
   var action = el.getAttribute('data-action');
   if (action === 'lang') { setLang(el.getAttribute('data-lang')); return; }
@@ -8110,6 +8112,7 @@ function onClick(event) {
   if (action === 'voice-pick') { voicePick(); return; }
   if (action === 'choose-subject') { chooseSubject(el.getAttribute('data-part')); return; }
   if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
+  if (action === 'subj-type') { subjType(); return; }
   if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
   if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }
   if (action === 'continue') { continueLesson(el.getAttribute('data-id')); return; }
@@ -8159,8 +8162,7 @@ function onClick(event) {
   }
   if (action === 'fc-next') { fcNext(); return; }
   if (action === 'fc-listen') { if (state.tutor && activeQuestion()) fcListenAloud(state.tutor, activeQuestion()); return; }
-  if (action === 'gate-start') { gateStart(); return; }
-  if (action === 'gate-type') { gateType(); return; }
+  if (action === 'gate-type') { state.view = 'gate'; state.gateEntering = true; state.greeted = true; showSubjects(); subjType(); return; }
   if (action === 'dismiss-voice') { state.voiceNoteDismissed = true; showVoiceBanner(); var banner = document.getElementById('voice-banner'); if (banner) banner.remove(); return; }
   if (action === 'play-summary') { event.preventDefault(); playSummary(); return; }
   if (action === 'play-again') { playAgain(); return; }

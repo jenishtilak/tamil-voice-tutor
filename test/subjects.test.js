@@ -39,6 +39,14 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
       assert.equal(info.title, lang === 'en' ? 'Which subject do you want to study?' : 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?');
       const rows = new Set(info.cards.map((c) => c.top)).size;
       assert.equal(rows, w < 1024 ? 2 : 1, 'layout rows ' + JSON.stringify(info.cards));
+      /* no Start gate: silent until the first tap, with a calm hint */
+      assert.equal(await page.evaluate(() => !!document.getElementById('gate-start')), false, 'no Start button');
+      assert.equal((await page.evaluate(() => (window.__said || []).length)), 0, 'nothing spoken before a tap');
+      assert.equal(await page.evaluate(() => !!state.subjRec), false, 'mic is not opened before a tap');
+      assert.match(await page.evaluate(() => document.getElementById('subj-say').textContent), lang === 'en' ? /Tap a subject, or the mic to talk/ : /தட்டுங்கள்/);
+      assert.equal(await page.evaluate(() => !!document.querySelector('[data-action="subj-type"]')), true, 'Type mode stays reachable');
+      /* the first tap (the mic) unlocks audio and the mic */
+      await s.click('#subj-mic');
       /* spoken once, gently */
       assert.ok(await s.waitFor(() => (window.__said || []).filter((t) => /Which subject|எந்தப் பாடத்தை/.test(t)).length === 1, 8000), 'heading spoken');
       assert.ok(await s.waitFor(() => !!state.subjRec, 8000), 'mic listens');
@@ -87,6 +95,7 @@ test('a part with no lessons shows a disabled Coming soon card and is not offere
   try {
     const { page } = s;
     await s.gate();
+    await s.click('#subj-mic');
     await page.evaluate(() => { state.lang = 'en'; const ss = state.content.classes.find((c) => c.id === 'c9').subjects[0]; ss.lessons = ss.lessons.filter((l) => l.part !== 'Economics'); render(); });
     const card = await page.evaluate(() => { const c = document.querySelector('.subj-card[data-part="Economics"]'); return { dis: c.disabled, text: c.textContent }; });
     assert.equal(card.dis, true);
@@ -98,6 +107,24 @@ test('a part with no lessons shows a disabled Coming soon card and is not offere
     assert.equal(await page.evaluate(() => state.view), 'subjects');
     await s.click('.subj-card[data-part="Economics"]');
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'disabled card does nothing');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});
+
+test('no Start gate: the loading checklist hands over to Subjects; a card tap works as the very first tap; Type mode keeps the mic off', { skip, timeout: 300000 }, async () => {
+  const s = await launch(390, 844);
+  try {
+    const { page } = s;
+    await s.gate();
+    assert.equal(await page.evaluate(() => state.gesture || false), false);
+    await s.click('.subj-card[data-part="History"]');
+    assert.ok(await s.waitFor(() => state.view === 'home' && state.part === 'History', 5000), 'first tap on a card opens History');
+    assert.equal(await page.evaluate(() => state.gesture), true, 'the tap unlocked audio');
+    await s.click('.part-back');
+    assert.ok(await s.waitFor(() => state.view === 'subjects', 5000));
+    await s.click('[data-action="subj-type"]');
+    assert.equal(await page.evaluate(() => !!state.subjRec), false);
+    assert.match(await page.evaluate(() => document.getElementById('subj-say').textContent), /Typing mode/);
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });

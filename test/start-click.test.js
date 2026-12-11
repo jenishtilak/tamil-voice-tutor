@@ -54,7 +54,6 @@ async function run(width, height) {
       await sleep(700);
       return box;
     };
-    await clickReal('#gate-start');
     await waitFor(() => state.view === 'subjects', 60000);
     /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
     await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);

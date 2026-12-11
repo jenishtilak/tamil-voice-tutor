@@ -90,7 +90,6 @@ async function demoPath(width, height) {
       const c = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
       await page.mouse.click(c[0], c[1]); await sleep(700);
     };
-    await click('#gate-start');
     await waitFor(() => state.view === 'subjects', 60000);
     /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
     await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);

@@ -76,7 +76,6 @@ async function session() {
   const click = async (sel) => { const h = await page.$(sel); if (!h) { await browser.close(); server.close(); throw new Error(sel + ' not found'); } const b = await h.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(500); };
   await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
   await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return true; } }, 180000);
-  await click('#gate-start');
   await waitFor(() => state.view === 'subjects', 60000);
   /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
   await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);

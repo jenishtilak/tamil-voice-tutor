@@ -71,9 +71,8 @@ async function launch(width, height) {
   const gate = async () => {
     await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
     await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return true; } }, 180000);
-    await click('#gate-start');
+    /* build j+: no Start gate; the loading checklist hands over to Subjects by itself, silently */
     await waitFor(() => state.view === 'subjects', 60000);
-    await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);
   };
   return { page, errors, waitFor, click, say, gate, close: async () => { await browser.close(); server.close(); } };
 }

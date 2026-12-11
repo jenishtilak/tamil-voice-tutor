@@ -3790,3 +3790,5 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
 .lesson .linkish.is-offer svg { color: #fff !important; }
 @media (min-width: 1024px) { .fc-opts { grid-template-columns: 1fr 1fr; } }
 
+.subj-links { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.subj-say[data-mode="soft"] { color: var(--on-dark-2); }

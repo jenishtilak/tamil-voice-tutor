@@ -98,7 +98,6 @@ async function open(width, height) {
   };
   await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
   await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return true; } }, 180000);
-  await click('#gate-start');
   await waitFor(() => state.view === 'subjects', 60000);
   /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
   await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);

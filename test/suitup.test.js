@@ -196,13 +196,14 @@ test('loading markup reuses the reactor and scan line', function () {
 test('wiring: Start taps play the intro, the intro never gates the lesson, scripts are loaded', function () {
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  assert.match(app, /function gateStart\(\) \{[\s\S]*?playSuitUp\(\);[\s\S]*?setTimeout\(go, 180\)/);
-  assert.match(app, /function gateType\(\) \{[\s\S]*?playSuitUp\(\);[\s\S]*?startLesson\(\);/);
+  /* build j+: there is no Start gate any more, so the intro is not started on load (no sound before a tap) */
+  assert.match(app, /function gateMaybeEnter\(\) \{[\s\S]*?showSubjects\(\)/);
+  assert.match(app, /function playSuitUp\(\) \{/);
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=vivamain-20261211k/);
-  assert.match(html, /js\/miclevel\.js\?v=vivamain-20261211k/);
+  assert.match(html, /js\/suitup\.js\?v=vivamain-20261211l/);
+  assert.match(html, /js\/miclevel\.js\?v=vivamain-20261211l/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 

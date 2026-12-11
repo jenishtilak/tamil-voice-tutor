@@ -14,28 +14,19 @@ function body(name) {
   return app.slice(start, app.indexOf('\n}\n', start) + 3);
 }
 
-test('Start on the ready screen plays the suit-up intro, then shows the Subjects screen', function () {
-  const gs = body('gateStart');
-  assert.match(gs, /if \(!\(whisperLib\(\) && whisperLib\(\)\.isReady\(\)\)\) return;/);
-  assert.match(gs, /playSuitUp\(\);/);
-  assert.match(gs, /setTimeout\(go, 180\)/);
-  const go = gs.slice(gs.indexOf('var go = function ()'), gs.indexOf('state.greeted = true'));
-  /* build j: the Subjects screen comes first */
-  assert.match(go, /showSubjects\(\);/);
-  assert.doesNotMatch(go, /startLesson\(/);
+test('no Start gate: when loading is ready the app opens Subjects by itself, silently', function () {
+  const gs = body('gateMaybeEnter');
+  assert.match(gs, /whisperLib\(\)\.isReady\(\)/);
+  assert.match(gs, /showSubjects\(\);/);
+  assert.doesNotMatch(gs, /startLesson\(|speak|say\(/);
+  assert.doesNotMatch(body('gateHtml'), /id="gate-start"/);
+  assert.match(body('gateHtml'), /id="gate-type"/, 'a slow network still offers the Type way in');
 });
 
-test('Start with typing plays the intro, then shows the Subjects screen', function () {
-  const gt = body('gateType');
-  assert.match(gt, /playSuitUp\(\);/);
-  assert.match(gt, /state\.typingUntilVoice = true;/);
-  assert.match(gt, /showSubjects\(\);/);
-  assert.doesNotMatch(gt, /startLesson\(/);
-});
-
-test('the first tap still unlocks audio and asks for the mic on desktop', function () {
-  assert.match(body('gateStart'), /prepareDesktopVoice\(\);/);
-  assert.match(body('gateStart'), /if \(isDesktop\(\)\) requestMicPermission\(\);/);
+test('the first tap on Subjects still unlocks audio and asks for the mic on desktop', function () {
+  assert.match(body('unlockVoice'), /prepareDesktopVoice\(\);/);
+  assert.match(body('unlockVoice'), /TVTSpeech\.prime\(\)/);
+  assert.match(body('unlockVoice'), /if \(isDesktop\(\)\) requestMicPermission\(\);/);
 });
 
 test('the lesson starts from the Start button on the selection screen', function () {
