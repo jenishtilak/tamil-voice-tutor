@@ -14,22 +14,22 @@ function body(name) {
   return app.slice(start, app.indexOf('\n}\n', start) + 3);
 }
 
-test('Start on the ready screen plays the suit-up intro, then shows class and lesson selection', function () {
+test('Start on the ready screen plays the suit-up intro, then shows the Subjects screen', function () {
   const gs = body('gateStart');
   assert.match(gs, /if \(!\(whisperLib\(\) && whisperLib\(\)\.isReady\(\)\)\) return;/);
   assert.match(gs, /playSuitUp\(\);/);
   assert.match(gs, /setTimeout\(go, 180\)/);
   const go = gs.slice(gs.indexOf('var go = function ()'), gs.indexOf('state.greeted = true'));
-  assert.match(go, /state\.view = 'home';/);
-  assert.match(go, /render\(\);/);
+  /* build j: the Subjects screen comes first */
+  assert.match(go, /showSubjects\(\);/);
   assert.doesNotMatch(go, /startLesson\(/);
 });
 
-test('Start with typing plays the intro, then shows class and lesson selection', function () {
+test('Start with typing plays the intro, then shows the Subjects screen', function () {
   const gt = body('gateType');
   assert.match(gt, /playSuitUp\(\);/);
   assert.match(gt, /state\.typingUntilVoice = true;/);
-  assert.match(gt, /state\.view = 'home';/);
+  assert.match(gt, /showSubjects\(\);/);
   assert.doesNotMatch(gt, /startLesson\(/);
 });
 

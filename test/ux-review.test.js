@@ -91,7 +91,12 @@ async function demoPath(width, height) {
       await page.mouse.click(c[0], c[1]); await sleep(700);
     };
     await click('#gate-start');
-    await waitFor(() => state.view === 'home', 60000);
+    await waitFor(() => state.view === 'subjects', 60000);
+    /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
+    await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);
+    await sleep(800);
+    await click('.subj-other');
+    await waitFor(() => state.view === 'home', 8000);
     await sleep(1500);
     await click('.hud-round[data-id="c9"]');
     const sel = { start: await inView('.pick [data-action="start"]'), quiz: await inView('.pick [data-action="quiz"]'), blaster: await inView('.pick [data-action="blaster"]'), lang: await inView('.lang button') };

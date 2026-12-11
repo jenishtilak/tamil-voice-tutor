@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211i';
+    tag.src = 'js/whisper.js?v=vivamain-20261211j';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4080,7 +4080,8 @@ function rememberSelection() {
     data.lastSelection = {
       classId: state.classId,
       subjectId: state.subjectId,
-      lessonId: state.lessonId
+      lessonId: state.lessonId,
+      part: state.part || ''
     };
   });
 }
@@ -4125,6 +4126,7 @@ function chooseLesson(id) {
   state.emptyClass = '';
   if (state.lessonId !== found.lesson.id) state.section = 'all';
   state.lessonId = found.lesson.id;
+  if (state.part && found.lesson.part) state.part = found.lesson.part;
   rememberSelection();
   if (state.view === 'home' && lessonHasSections(found.lesson)) { openLessonPage(); return; }
   render();
@@ -4299,10 +4301,6 @@ function lessonPageHtml() {
 /* open the Lesson page and add one history entry, so browser back returns to the lessons */
 function openLessonPage() {
   TVTSpeech.prime();
-  if (!window.history || !history.pushState) { state.view = 'lesson'; render(); focusLessonTitle(); return; }
-  if (!lpEntry) {
-    try { history.pushState({ tvtNav: 'section' }, ''); lpEntry = true; } catch (err) { /* file:// */ }
-  }
   state.view = 'lesson';
   state.sheet = null;
   render();
@@ -4320,8 +4318,7 @@ function focusLessonTitle() {
 /* Back button / Escape: undo our history entry so the stack stays clean */
 function lessonBack() {
   if (state.view !== 'lesson') return;
-  if (lpEntry && window.history) { history.back(); return; }
-  showLessons();
+  navBack();
 }
 
 function showLessons() {
@@ -4347,10 +4344,25 @@ function startSection(section) {
    Each screen deeper than home gets its own history entry. The on-screen Back button and the
    browser / Android back gesture both go through history, so they always do the same thing. */
 var navSyncing = false;
+var navSyncTimer = 0;
+var navAfterPop = null;
+/* Levels, top to bottom: Subjects -> lessons -> section page (or a quiz / blaster run) -> the card deck ->
+   the game a card flipped into (quiz, shooter, read-along). Each level below Subjects has one history entry. */
+var NAV_RANK = { subjects: 0, home: 1, section: 2, play: 2, question: 3, game: 4 };
+var navStack = ['subjects'];
 function navLevel() {
-  if (state.view === 'tutor' || state.view === 'recap') return 'question';
+  if (state.view === 'gate' || state.view === 'subjects') return 'subjects';
+  if (state.view === 'tutor') return fcInGame() ? 'game' : 'question';
+  if (state.view === 'recap' || state.view === 'spell') return 'question';
   if (state.view === 'lesson') return 'section';
+  if (state.view === 'quiz' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend') return 'play';
   return 'home';
+}
+function navParent(level) {
+  if (level === 'game') return 'question';
+  if (level === 'question') return navLessonHasPage() ? 'section' : 'home';
+  if (level === 'section' || level === 'play') return 'home';
+  return 'subjects';
 }
 function navLessonHasPage() {
   var loc = state.lessonId ? locateLesson(state.lessonId) : null;
@@ -4359,37 +4371,34 @@ function navLessonHasPage() {
 var navDepth = 0;
 function navPush(level) {
   if (!window.history || !history.pushState) return;
-  try { history.pushState({ tvtNav: level, tvtDepth: navDepth + 1 }, ''); navDepth += 1; } catch (err) { /* file:// */ }
+  var d = navCurDepth() + 1;
+  try { history.pushState({ tvtNav: level, tvtDepth: d }, ''); navDepth = d; navStack.length = d; navStack[d] = level; } catch (err) { /* file:// */ }
 }
 function navCurDepth() {
   return (window.history && history.state && history.state.tvtDepth) || 0;
+}
+function navHold() {
+  navSyncing = true;
+  if (navSyncTimer) clearTimeout(navSyncTimer);
+  /* a history.go that does not fire popstate must not leave the sync switched off */
+  navSyncTimer = setTimeout(function () { navSyncing = false; navAfterPop = null; navSyncTimer = 0; }, 900);
 }
 /* keep the browser history in step with the screen on show */
 function navSync() {
   if (navSyncing || !window.history || !history.pushState) return;
   var level = navLevel();
-  var cur = (history.state && history.state.tvtNav) || 'home';
-  if (level === cur) return;
-  if (level === 'section') {
-    if (cur === 'question') { navSyncing = true; history.back(); setTimeout(function () { navSyncing = false; }, 0); return; }
-    lpEntry = true;
-    navPush('section');
-    return;
-  }
-  if (level === 'question') {
-    /* a question opened straight from the list still gets a section step if the lesson has a section page */
-    navPush('question');
-    return;
-  }
-  /* home: drop our entries */
-  if (cur === 'question' || cur === 'section') {
-    navSyncing = true;
-    lpEntry = false;
-    /* go back exactly as many entries as we added, never past the app's first page */
-    var d = navCurDepth();
-    if (d > 0) history.go(-d);
-    setTimeout(function () { navSyncing = false; }, 0);
-  }
+  var cur = (history.state && history.state.tvtNav) || 'subjects';
+  if (cur === level) return;
+  var d = navCurDepth();
+  if (NAV_RANK[level] > NAV_RANK[cur]) { navPush(level); return; }
+  /* shallower: drop our entries down to the deepest one at or above this level (never past the app's first page) */
+  var to = d;
+  while (to > 0 && (!navStack[to] || NAV_RANK[navStack[to]] > NAV_RANK[level] || (NAV_RANK[navStack[to]] === NAV_RANK[level] && navStack[to] !== level))) to--;
+  var landing = to === 0 ? 'subjects' : navStack[to];
+  if (to === d) { if (landing !== level) navPush(level); return; }
+  navHold();
+  navAfterPop = landing !== level ? level : null;
+  history.go(to - d);
 }
 function navStopAll() {
   state.speakGen += 1;
@@ -4399,35 +4408,61 @@ function navStopAll() {
   if (typeof shooterStop === 'function') shooterStop();
   if (typeof fcReadTtsStop === 'function') fcReadTtsStop();
   if (fcWatchTimer) { clearTimeout(fcWatchTimer); fcWatchTimer = 0; }
+  if (typeof spellStop === 'function') spellStop();
+  subjStopVoice();
 }
-/* show the screen one level up from `from` */
-function navUp(from) {
-  if (from === 'question') {
-    navStopAll();
+/* show the screen at `to`, a level above the one on show */
+function navShow(to) {
+  var from = navLevel();
+  if (from === 'game' && to === 'question') { fcBackToDeck(); return; }
+  navStopAll();
+  if (NAV_RANK[from] >= 3) {
     if (state.tutor && state.tutor.lessonId) state.lessonId = state.tutor.lessonId;
+    if (state.recap && state.recap.tick) clearInterval(state.recap.tick);
     state.tutor = null;
+    state.spell = null;
     state.busy = false;
-    if (navLessonHasPage()) {
-      state.view = 'lesson';
-      state.sheet = null;
-      lpEntry = true;
-      render();
-      focusLessonTitle();
-      return;
-    }
+  }
+  if (from === 'play') {
+    cleanupQuizTimers();
+    cleanupBlaster();
+    state.blaster = null;
+    state.quiz = null;
+  }
+  state.sheet = null;
+  if (to === 'section' || to === 'question' || to === 'game') {
+    if (navLessonHasPage()) { state.view = 'lesson'; render(); focusLessonTitle(); return; }
     showLessons();
     return;
   }
-  if (from === 'section') { showLessons(); return; }
+  if (to === 'home') { showLessons(); return; }
+  showSubjects();
 }
+/* the on-screen Back, Escape and the browser / Android back gesture all step up one level */
+function navBack() {
+  var lvl = navLevel();
+  var cur = window.history && history.state && history.state.tvtNav;
+  if (cur === lvl && navCurDepth() > 0 && !navSyncing) { history.back(); return; }
+  navShow(navParent(lvl));
+}
+/* kept for older callers */
+function navUp(from) { navShow(navParent(from)); }
 window.addEventListener('popstate', function (event) {
-  navDepth = (event.state && event.state.tvtDepth) || 0;
-  if (navSyncing) return;
-  var to = (event.state && event.state.tvtNav) || 'home';
+  navDepth = navCurDepth();
+  if (navSyncing) {
+    navSyncing = false;
+    if (navSyncTimer) { clearTimeout(navSyncTimer); navSyncTimer = 0; }
+    if (navAfterPop) { var l = navAfterPop; navAfterPop = null; navPush(l); }
+    return;
+  }
+  var to = (event.state && event.state.tvtNav) || 'subjects';
   var from = navLevel();
-  if (from === 'question' && to !== 'question') { navUp('question'); if (to === 'home' && state.view === 'lesson') { /* landed on section page; fine */ } return; }
-  if (from === 'section') { if (to === 'question') { /* forward into a question is not restored: stay on the section page */ history.back(); return; } showLessons(); return; }
-  lpEntry = false;
+  if (NAV_RANK[to] >= NAV_RANK[from]) {
+    /* forward into a screen that is gone is not restored: step back to where we are */
+    if (to !== from) { navHold(); history.back(); }
+    return;
+  }
+  navShow(to);
 });
 
 function startLesson() {
@@ -4938,6 +4973,245 @@ function continueLesson(id) {
   chooseLesson(id);
 }
 
+/* ==========================================================================
+   Subjects: the first screen after loading. Four Social Science parts; the lessons in each are the
+   real StudyBuddy lessons tagged with that part. A part with no lessons shows "Coming soon" and is
+   not offered by voice. The heading is spoken once, gently; then the mic listens for a subject name.
+   Tapping a card always works too.
+   ========================================================================== */
+var SUBJECTS = [
+  { id: 'History', icon: 'landmark', en: 'History', ta: 'வரலாறு', words: ['history', 'histry', 'histories', 'historical', 'வரலாறு', 'வரலாற்று', 'வரலாற', 'varalaru', 'varalaaru'] },
+  { id: 'Geography', icon: 'globe', en: 'Geography', ta: 'புவியியல்', words: ['geography', 'geo', 'jography', 'geografy', 'புவியியல்', 'புவியியல', 'புவி', 'puviyiyal', 'puvi'] },
+  { id: 'Civics', icon: 'scale', en: 'Civics', ta: 'குடிமையியல்', words: ['civics', 'civic', 'civil', 'civics.', 'sivics', 'civix', 'குடிமையியல்', 'குடிமையியல', 'குடிமை', 'குடிமக்கள்', 'kudimaiyiyal'] },
+  { id: 'Economics', icon: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
+];
+var SUBJ_TXT = {
+  en: { ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
+  ta: { ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
+};
+function subjTxt(key) { return SUBJ_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
+function subjName(s) { return state.lang === 'en' ? s.en : s.ta; }
+
+/* the Class 9 Social Science lessons of one part, in unit order */
+function subjectLessons(part) {
+  var cls = (state.content && state.content.classes || []).filter(function (c) { return c.id === 'c9'; })[0];
+  if (!cls || !classVisible(cls)) return [];
+  var out = [];
+  (cls.subjects || []).forEach(function (sub) {
+    (sub.lessons || []).forEach(function (lesson) {
+      if (lesson.part === part && (lesson.questions || []).length) out.push(lesson);
+    });
+  });
+  return out;
+}
+function subjectProgress(part) {
+  var done = (state.progress && state.progress.lessons) || {};
+  var list = subjectLessons(part);
+  var n = list.filter(function (l) { return !!done[l.id]; }).length;
+  return { done: n, total: list.length };
+}
+function subjOpenIds() {
+  return SUBJECTS.filter(function (s) { return subjectLessons(s.id).length > 0; }).map(function (s) { return s.id; });
+}
+
+/* fuzzy: whole words, short stems ("eco", "geo"), Tamil names, one-letter slips in longer words */
+function subjEdit1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  var i = 0, j = 0, miss = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++miss > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return miss + (a.length - i) + (b.length - j) <= 1;
+}
+function matchSubjects(text, allowed) {
+  var raw = String(text || '').toLowerCase().normalize('NFC');
+  var toks = raw.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  var hits = [];
+  SUBJECTS.forEach(function (s) {
+    if (allowed && allowed.indexOf(s.id) < 0) return;
+    var hit = s.words.some(function (w) {
+      w = w.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+      if (!w) return false;
+      if (/[^\x00-\x7f]/.test(w)) return raw.indexOf(w) >= 0;
+      return toks.some(function (tk) {
+        if (tk === w) return true;
+        if (w.length <= 4) return tk.length > w.length && tk.indexOf(w) === 0 && w.length >= 3;
+        return tk.length >= 5 && subjEdit1(tk, w);
+      });
+    });
+    if (hit) hits.push(s.id);
+  });
+  return hits;
+}
+
+function subjectsHtml() {
+  var cards = SUBJECTS.map(function (s) {
+    var list = subjectLessons(s.id);
+    var open = list.length > 0;
+    var p = subjectProgress(s.id);
+    var pct = p.total ? Math.round(100 * p.done / p.total) : 0;
+    var count = list.length === 1 ? subjTxt('lesson1') : subjTxt('lessons').replace('{n}', String(list.length));
+    var meta = open ? (p.done ? subjTxt('done').replace('{a}', String(p.done)).replace('{b}', String(p.total)) : subjTxt('none')) : subjTxt('soon');
+    return '<button type="button" class="subj-card' + (open ? '' : ' is-soon') + (state.part === s.id ? ' is-last' : '') + '" data-action="choose-subject" data-part="' + esc(s.id) + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
+      '<span class="subj-ico" aria-hidden="true">' + icon(s.icon) + '</span>' +
+      '<span class="subj-name">' + esc(subjName(s)) + '</span>' +
+      '<span class="subj-count">' + esc(open ? count : subjTxt('soon')) + '</span>' +
+      (open ? '<span class="subj-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
+      '<span class="subj-meta">' + esc(open ? meta : '') + '</span></button>';
+  }).join('');
+  return '<section class="subjects" id="subjects">' +
+    '<div class="subj-top"><div class="top-lang">' + langSwitchHtml() + '</div></div>' +
+    '<header class="subj-head"><div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
+    '<div><h1 class="subj-title" id="subj-title" tabindex="-1">' + esc(subjTxt('ask')) + '</h1>' +
+    '<p class="subj-sub">' + esc(subjTxt('sub')) + '</p></div></header>' +
+    '<div class="subj-grid">' + cards + '</div>' +
+    '<div class="subj-voice"><button type="button" class="subj-mic" id="subj-mic" data-action="subj-mic" aria-label="' + esc(subjTxt('mic')) + '">' + icon('mic') + '</button>' +
+    '<p class="subj-say" id="subj-say" role="status" aria-live="polite">' + esc(state.subjSay || subjTxt('idle')) + '</p></div>' +
+    '<button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
+    '</section>';
+}
+
+function setSubjSay(text, mode) {
+  state.subjSay = text;
+  var el = document.getElementById('subj-say');
+  if (el) { el.textContent = text; el.setAttribute('data-mode', mode || ''); }
+  var btn = document.getElementById('subj-mic');
+  if (btn) btn.classList.toggle('is-live', mode === 'listen');
+}
+
+function subjStopVoice() {
+  state.subjGen = (state.subjGen || 0) + 1;
+  if (state.subjRec) { try { state.subjRec.abort(); } catch (err) { /* already stopped */ } }
+  state.subjRec = null;
+}
+
+function showSubjects() {
+  state.view = 'subjects';
+  state.sheet = null;
+  state.subjSay = '';
+  render();
+  setTimeout(function () {
+    var h = document.getElementById('subj-title');
+    if (h && state.view === 'subjects') { try { h.focus({ preventScroll: true }); } catch (err) { /* old */ } }
+  }, 0);
+  /* wait for the suit-up intro to finish so the question is not spoken over it */
+  var gen = (state.subjGen = (state.subjGen || 0) + 1);
+  var waited = 0;
+  (function wait() {
+    if (gen !== state.subjGen || state.view !== 'subjects') return;
+    var intro = Array.prototype.some.call(document.querySelectorAll('.su-root'), function (e) { return e.getBoundingClientRect().width > 0; });
+    if (intro && waited < 8000) { waited += 200; setTimeout(wait, 200); return; }
+    subjVoiceStart(!state.subjAsked);
+  })();
+}
+
+/* speak the question once (first visit), then listen; a miss gets one gentle re-prompt, then waits for a tap */
+function subjVoiceStart(speak) {
+  subjStopVoice();
+  var gen = state.subjGen;
+  var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var go = function () {
+    if (gen !== state.subjGen || state.view !== 'subjects') return;
+    if (!Ctor) { setSubjSay(subjTxt('noVoice'), 'soft'); return; }
+    subjListen(0);
+  };
+  if (speak) {
+    state.subjAsked = true;
+    var parts = { ta: SUBJ_TXT.ta.ask, en: SUBJ_TXT.en.ask };
+    say(parts, { rate: 0.9 }).then(function () { setTimeout(go, 250); }, go);
+  } else {
+    go();
+  }
+}
+
+function subjListen(tries) {
+  if (state.view !== 'subjects') return;
+  var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Ctor) { setSubjSay(subjTxt('noVoice'), 'soft'); return; }
+  if (state.subjRec) { try { state.subjRec.abort(); } catch (err) { /* old */ } }
+  var gen = state.subjGen;
+  var rec;
+  try { rec = new Ctor(); } catch (err) { setSubjSay(subjTxt('idle'), 'soft'); return; }
+  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;
+  rec.continuous = false;
+  var done = false;
+  var heardAny = '';
+  var allowed = subjOpenIds();
+  var retry = function (msg) {
+    if (gen !== state.subjGen || state.view !== 'subjects') return;
+    if (tries >= 1) { setSubjSay(msg || subjTxt('idle'), 'soft'); return; }
+    setSubjSay(msg || subjTxt('again'), 'soft');
+    setTimeout(function () { if (gen === state.subjGen && state.view === 'subjects') subjListen(tries + 1); }, 1400);
+  };
+  rec.onresult = function (event) {
+    if (done || gen !== state.subjGen || state.view !== 'subjects') return;
+    var texts = [];
+    var final = false;
+    for (var i = 0; i < event.results.length; i++) {
+      if (event.results[i].isFinal) final = true;
+      for (var j = 0; j < event.results[i].length; j++) texts.push(event.results[i][j].transcript);
+    }
+    heardAny = texts[0] || heardAny;
+    var hits = matchSubjects(texts[0] || '', allowed);
+    if (hits.length !== 1) {
+      for (var k = 1; k < texts.length && hits.length !== 1; k++) { var h2 = matchSubjects(texts[k], allowed); if (h2.length === 1) hits = h2; }
+    }
+    if (hits.length === 1) {
+      done = true;
+      var s = SUBJECTS.filter(function (x) { return x.id === hits[0]; })[0];
+      setSubjSay(subjTxt('heard').replace('{x}', subjName(s)), 'ok');
+      try { rec.abort(); } catch (err) { /* ended */ }
+      state.subjRec = null;
+      chooseSubject(hits[0]);
+      return;
+    }
+    if (!final) return;
+    done = true;
+    state.subjRec = null;
+    if (hits.length > 1) {
+      var a = SUBJECTS.filter(function (x) { return x.id === hits[0]; })[0];
+      var b = SUBJECTS.filter(function (x) { return x.id === hits[1]; })[0];
+      retry(subjTxt('which').replace('{a}', subjName(a)).replace('{b}', subjName(b)));
+      return;
+    }
+    retry();
+  };
+  rec.onerror = function () { if (done) return; done = true; state.subjRec = null; retry(); };
+  rec.onend = function () {
+    if (state.subjRec === rec) state.subjRec = null;
+    if (!done) { done = true; retry(); }
+  };
+  state.subjRec = rec;
+  try { rec.start(); } catch (err) { state.subjRec = null; setSubjSay(subjTxt('idle'), 'soft'); return; }
+  setSubjSay(subjTxt('listening'), 'listen');
+}
+
+function chooseSubject(part) {
+  var list = subjectLessons(part);
+  if (!list.length) return;
+  subjStopVoice();
+  TVTSpeech.cancel();
+  TVTSpeech.prime();
+  state.part = part;
+  state.classId = 'c9';
+  state.subjectId = 'ss';
+  if (!list.some(function (l) { return l.id === state.lessonId; })) state.lessonId = list[0].id;
+  state.emptyClass = '';
+  rememberSelection();
+  showLessons();
+}
+
+function homePart() {
+  return state.part && state.classId === 'c9' && SUBJECTS.some(function (s) { return s.id === state.part; }) ? state.part : '';
+}
+function homePartInfo() {
+  return SUBJECTS.filter(function (s) { return s.id === homePart(); })[0] || SUBJECTS[0];
+}
+
 function homeHtml() {
   var rounds = classesSorted().map(function (cls) {
     var on = cls.id === state.classId ? ' is-on' : '';
@@ -4948,6 +5222,7 @@ function homeHtml() {
   if (loc && loc.cls) {
     (loc.cls.subjects || []).forEach(function (sub) {
       (sub.lessons || []).forEach(function (lesson) {
+        if (homePart() && lesson.part !== homePart()) return;
         var on = lesson.id === state.lessonId;
         var count = (lesson.questions || []).length;
         var meta = t(sub.label) + ' · ' + ui('questionsCount').replace('{n}', String(count));
@@ -4981,8 +5256,9 @@ function homeHtml() {
     '<p class="earphone-note">' + icon('headphones') + '<span>' + esc(ui('earphones')) + '</span></p>' +
     '</div>' +
     '<div class="home-right">' +
-    '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' +
-    '<div class="pick-nums">' + rounds + '</div>' +
+    (homePart() ? '<div class="pick-part"><button type="button" class="part-back" data-action="to-subjects">' + icon('back') + '<span>' + esc(state.lang === 'en' ? 'Subjects' : 'பாடங்கள்') + '</span></button>' +
+      '<h2 class="part-title" id="part-title">' + icon(homePartInfo().icon) + '<span>' + esc(subjName(homePartInfo())) + '</span></h2></div>'
+      : '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' + '<div class="pick-nums">' + rounds + '</div>') +
     '<div class="pick-lessons">' + lessons + '</div>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
     '<div class="cta-stack">' +
@@ -5802,6 +6078,31 @@ function fcHearVoice(text) {
   if (stage === 'study' && state.tutor.fc.back) { fcReadFeed(text, 'whole' + Date.now(), true, null); return true; }
   if (stage === 'result' && /\bnext\b|அடுத்து/i.test(String(text || ''))) { fcNext(); return true; }
   return true;
+}
+
+/* the deck card flipped into its game (shooter now; quiz / read-along for the other types) */
+function fcInGame() {
+  var s = state.tutor;
+  if (!s || !s.fc || s.briefOver) return false;
+  var st = s.fc.stage;
+  return st === 'play' || st === 'quiz' || st === 'read';
+}
+
+/* Back from the game: the same card, front up, in the deck */
+function fcBackToDeck() {
+  var session = state.tutor;
+  if (!session || !session.fc) return;
+  if (state.tutorSpeaking) { state.speakGen += 1; TVTSpeech.cancel(); state.tutorSpeaking = false; }
+  stopListening();
+  if (typeof shooterStop === 'function') shooterStop();
+  var q = activeQuestion();
+  if (q && TVTExercise.isBrief(q)) fcResetRun(session);
+  session.fc.stage = 'study';
+  session.fc.back = false;
+  session.fc.flipIn = false;
+  session.fc.flipping = false;
+  render();
+  fcMicSoon();
 }
 
 function fcResetRun(session) {
@@ -7467,9 +7768,7 @@ function gateStart() {
   /* After the intro, open the class and lesson selection; the lesson starts
      when the child presses Start there. */
   var go = function () {
-    state.view = 'home';
-    state.sheet = null;
-    render();
+    showSubjects();
   };
   state.greeted = true;
   if (isDesktop()) requestMicPermission();
@@ -7491,9 +7790,7 @@ function gateType() {
   state.greeted = true;
   if (isDesktop()) requestMicPermission();
   setTimeout(function () {
-    state.view = 'home';
-    state.sheet = null;
-    render();
+    showSubjects();
   }, 180);
 }
 
@@ -7522,10 +7819,12 @@ function viewHtml() {
   if (state.view === 'blaster' && state.blaster && state.blaster.game.round) return blasterHtml();
   if (state.view === 'blasterend' && state.blaster) return blasterEndHtml();
   if (state.view === 'lesson') return lessonPageHtml();
+  if (state.view === 'subjects') return subjectsHtml();
   return homeHtml();
 }
 
 function render() {
+  if (state.view !== 'subjects' && (state.subjRec || state.subjGen)) { if (state.subjRec) subjStopVoice(); }
   if (state.view !== 'home' && state.pickRec) stopVoicePick();
   if (state.holding || state.rec) stopListening();
   if (state.view !== 'gate' && state.tipTimer) {
@@ -7536,7 +7835,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
+    var fit = state.view === 'subjects' || state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
     var viewChanged = state._lastView !== state.view;
     state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
@@ -7638,6 +7937,10 @@ function onClick(event) {
   if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
   if (action === 'choose-lesson') { stopVoicePick(); chooseLesson(el.getAttribute('data-id')); return; }
   if (action === 'voice-pick') { voicePick(); return; }
+  if (action === 'choose-subject') { chooseSubject(el.getAttribute('data-part')); return; }
+  if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
+  if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
+  if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }
   if (action === 'continue') { continueLesson(el.getAttribute('data-id')); return; }
   if (action === 'start-section') { startSection(el.getAttribute('data-section')); return; }
   if (action === 'lesson-back') { lessonBack(); return; }
@@ -7652,11 +7955,9 @@ function onClick(event) {
   if (action === 'blaster-again') { startBlaster(state.blaster && state.blaster.lessonId); return; }
   if (action === 'blaster-quit') { quitBlaster(); return; }
   if (action === 'home') {
-    var lvl = navLevel();
-    var cur = (window.history && history.state && history.state.tvtNav) || 'home';
-    if (lvl !== 'home' && cur === lvl) { history.back(); return; }
-    if (lvl === 'question') { navUp('question'); return; }
-    goHome();
+    /* the play views' home button still goes to the lessons; everything else steps up one level */
+    if (navLevel() === 'play') { goHome(); return; }
+    navBack();
     return;
   }
   if (action === 'replay') { speakQuestion(activeQuestion()); return; }
@@ -7811,6 +8112,7 @@ function boot() {
     state.classId = state.progress.lastSelection.classId || state.classId;
     state.subjectId = state.progress.lastSelection.subjectId || state.subjectId;
     state.lessonId = state.progress.lastSelection.lessonId || state.lessonId;
+    state.part = state.progress.lastSelection.part || null;
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
   state.showAll = state.debug || /(?:^|[?&])all=1(?:&|$)/.test(location.search);

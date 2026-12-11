@@ -55,7 +55,12 @@ async function run(width, height) {
       return box;
     };
     await clickReal('#gate-start');
-    await waitFor(() => state.view === 'home', 60000);
+    await waitFor(() => state.view === 'subjects', 60000);
+    /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
+    await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);
+    await sleep(800);
+    await clickReal('.subj-other');
+    await waitFor(() => state.view === 'home', 8000);
     await sleep(1500);
     const out = [];
     for (const [cls, lesson] of [['c9', 'c9-ss-l4'], ['c9', 'c9-ss-l1'], ['c2', null]]) {

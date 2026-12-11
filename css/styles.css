@@ -3720,3 +3720,56 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
   .app-shell, .app-shell.fit-screen { width: min(1120px, calc(100vw - 64px)); }
   .app-shell:has(#sh-field) { width: min(1360px, calc(100vw - 48px)); }
 }
+
+/* ==========================================================================
+   Build j: Subjects screen (dark board, paper cards, 8px grid). 2x2 on phones, 4 across on laptops.
+   ========================================================================== */
+.subjects { display: flex; flex-direction: column; gap: 16px; height: 100%; min-height: 0; padding: 8px; color: var(--on-dark); }
+.subj-top { display: flex; justify-content: flex-end; }
+.subj-top .top-lang { margin: 0; width: auto; }
+.subj-head { display: flex; align-items: center; gap: 16px; padding: 16px; background: var(--board); border: 1px solid var(--line-dark); border-radius: var(--r-card); box-shadow: var(--el-dark); }
+.subj-head .hero-badge { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--paper); }
+.subj-title { margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.25; color: var(--on-dark); font-weight: 800; }
+.subj-title:focus { outline: none; }
+.subj-sub { margin: 4px 0 0; color: var(--on-dark-2); font-size: 0.9375rem; }
+.subj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; flex: 1 1 auto; min-height: 0; }
+.subj-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; min-height: 136px; padding: 16px; text-align: left; cursor: pointer;
+  background: var(--paper); color: var(--ink-c); border: 2px solid transparent; border-radius: var(--r-card); box-shadow: var(--el-dark); font: inherit; transition: transform .12s, border-color .12s; }
+.subj-card:hover { border-color: var(--accent-btn); }
+.subj-card:active { transform: scale(.98); }
+.subj-card:focus-visible { outline: 3px solid var(--turmeric, #d9a21b); outline-offset: 3px; }
+.subj-card.is-last { border-color: var(--accent-btn); }
+.subj-ico { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: var(--tint-ss); color: #2f5a4b; }
+.subj-ico svg { width: 28px; height: 28px; }
+.subj-name { font-size: 1.25rem; font-weight: 800; color: var(--ink-c); }
+.subj-count { font-size: 0.875rem; font-weight: 700; color: #46545a; }
+.subj-bar { display: block; width: 100%; height: 8px; border-radius: 8px; background: #e2dccd; overflow: hidden; }
+.subj-bar i { display: block; height: 100%; background: #2f7a5b; border-radius: 8px; }
+.subj-meta { font-size: 0.8125rem; color: #46545a; }
+.subj-card.is-soon { cursor: not-allowed; background: #3a4b45; color: #e6e0d4; box-shadow: none; border: 2px dashed var(--line-dark-2); }
+.subj-card.is-soon .subj-name, .subj-card.is-soon .subj-count { color: #f2ede3; }
+.subj-card.is-soon .subj-ico { background: #2a3a35; color: #f2ede3; }
+.subj-voice { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--board); border: 1px solid var(--line-dark); border-radius: var(--r-card); }
+.subj-mic { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; background: var(--accent-btn); color: #fff; box-shadow: 0 0 0 6px rgba(200, 85, 61, 0.22); }
+.subj-mic svg { width: 24px; height: 24px; }
+.subj-mic.is-live { background: #d9a21b; color: #1f2a2e; box-shadow: 0 0 0 6px rgba(217, 162, 27, 0.25); }
+.subj-say { margin: 0; color: var(--on-dark); font-size: 0.9375rem; line-height: 1.4; }
+.subj-other { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer;
+  background: transparent; color: var(--on-dark); border: 1px solid var(--line-dark-2); font: inherit; font-weight: 700; }
+.subj-other svg { width: 18px; height: 18px; }
+.pick-part { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.part-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 999px; cursor: pointer; font: inherit; font-weight: 800;
+  background: var(--board); color: var(--on-dark); border: 1px solid var(--line-dark); }
+.part-title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 1.25rem; color: var(--on-dark); }
+.part-title svg { width: 24px; height: 24px; color: #e07a62; }
+@media (min-width: 1024px) {
+  .subjects { gap: 24px; padding: 16px 24px; }
+  .subj-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; flex: 0 1 auto; }
+  .subj-card { min-height: 240px; padding: 24px; align-items: center; text-align: center; }
+  .subj-ico { width: 72px; height: 72px; border-radius: 24px; }
+  .subj-ico svg { width: 40px; height: 40px; }
+  .subj-name { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .subj-card { transition: none; } .subj-card:active { transform: none; } }
+/* build j: Class 9 now has many real lessons; the list scrolls inside itself so Start stays on screen */
+.home-v2 .pick-lessons { max-height: clamp(168px, 36vh, 400px); flex: 0 1 auto !important; }
