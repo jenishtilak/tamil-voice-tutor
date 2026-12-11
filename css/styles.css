@@ -2616,29 +2616,6 @@ details.summary-text p {
   .pick.is-long { gap: 6px; }
 }
 
-/* Section practice chips on the selection screen: one horizontally scrollable row. */
-.sec-row { width: 100%; display: flex; flex-direction: column; gap: 4px; }
-.sec-label { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-secondary); padding-left: 4px; }
-.sec-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
-.sec-chip {
-  flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; gap: 7px;
-  padding: 6px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 236, 210, 0.22);
-  background: rgba(255, 236, 210, 0.05); color: var(--ink); font: inherit; font-weight: 700; font-size: 0.9rem;
-  white-space: nowrap; cursor: pointer;
-}
-.sec-chip .sec-count { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: rgba(255, 236, 210, 0.14); font-size: 0.8rem; text-align: center; }
-.sec-chip.is-on { border-color: var(--gold, #fbbf24); background: rgba(251, 191, 36, 0.16); color: #fde68a; }
-.sec-chip.is-on .sec-count { background: rgba(251, 191, 36, 0.3); }
-.sec-chip:focus-visible { outline: 2px solid var(--teal, #2dd4bf); outline-offset: 2px; }
-.recap-section { margin: 2px 0 0; font-size: 0.9rem; font-weight: 700; color: var(--gold, #fbbf24); }
-
-/* Keep Start on screen with the section chips: the label sits inside the chip row. */
-@media (max-width: 639px) {
-  .sec-row { flex-direction: row; align-items: center; gap: 8px; }
-  .sec-label { flex: 0 0 auto; width: 58px; line-height: 1.15; padding-left: 2px; }
-  .sec-chips { flex: 1 1 auto; min-width: 0; }
-}
-
 /* ==========================================================================
    Answer in brief: the shooting game. The look is StudyBuddy's blitz (joshistudies.in),
    copied from its stylesheet: chalkboard field with gold edge, purple / pink / blue pills,
@@ -2993,26 +2970,26 @@ details.summary-text p {
 .fc-card {
   background: linear-gradient(180deg, #fdf8ee 0%, #fbf3dd 25%, #fbf4e0 75%, #f7eed3 100%);
   border: 1px solid rgba(180, 130, 60, .55); border-left: 3.5px solid #c99e58; border-right: 3.5px solid #c99e58;
-  color: #2c2217; font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Latha", serif;
+  color: #2c2217; font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Noto Sans Tamil", "Latha", serif;
   box-shadow: 0 22px 55px rgba(0, 0, 0, .55), inset 0 28px 38px -15px rgba(100, 60, 15, .28), inset 0 -28px 38px -15px rgba(100, 60, 15, .28),
     inset 18px 0 26px -12px rgba(100, 60, 15, .14), inset -18px 0 26px -12px rgba(100, 60, 15, .14);
   border-radius: clamp(14px, 1.4vw, 20px);
 }
-.fc-card .fc-kicker { color: #92400e; font-family: var(--font-body, system-ui), sans-serif; font-weight: 900; letter-spacing: 1px; }
-.fc-card .fc-q { color: #291809; font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Latha", serif; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.fc-card .fc-kicker { color: #92400e; font-family: "Nunito", "Noto Sans Tamil", system-ui, sans-serif; font-weight: 900; letter-spacing: 1px; }
+.fc-card .fc-q { color: #291809; font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Noto Sans Tamil", "Latha", serif; font-weight: 700; line-height: 1.4; text-wrap: balance; }
 .fc-card .fc-rule { background: rgba(180, 130, 60, .35); height: 2px; }
 .fc-card .fc-a {
   background: rgba(254, 252, 246, .94); border-left: 3.5px solid #d97706; border-radius: 4px 8px 8px 4px;
   padding: clamp(12px, 1.6vh, 20px) clamp(14px, 1.6vw, 26px); color: #2c1d11; line-height: 1.85; letter-spacing: .005em;
   white-space: normal; word-break: normal; overflow-wrap: break-word; hyphens: none; text-wrap: pretty;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .05); font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Latha", serif;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .05); font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Noto Sans Tamil", "Latha", serif;
 }
 .fc-card .fc-w.got { color: #166534; font-weight: 700; }
 .fc-card .fc-w.missed { color: #92400e; font-weight: 800; background: rgba(245, 158, 11, .28); box-shadow: inset 0 -2px 0 #d97706; border-radius: 3px; padding: 1px 4px; }
-.fc-card .fc-status { font-family: var(--font-body, system-ui), sans-serif; }
+.fc-card .fc-status { font-family: "Nunito", "Noto Sans Tamil", system-ui, sans-serif; }
 .fc-card .fc-status.has-miss { color: #92400e; }
 .fc-card .fc-status.all-got { color: #166534; }
-.fc-card .fc-listen { background: #fffaf0; border: 1.5px solid rgba(180, 130, 60, .6); color: #78350f; font-family: var(--font-body, system-ui), sans-serif; }
+.fc-card .fc-listen { background: #fffaf0; border: 1.5px solid rgba(180, 130, 60, .6); color: #78350f; font-family: "Nunito", "Noto Sans Tamil", system-ui, sans-serif; }
 .fc-card:focus-visible { outline: 3px solid #d97706; }
 
 /* the card fills its grid row and never pushes over the header or the mic panel */
@@ -3040,3 +3017,102 @@ details.summary-text p {
   .fc-card .fc-q { font-size: clamp(1.5rem, 1.1vw + 1.1vh, 2.1rem); }
   .fc-card .fc-a { font-size: clamp(1.35rem, 1.1vw + 1.1vh, 1.95rem); }
 }
+
+/* ==========================================================================
+   Lesson page: the section "Contents" page, in StudyBuddy's Read-mode book look
+   (parchment, brown edges, Georgia serif), on our dark carbon background.
+   ========================================================================== */
+.app-shell:has(.lesson-page) { --vvh: 100dvh; height: var(--vvh); max-height: var(--vvh); overflow: hidden; }
+@media (min-width: 900px) { .app-shell:has(.lesson-page) { width: min(1040px, calc(100vw - 32px)); max-width: none; } }
+.lesson-page {
+  display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 18px); height: 100%; min-height: 0; padding: clamp(6px, 1.4vh, 16px) clamp(4px, 1vw, 12px);
+  color: #2c2217;
+}
+.lp-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: none; }
+.lp-topbar .top-lang { margin: 0; width: auto; flex: 0 0 auto; }
+.lp-back {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 216, 107, .45); background: rgba(255, 255, 255, .06); color: #ffe7b8; font-weight: 800;
+  font-size: clamp(0.95rem, .4vw + .7vh, 1.15rem); cursor: pointer;
+}
+.lp-back svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.lp-book {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 18px); overflow: auto;
+  padding: clamp(16px, 3vh, 40px) clamp(16px, 3.4vw, 52px) clamp(16px, 3vh, 40px);
+  background: linear-gradient(180deg, #fdf8ee 0%, #fbf3dd 25%, #fbf4e0 75%, #f7eed3 100%);
+  border: 1px solid rgba(180, 130, 60, .55); border-left: 3.5px solid #c99e58; border-right: 3.5px solid #c99e58;
+  border-radius: clamp(14px, 1.4vw, 20px); font-family: Georgia, "Times New Roman", "Noto Serif Tamil", "Noto Sans Tamil", "Latha", serif;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, .55), inset 0 28px 38px -15px rgba(100, 60, 15, .28), inset 0 -28px 38px -15px rgba(100, 60, 15, .28),
+    inset 18px 0 26px -12px rgba(100, 60, 15, .14), inset -18px 0 26px -12px rgba(100, 60, 15, .14);
+}
+.lp-head { flex: none; padding-bottom: clamp(8px, 1.4vh, 16px); border-bottom: 2px solid rgba(180, 130, 60, .35); }
+.lp-crumb { margin: 0 0 6px; font-family: "Nunito", "Noto Sans Tamil", system-ui, "Noto Sans Tamil", sans-serif; font-size: clamp(0.78rem, .3vw + .6vh, 1rem); font-weight: 900; letter-spacing: 1px; text-transform: uppercase; color: #92400e; }
+.lp-title { margin: 0; font-size: clamp(1.25rem, 1.1vw + 1.3vh, 2.4rem); line-height: 1.25; font-weight: 700; color: #291809; outline: none; text-wrap: balance; }
+.lp-title:focus-visible { outline: 3px solid #d97706; outline-offset: 4px; border-radius: 6px; }
+.lp-contents { flex: none; display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.lp-kicker { margin: 0; font-size: clamp(1rem, .5vw + .8vh, 1.35rem); font-weight: 700; letter-spacing: .06em; color: #78350f; }
+.lp-pick { margin: 0; font-family: "Nunito", "Noto Sans Tamil", system-ui, sans-serif; font-size: clamp(0.85rem, .3vw + .6vh, 1.05rem); color: #7c5a2c; font-weight: 700; }
+.lp-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: clamp(8px, 1.3vh, 14px); flex: 1 1 auto; min-height: 0; }
+.lp-rows > li { display: flex; flex: 1 1 0; min-height: 56px; }
+.lp-row {
+  flex: 1; display: flex; align-items: center; gap: clamp(10px, 1.4vw, 22px);
+  min-height: 56px; padding: clamp(6px, 1vh, 14px) clamp(12px, 1.6vw, 26px); text-align: left; cursor: pointer;
+  border: 1px solid rgba(180, 130, 60, .38); border-radius: 14px; background: rgba(255, 255, 255, .62); color: #291809;
+  box-shadow: 0 2px 8px rgba(120, 80, 20, .08); font-family: inherit; transition: background .15s, border-color .15s, transform .1s;
+}
+.lp-row:hover { background: rgba(255, 255, 255, .92); border-color: rgba(180, 130, 60, .7); }
+.lp-row:active { transform: scale(.995); }
+.lp-row:focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
+.lp-row.is-last { border-color: #d97706; box-shadow: inset 0 0 0 1.5px rgba(217, 119, 6, .45), 0 2px 8px rgba(120, 80, 20, .08); }
+.lp-num { min-width: 1.4em; font-weight: 700; color: #b45309; font-size: clamp(1rem, .5vw + .8vh, 1.4rem); }
+.lp-ico { display: grid; place-items: center; width: clamp(40px, 5.4vh, 58px); height: clamp(40px, 5.4vh, 58px); border-radius: 12px; background: rgba(217, 119, 6, .13); color: #92400e; }
+.lp-ico svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lp-row.lp-all .lp-ico { background: #78350f; color: #fff7e6; }
+
+.lp-num, .lp-ico, .lp-count, .lp-go { flex: none; }
+.lp-name { flex: 1 1 auto; min-width: 0; font-size: clamp(1.1rem, .9vw + 1.1vh, 1.9rem); font-weight: 700; line-height: 1.25; overflow-wrap: break-word; word-break: normal; }
+.lp-count { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 4px 12px; border-radius: 12px; background: rgba(254, 252, 246, .95); border: 1px solid rgba(180, 130, 60, .35); }
+.lp-count b { font-size: clamp(1.2rem, .8vw + 1.1vh, 1.9rem); line-height: 1.05; color: #78350f; }
+.lp-count small { font-family: "Nunito", "Noto Sans Tamil", system-ui, sans-serif; font-size: clamp(0.68rem, .2vw + .5vh, .85rem); font-weight: 800; color: #7c5a2c; white-space: nowrap; }
+.lp-go { color: #b45309; display: grid; place-items: center; }
+.lp-go svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) {
+  .lp-rows > li { min-height: 52px; }
+  .lp-row { gap: 10px; padding: 6px 10px; }
+  .lp-num { display: none; }
+  .lp-ico { width: 40px; height: 40px; }
+  .lp-count { min-width: 52px; padding: 3px 8px; }
+  .lp-go { display: none; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .lesson-page { padding: 4px 6px; gap: 6px; }
+  .lp-book { padding: 8px 18px 10px; gap: 6px; }
+  .lp-head { padding-bottom: 4px; }
+  .lp-crumb { margin-bottom: 2px; }
+  .lp-title { font-size: 1.15rem; }
+  .lp-pick { display: none; }
+  .app-shell:has(.lesson-page) { width: calc(100vw - 16px); max-width: calc(100vw - 16px); }
+  .lp-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+  .lp-num { display: none; }
+  .lp-count small { display: none; }
+  .lp-count { min-width: 40px; padding: 2px 8px; }
+  .lp-rows > li { min-height: 44px; }
+  .lp-row { min-height: 44px; padding: 2px 10px; }
+  .lp-ico { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-row { transition: none; } }
+@media (max-width: 640px) and (max-height: 720px) {
+  .lesson-page { gap: 6px; padding: 4px; }
+  .lp-book { padding: 10px 12px; gap: 6px; }
+  .lp-head { padding-bottom: 4px; }
+  .lp-crumb { margin-bottom: 2px; font-size: 0.72rem; }
+  .lp-title { font-size: 1.08rem; }
+  .lp-pick { display: none; }
+  .lp-rows { gap: 6px; }
+  .lp-rows > li { min-height: 44px; }
+  .lp-row { min-height: 46px; padding: 3px 10px; }
+  .lp-ico { width: 34px; height: 34px; }
+  .lp-name { font-size: 1rem; }
+}
+.lp-back { flex: 0 1 auto; min-width: 0; }
+.lp-back span { white-space: normal; line-height: 1.15; }

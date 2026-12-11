@@ -38,7 +38,7 @@ const hist = content.classes.find((c) => c.id === 'c9').subjects[0].lessons.find
 test('section helpers: counts, filter keeps textbook order, single-type lesson has one section', () => {
   const app = read('js/app.js');
   const start = app.indexOf('var SECTION_ORDER');
-  const end = app.indexOf('function sectionChipsHtml');
+  const end = app.indexOf('/* The Lesson page');
   const ctx = { TVTExercise: require('../js/exercise.js') };
   vm.createContext(ctx);
   vm.runInContext(app.slice(start, end) + '\nthis.lessonSections = lessonSections; this.sectionQuestions = sectionQuestions;', ctx);
@@ -68,9 +68,15 @@ test('parent report names the practised section in Tamil and English', () => {
   assert.doesNotMatch(plain.en, /Section:/);
 });
 
-test('section chips are 44px tall and wired to choose-section', () => {
-  assert.match(read('css/styles.css'), /\.sec-chip \{[^}]*min-height: 44px/);
-  assert.match(read('js/app.js'), /action === 'choose-section'/);
+test('the inline "Practise a section" chips are gone; the Lesson page rows are wired and at least 44px tall', () => {
+  const app = read('js/app.js');
+  const css = read('css/styles.css');
+  assert.doesNotMatch(app, /sectionChipsHtml|choose-section|Practise a section/);
+  assert.doesNotMatch(css, /\.sec-chip/);
+  assert.match(app, /action === 'start-section'/);
+  assert.match(app, /action === 'lesson-back'/);
+  assert.match(css, /\.lp-row \{[^}]*min-height: 56px/);
+  assert.match(css, /\.lp-back \{[^}]*min-height: 44px/);
 });
 
 async function open(width, height) {
@@ -98,24 +104,40 @@ async function open(width, height) {
   return { page, click, waitFor, errors, close: async () => { await browser.close(); server.close(); } };
 }
 
-for (const [w, h] of [[1280, 800], [390, 844]]) {
-  test('real click: History Unit 1, pick Match, Start opens the first match question at ' + w + 'x' + h, { skip, timeout: 400000 }, async () => {
+const ROWS = ['all', 'mcq', 'fill', 'match', 'tf', 'brief'];
+
+for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
+  test('real click: pick History Unit 1, the Lesson page opens, Match starts the match section, Back returns to the lessons at ' + w + 'x' + h + ' ' + lang, { skip, timeout: 400000 }, async () => {
     const s = await open(w, h);
     try {
       const { page, click } = s;
+      await page.evaluate((l) => { state.lang = l; render(); }, lang);
       await click('.hud-round[data-id="c9"]');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('.sec-chip, .sec-row').length), 0, 'no inline chips');
       await click('.lesson-card[data-id="c9-ss-l4"]');
-      const chips = await page.evaluate(() => Array.from(document.querySelectorAll('.sec-chip')).map((c) => ({ s: c.getAttribute('data-section'), t: c.textContent.trim(), h: Math.round(c.getBoundingClientRect().height), on: c.classList.contains('is-on') })));
-      assert.deepEqual(chips.map((c) => c.s), ['all', 'mcq', 'fill', 'match', 'tf', 'brief']);
-      assert.ok(chips.every((c) => c.h >= 44), 'chips are at least 44px');
-      assert.ok(chips[0].on, 'All is the default');
-      const startBox = await page.evaluate(() => { const r = document.querySelector('.pick [data-action="start"]').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight }; });
-      assert.ok(startBox.top >= 0 && startBox.bottom <= startBox.vh, 'Start fully visible ' + JSON.stringify(startBox));
-      await click('.sec-chip[data-section="match"]');
-      assert.equal(await page.evaluate(() => state.section), 'match');
-      await click('.pick [data-action="start"]');
+      await s.waitFor(() => state.view === 'lesson', 8000);
+      const info = await page.evaluate(() => {
+        const app = document.getElementById('app');
+        return {
+          rows: Array.from(document.querySelectorAll('.lp-row')).map((r) => ({ s: r.getAttribute('data-section'), h: Math.round(r.getBoundingClientRect().height), name: r.querySelector('.lp-name').textContent.trim(), n: r.querySelector('.lp-count b').textContent, icon: !!r.querySelector('.lp-ico svg') })),
+          crumb: document.querySelector('.lp-crumb').textContent.trim(),
+          title: document.getElementById('lp-title').textContent.trim(),
+          focus: document.activeElement.id,
+          back: !!document.querySelector('.lp-back'),
+          vScroll: app.scrollHeight - app.clientHeight, hScroll: app.scrollWidth - app.clientWidth
+        };
+      });
+      assert.deepEqual(info.rows.map((r) => r.s), ROWS);
+      assert.deepEqual(info.rows.map((r) => r.n), ['25', '8', '3', '5', '6', '3']);
+      assert.ok(info.rows.every((r) => r.h >= 44 && r.icon), 'big rows with icons');
+      assert.ok(info.back);
+      assert.equal(info.focus, 'lp-title', 'focus goes to the page title');
+      assert.match(info.crumb, lang === 'en' ? /Class 9 · Social Science · History/ : /வகுப்பு 9 · சமூக அறிவியல் · வரலாறு/);
+      assert.match(info.title, lang === 'en' ? /^Unit 1: Evolution of Humans/ : /^அலகு 1/);
+      assert.ok(info.vScroll <= 1 && info.hScroll <= 1, 'no page scroll ' + JSON.stringify(info));
+      await click('.lp-row[data-section="match"]');
       await s.waitFor(() => state.view === 'tutor', 15000);
-      const q = await page.evaluate(() => { const q = activeQuestion(); return { type: q.type, id: q.id, total: tutorLesson(state.tutor, locateLesson(state.tutor.lessonId).lesson).questions.length, dots: document.querySelectorAll('.dots .dot, .progress-row .dot').length }; });
+      const q = await page.evaluate(() => { const q = activeQuestion(); return { type: q.type, id: q.id, total: tutorLesson(state.tutor, locateLesson(state.tutor.lessonId).lesson).questions.length }; });
       assert.equal(q.type, 'match');
       assert.equal(q.id, hist.questions.find((x) => x.type === 'match').id);
       assert.equal(q.total, 5);
@@ -123,7 +145,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       await page.evaluate(() => { state.tutor.results = state.tutor.questions.map(() => ({ stars: 3 })); finishLesson(); });
       await s.waitFor(() => state.view === 'recap', 15000);
       const recap = await page.evaluate(() => ({ label: (document.getElementById('recap-section') || {}).textContent, score: document.querySelector('.score-big').textContent, report: state.recap.summary.en }));
-      assert.match(recap.label || '', /Section: Match the following/);
+      assert.match(recap.label || '', lang === 'en' ? /Section: Match the following/ : /பகுதி: பொருத்துக/);
       assert.match(recap.score.replace(/\s/g, ''), /^5\/5$/);
       assert.match(recap.report, /Section: Match the following/);
       assert.deepEqual(s.errors, []);
@@ -131,11 +153,77 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
   });
 }
 
-test('a lesson with one question type shows no section row', { skip, timeout: 400000 }, async () => {
+test('Back button, browser back and Escape leave the Lesson page for the lessons; starting a section does not leave a stale page behind', { skip, timeout: 400000 }, async () => {
+  const s = await open(1280, 800);
+  try {
+    const { page, click } = s;
+    await click('.hud-round[data-id="c9"]');
+    const openPage = async () => { await click('.lesson-card[data-id="c9-ss-l4"]'); assert.ok(await s.waitFor(() => state.view === 'lesson', 8000)); };
+    await openPage();
+    await click('.lp-back');
+    assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Back button');
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('data-id')), 'c9-ss-l4', 'focus returns to the lesson card');
+    await openPage();
+    await page.goBack();
+    assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'browser back');
+    await openPage();
+    await page.keyboard.press('Escape');
+    assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Escape');
+    /* open, start Match, browser back: the lessons, not the Lesson page */
+    await openPage();
+    await click('.lp-row[data-section="match"]');
+    assert.ok(await s.waitFor(() => state.view === 'tutor', 15000));
+    await page.goBack();
+    await sleep(800);
+    assert.notEqual(await page.evaluate(() => state.view), 'lesson');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});
+
+test('every section row starts its own section; All questions runs the whole lesson', { skip, timeout: 400000 }, async () => {
+  const s = await open(1280, 800);
+  try {
+    const { page, click } = s;
+    await click('.hud-round[data-id="c9"]');
+    const want = { all: 25, mcq: 8, fill: 3, match: 5, tf: 6, brief: 3 };
+    for (const sec of ROWS) {
+      await click('.lesson-card[data-id="c9-ss-l4"]');
+      assert.ok(await s.waitFor(() => state.view === 'lesson', 8000));
+      await click('.lp-row[data-section="' + sec + '"]');
+      assert.ok(await s.waitFor(() => state.view === 'tutor', 15000), sec);
+      const r = await page.evaluate(() => ({ type: activeQuestion().type, n: state.tutor.questions.length, section: state.tutor.section, fc: !!document.getElementById('fc') }));
+      assert.equal(r.n, want[sec], sec + ' count');
+      assert.equal(r.section, sec);
+      if (sec !== 'all') assert.equal(r.type, sec);
+      if (sec === 'brief') assert.ok(r.fc, 'Answer in brief opens the flashcard');
+      await page.evaluate(() => goHome());
+      await s.waitFor(() => state.view === 'home', 5000);
+    }
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});
+
+test('keyboard: Tab reaches the rows, Enter starts the focused section', { skip, timeout: 400000 }, async () => {
+  const s = await open(1280, 800);
+  try {
+    const { page, click } = s;
+    await click('.hud-round[data-id="c9"]');
+    await click('.lesson-card[data-id="c9-ss-l4"]');
+    assert.ok(await s.waitFor(() => state.view === 'lesson', 8000));
+    await page.focus('.lp-row[data-section="fill"]');
+    await page.keyboard.press('Enter');
+    assert.ok(await s.waitFor(() => state.view === 'tutor' && state.tutor.section === 'fill', 15000));
+  } finally { await s.close(); }
+});
+
+test('a lesson with one question type keeps the direct Start flow and never opens the Lesson page', { skip, timeout: 400000 }, async () => {
   const s = await open(1280, 800);
   try {
     await s.click('.hud-round[data-id="c2"]');
     await s.click('.lesson-card');
-    assert.equal(await s.page.evaluate(() => document.querySelectorAll('.sec-chip').length), 0);
+    await sleep(500);
+    assert.equal(await s.page.evaluate(() => state.view), 'home');
+    await s.click('.pick [data-action="start"]');
+    assert.ok(await s.waitFor(() => state.view === 'tutor', 15000));
   } finally { await s.close(); }
 });

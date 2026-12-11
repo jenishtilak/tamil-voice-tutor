@@ -94,9 +94,10 @@ async function demoPath(width, height) {
     await waitFor(() => state.view === 'home', 60000);
     await sleep(1500);
     await click('.hud-round[data-id="c9"]');
-    await click('.lesson-card[data-id="c9-ss-l4"]');
     const sel = { start: await inView('.pick [data-action="start"]'), quiz: await inView('.pick [data-action="quiz"]'), blaster: await inView('.pick [data-action="blaster"]'), lang: await inView('.lang button') };
-    await click('.pick [data-action="start"]');
+    await click('.lesson-card[data-id="c9-ss-l4"]');
+    await waitFor(() => state.view === 'lesson', 8000);
+    await click('.lp-row[data-section="all"]');
     await waitFor(() => state.view === 'tutor', 15000);
     await sleep(1200);
     const tutor = { mic: await inView('.mic'), next: await inView('.actions button:last-child') };

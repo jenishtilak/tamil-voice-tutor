@@ -1338,7 +1338,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210e';
+    tag.src = 'js/whisper.js?v=vivamain-20261210f';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4131,6 +4131,7 @@ function chooseLesson(id) {
   if (state.lessonId !== found.lesson.id) state.section = 'all';
   state.lessonId = found.lesson.id;
   rememberSelection();
+  if (state.view === 'home' && lessonHasSections(found.lesson)) { openLessonPage(); return; }
   render();
 }
 
@@ -4241,21 +4242,120 @@ function sectionLabel(section, lang) {
   if (!l) return '';
   return lang === 'en' ? l.en : l.ta;
 }
-function sectionChipsHtml(lesson) {
-  var secs = lessonSections(lesson);
-  if (secs.length < 2) return '';
-  var lang = state.lang === 'en' ? 'en' : 'ta';
-  var total = ((lesson && lesson.questions) || []).length;
-  var cur = state.section || 'all';
-  if (cur !== 'all' && !secs.some(function (x) { return x.type === cur; })) cur = 'all';
-  var chips = [{ type: 'all', count: total }].concat(secs).map(function (x) {
-    var on = x.type === cur;
-    return '<button type="button" class="sec-chip' + (on ? ' is-on' : '') + '" data-action="choose-section" data-section="' + x.type + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-      '<span>' + esc(sectionLabel(x.type, lang)) + '</span><b class="sec-count">' + x.count + '</b></button>';
-  }).join('');
-  var label = lang === 'en' ? 'Practise a section' : 'ஒரு பகுதியைப் பயிற்சி செய்';
-  return '<div class="sec-row" role="group" aria-label="' + esc(label) + '"><span class="sec-label">' + esc(label) + '</span><div class="sec-chips">' + chips + '</div></div>';
+/* The Lesson page: a lesson with more than one question type opens its own page of
+   big section rows (StudyBuddy Contents style, Read-mode book look). A lesson with one
+   type keeps the direct Start flow. */
+function lessonHasSections(lesson) {
+  return lessonSections(lesson).length > 1;
 }
+
+var SECTION_ICON = {
+  all: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M8 8h8M8 12h8"/>',
+  mcq: '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.8-5.4"/>',
+  fill: '<path d="M4 17h16"/><path d="m14.5 4.5 5 5L10 19H5v-5z"/>',
+  match: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  tf: '<path d="m4 12 3 3 5-6"/><path d="m14 9 6 6M20 9l-6 6"/>',
+  brief: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'
+};
+function sectionIcon(type) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (SECTION_ICON[type] || SECTION_ICON.all) + '</svg>';
+}
+
+var SECTION_ALL = { en: 'All questions', ta: 'அனைத்து வினாக்கள்' };
+
+function lessonPageHtml() {
+  var loc = locateLesson(state.lessonId) || currentBundle();
+  if (!loc || !loc.lesson) return homeHtml();
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  var lesson = loc.lesson;
+  var total = (lesson.questions || []).length;
+  var last = state.section || 'all';
+  var rows = [{ type: 'all', count: total }].concat(lessonSections(lesson)).map(function (x, i) {
+    var name = x.type === 'all' ? (lang === 'en' ? SECTION_ALL.en : SECTION_ALL.ta) : sectionLabel(x.type, lang);
+    var qn = (lang === 'en' ? x.count + (x.count === 1 ? ' question' : ' questions') : x.count + ' வினாக்கள்');
+    return '<li><button type="button" class="lp-row lp-' + esc(x.type) + (x.type === last ? ' is-last' : '') + '" data-action="start-section" data-section="' + esc(x.type) + '">' +
+      '<span class="lp-num" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<span class="lp-ico" aria-hidden="true">' + sectionIcon(x.type) + '</span>' +
+      '<span class="lp-name">' + esc(name) + '</span>' +
+      '<span class="lp-count"><b>' + x.count + '</b><small>' + esc(qn.replace(/^\d+\s/, '')) + '</small></span>' +
+      '<span class="lp-go" aria-hidden="true">' + icon('chevron') + '</span>' +
+      '</button></li>';
+  }).join('');
+  var back = lang === 'en' ? 'Back to lessons' : 'பாடங்களுக்குத் திரும்பு';
+  var contents = lang === 'en' ? 'Contents' : 'உள்ளடக்கம்';
+  var pick = lang === 'en' ? 'Choose a section to practise' : 'பயிற்சி செய்ய ஒரு பகுதியைத் தேர்ந்தெடுங்கள்';
+  var parts = String(t(lesson.title)).split(' · ');
+  var subjectLine = t(loc.cls.label) + ' · ' + t(loc.sub.label);
+  var unit = parts.length > 1 ? parts[0] : '';
+  var title = parts.length > 1 ? parts.slice(1).join(' · ') : parts[0];
+  return '<section class="lesson-page">' +
+    '<div class="lp-topbar"><button type="button" class="lp-back" data-action="lesson-back">' + icon('back') + '<span>' + esc(back) + '</span></button>' +
+    '<div class="top-lang">' + langSwitchHtml() + '</div></div>' +
+    '<div class="lp-book">' +
+    '<header class="lp-head">' +
+    '<p class="lp-crumb">' + esc(subjectLine) + (unit ? ' · ' + esc(unit) : '') + '</p>' +
+    '<h1 class="lp-title" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
+    '</header>' +
+    '<div class="lp-contents"><p class="lp-kicker">' + esc(contents) + '</p><p class="lp-pick">' + esc(pick) + '</p></div>' +
+    '<ol class="lp-rows">' + rows + '</ol>' +
+    '</div></section>';
+}
+
+/* open the Lesson page and add one history entry, so browser back returns to the lessons */
+function openLessonPage() {
+  TVTSpeech.prime();
+  if (!window.history || !history.pushState) { state.view = 'lesson'; render(); focusLessonTitle(); return; }
+  if (!lpEntry) {
+    try { history.pushState({ tvtLesson: true }, ''); lpEntry = true; } catch (err) { /* file:// */ }
+  }
+  state.view = 'lesson';
+  state.sheet = null;
+  render();
+  focusLessonTitle();
+}
+var lpEntry = false;
+
+function focusLessonTitle() {
+  setTimeout(function () {
+    var h = document.getElementById('lp-title');
+    if (h && state.view === 'lesson') { try { h.focus({ preventScroll: true }); } catch (err) { h.focus(); } }
+  }, 0);
+}
+
+/* Back button / Escape: undo our history entry so the stack stays clean */
+function lessonBack() {
+  if (state.view !== 'lesson') return;
+  if (lpEntry && window.history) { history.back(); return; }
+  showLessons();
+}
+
+function showLessons() {
+  state.view = 'home';
+  state.sheet = null;
+  lpEntry = false;
+  render();
+  setTimeout(function () {
+    var c = document.querySelector('.lesson-card[data-id="' + state.lessonId + '"]');
+    if (c && state.view === 'home') { try { c.focus({ preventScroll: true }); } catch (err) { /* old */ } }
+  }, 0);
+}
+
+function startSection(section) {
+  var loc = locateLesson(state.lessonId);
+  if (!loc) return;
+  state.section = section || 'all';
+  if (lpEntry && window.history && history.replaceState) {
+    /* turn the Lesson page entry back into the lessons entry: browser back from the tutor then goes to the lessons */
+    try { history.replaceState(null, ''); } catch (err) { /* file:// */ }
+    lpEntry = false;
+  }
+  startLesson();
+}
+
+window.addEventListener('popstate', function () {
+  if (state.view === 'lesson') showLessons();
+  else lpEntry = false;
+});
 
 function startLesson() {
   TVTSpeech.prime();
@@ -4566,7 +4666,6 @@ function homeHtml() {
     '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
     '<div class="pick-nums">' + rounds + '</div>' +
     '<div class="pick-lessons">' + lessons + '</div>' +
-    (loc && loc.lesson ? sectionChipsHtml(loc.lesson) : '') +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
     '<div class="cta-stack">' +
     '<button type="button" class="go" data-action="start">' + icon('play') + '<span>' + esc(ui('start')) + '</span></button>' +
@@ -6844,6 +6943,7 @@ function viewHtml() {
   if (state.view === 'quizend' && state.quiz) return quizEndHtml();
   if (state.view === 'blaster' && state.blaster && state.blaster.game.round) return blasterHtml();
   if (state.view === 'blasterend' && state.blaster) return blasterEndHtml();
+  if (state.view === 'lesson') return lessonPageHtml();
   return homeHtml();
 }
 
@@ -6857,7 +6957,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
+    var fit = state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
     var viewChanged = state._lastView !== state.view;
     state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
@@ -6955,7 +7055,8 @@ function onClick(event) {
   }
   if (action === 'choose-class') { chooseClass(el.getAttribute('data-id')); return; }
   if (action === 'choose-lesson') { chooseLesson(el.getAttribute('data-id')); return; }
-  if (action === 'choose-section') { chooseSection(el.getAttribute('data-section')); return; }
+  if (action === 'start-section') { startSection(el.getAttribute('data-section')); return; }
+  if (action === 'lesson-back') { lessonBack(); return; }
   if (action === 'pick-class') { pickClass(el.getAttribute('data-id')); return; }
   if (action === 'pick-subject') { pickSubject(el.getAttribute('data-id')); return; }
   if (action === 'pick-lesson') { pickLesson(el.getAttribute('data-id')); return; }
@@ -7059,6 +7160,7 @@ function onKey(event) {
     fcFlipToPlay('memory');
     return;
   }
+  if (event.key === 'Escape' && state.view === 'lesson' && !state.sheet) { lessonBack(); return; }
   if (event.key === 'Escape' && state.sheet) {
     state.sheet = null;
     render();

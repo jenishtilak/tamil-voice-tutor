@@ -73,7 +73,7 @@ async function session() {
   await page.evaluateOnNewDocument(fakeSetup);
   await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
   const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(150); } return false; };
-  const click = async (sel) => { const h = await page.$(sel); const b = await h.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(500); };
+  const click = async (sel) => { const h = await page.$(sel); if (!h) { await browser.close(); server.close(); throw new Error(sel + ' not found'); } const b = await h.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(500); };
   await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
   await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return true; } }, 180000);
   await click('#gate-start');
@@ -81,7 +81,9 @@ async function session() {
   await sleep(1000);
   await click('.hud-round[data-id="c9"]');
   await click('.lesson-card[data-id="c9-ss-l4"]');
-  await click('.pick [data-action="start"]');
+  /* this lesson has several question types: its Lesson page opens; All questions starts the whole lesson */
+  await waitFor(() => state.view === 'lesson', 8000);
+  await click('.lp-row[data-section="all"]');
   await waitFor(() => state.view === 'tutor', 15000);
   await page.evaluate(() => setLang('en'));
   await page.evaluate(() => { state.tutor.index = 0; state.tutor.results = []; askCurrentQuestion(); });

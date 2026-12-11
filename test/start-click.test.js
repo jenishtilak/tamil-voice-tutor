@@ -63,6 +63,8 @@ async function run(width, height) {
       await clickReal('.hud-round[data-id="' + cls + '"]');
       await clickReal(lesson ? '.lesson-card[data-id="' + lesson + '"]' : '.lesson-card');
       const selected = await page.evaluate(() => state.lessonId);
+      /* a lesson with several question types opens its Lesson page: go back to the lessons to press Start */
+      if ((await page.evaluate(() => state.view)) === 'lesson') { await clickReal('.lp-back'); await waitFor(() => state.view === 'home', 8000); }
       const start = await clickReal('.pick [data-action="start"]');
       await waitFor(() => state.view === 'tutor', 15000);
       const view = await page.evaluate(() => state.view);
