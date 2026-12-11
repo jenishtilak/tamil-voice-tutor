@@ -17,10 +17,11 @@
     var n = normalize(text);
     if (!n) return true;
     if (/[0-9]/.test(n)) return false;
-    var core = n.replace(/[^\p{L}\p{N}]/gu, '');
-    /* On a choice question a bare letter such as "b" is a real answer. */
-    if (core.length === 1 && letterHook && /^[a-eஅஆஇஈஉ]$/.test(core) && letterHook()) return false;
-    return core.length < 2;
+    /* Tamil vowel signs are marks, not letters: keep them, or "சி" shrinks to "ச". */
+    var core = n.replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+    /* On a choice question a bare letter such as "b" or "சி" is a real answer. */
+    if (letterHook && /^(?:[a-e]|[அஆஇஈஉஏஎ]|[பசட]ி|[பசட]ீ)$/.test(core) && letterHook()) return false;
+    return core.replace(/\p{M}/gu, '').length < 2;
   }
   var letterHook = null;
   function setLetterHook(fn) { letterHook = typeof fn === 'function' ? fn : null; }

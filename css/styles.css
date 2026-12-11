@@ -3677,3 +3677,46 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
 .voice-banner, .voice-banner p, .voice-banner button { color: #1f2a2e !important; }
 .voice-banner { background: #f5ecd3 !important; }
 .opt-card.correct .opt-badge { background: #ffffff !important; border-color: #ffffff !important; color: #2c5c41 !important; }
+
+/* Build i: feedback notes and banners readable. The retry note ("That's okay, let's try once more.") had
+   near-white text on the pale pink fill. Dark ink on the pale fills, AA 4.5:1 or better. */
+.note, .warn, p.note, .lesson .note, .mic-wrap .note, #listen-note {
+  background: #f6e3dc !important;
+  color: #1f2a2e !important;
+  -webkit-text-fill-color: #1f2a2e !important;
+  border-color: rgba(200, 85, 61, 0.55) !important;
+  font-weight: 700;
+}
+.note *, .warn * { color: #1f2a2e !important; -webkit-text-fill-color: #1f2a2e !important; }
+.banner.good { background: #e4f0e8 !important; color: #1f3d2c !important; border-color: #9cc4aa !important; }
+.banner.bad { background: #f6e3dc !important; color: #1f2a2e !important; border-color: rgba(200, 85, 61, 0.55) !important; }
+.banner.good *, .banner.bad * { color: inherit !important; }
+
+/* Build i: laptops use the width. The shell was a 480px phone column on every screen except home and the section page. */
+@media (min-width: 1024px) {
+  .app-shell, .app-shell.fit-screen { width: min(1080px, calc(100vw - 48px)); max-width: none; }
+  .app-shell:has(.lesson-page) { width: min(1080px, calc(100vw - 48px)); }
+  .lesson-page .lp-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-content: start; grid-auto-rows: minmax(128px, auto); }
+  .lesson-page .lp-rows > li { flex: none; min-height: 0; }
+  .lesson-page .lp-row { height: 100%; min-height: 128px; gap: 12px; padding: 16px; }
+  .lesson-page .lp-num { display: none; }
+  .lesson-page .lp-name { font-size: 1.375rem; }
+  /* choose / true-false / match: options two by two, larger question */
+  .lesson:has(#opt-grid) .opt-grid:not(.is-tf) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px !important; }
+  .lesson:has(#opt-grid) .opt-grid.is-tf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px !important; }
+  .lesson:has(#opt-grid) .opt-card { min-height: 88px; padding: 16px 20px; }
+  .lesson:has(#opt-grid) .opt-text { font-size: 1.375rem; }
+  .lesson:has(#opt-grid) .opt-badge { width: 48px; height: 48px; font-size: 1.25rem; }
+  .lesson:has(#opt-grid) .q-text { font-size: clamp(1.6rem, 1.2vw + 1vh, 2.25rem); line-height: 1.35; }
+  .lesson:has(#opt-grid) .q-card { padding: 20px 24px; }
+  .lesson .type-box, .lesson .fill-box { max-width: 880px; margin-left: auto; margin-right: auto; width: 100%; }
+  /* flashcard: larger card, centred */
+  .fc-top, .fc-scene, .fc-actions, .fc-nav-row { width: min(100%, 960px) !important; margin-left: auto; margin-right: auto; }
+  .fc-scene { min-height: 480px; }
+  /* shooter: full width */
+  .app-shell:has(#sh-field) { width: min(1280px, calc(100vw - 32px)); }
+}
+@media (min-width: 1360px) {
+  .app-shell, .app-shell.fit-screen { width: min(1120px, calc(100vw - 64px)); }
+  .app-shell:has(#sh-field) { width: min(1360px, calc(100vw - 48px)); }
+}

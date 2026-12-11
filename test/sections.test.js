@@ -169,13 +169,14 @@ test('Back button, browser back and Escape leave the Lesson page for the lessons
     await openPage();
     await page.keyboard.press('Escape');
     assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'Escape');
-    /* open, start Match, browser back: the lessons, not the Lesson page */
+    /* open, start Match, browser back: back steps up to the section page (build i hierarchy), then the lessons */
     await openPage();
     await click('.lp-row[data-section="match"]');
     assert.ok(await s.waitFor(() => state.view === 'tutor', 15000));
     await page.goBack();
-    await sleep(800);
-    assert.notEqual(await page.evaluate(() => state.view), 'lesson');
+    assert.ok(await s.waitFor(() => state.view === 'lesson', 5000), 'browser back from a question returns to the section page');
+    await page.goBack();
+    assert.ok(await s.waitFor(() => state.view === 'home', 5000), 'then the lessons');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });

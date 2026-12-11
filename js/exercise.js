@@ -64,9 +64,12 @@
     'go', 'with', 'my', 'ans', 'this', 'that', 'please', 'ஆப்ஷன்', 'விடை', 'எண்'].forEach(function (w) { FILLER[w] = true; });
   var PREFIX = { option: 1, options: 1, number: 1, answer: 1, choice: 1, letter: 1, ஆப்ஷன்: 1, எண்: 1 };
   var LETTER = {
-    a: 0, ay: 0, eh: 0, b: 1, be: 1, bee: 1, bi: 1, c: 2, see: 2, sea: 2, si: 2, cee: 2, d: 3, dee: 3, di: 3, e: 4, ee: 4,
-    அ: 0, ஆ: 1, இ: 2, ஈ: 3, உ: 4, ஏ: 0, பி: 1, சி: 2, டி: 3
+    a: 0, ay: 0, eh: 0, hey: 0, aye: 0, ei: 0, b: 1, be: 1, bee: 1, bi: 1, bean: 1, c: 2, see: 2, sea: 2, si: 2, cee: 2, she: 2, ci: 2,
+    d: 3, dee: 3, di: 3, de: 3, the: 3, e: 4, ee: 4,
+    அ: 0, ஆ: 1, இ: 2, ஈ: 3, உ: 4, ஏ: 0, எ: 0, பி: 1, பீ: 1, சி: 2, சீ: 2, டி: 3, டீ: 3, 'ஏ.': 0
   };
+  /* words that may sound like a letter but are also ordinary words: only a pick in a very short utterance */
+  var SOFT = { hey: 1, she: 1, the: 1, be: 1, de: 1 };
   var ORDINAL = {
     first: 0, second: 1, third: 2, fourth: 3, fifth: 4, '1st': 0, '2nd': 1, '3rd': 2, '4th': 3, '5th': 4,
     முதல்: 0, இரண்டாவது: 1, மூன்றாவது: 2, நான்காவது: 3, ஐந்தாவது: 4
@@ -86,8 +89,14 @@
     var hadPrefix = tokens.some(function (t) { return PREFIX[t]; });
     var rest = tokens.filter(function (t) { return !FILLER[t]; });
     if (rest.length === 2 && Object.prototype.hasOwnProperty.call(ORDINAL, rest[0]) && (rest[1] === 'one' || rest[1] === 'ones')) rest = [rest[0]];
+    /* "the" is a filler, but on its own ("the", "option the") it is how en-IN often writes the letter D */
+    if (!rest.length && !hadPrefix && tokens.length === 1 && tokens[0] === 'the') rest = ['the'];
+    if (!rest.length && hadPrefix && tokens.length <= 2 && tokens.indexOf('the') >= 0) rest = ['the'];
     if (rest.length !== 1) return -1;
     var t = rest[0];
+    /* a letter-ish everyday word only counts when the whole utterance is short (1-3 words) or starts with "option" */
+    if (SOFT[t] && !hadPrefix && tokens.length > 2) return -1;
+    if (!hadPrefix && tokens.length > 3) return -1;
     var idx = -1;
     if (Object.prototype.hasOwnProperty.call(LETTER, t)) idx = LETTER[t];
     else if (Object.prototype.hasOwnProperty.call(ORDINAL, t)) idx = ORDINAL[t];

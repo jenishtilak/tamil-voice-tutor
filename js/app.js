@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261210h';
+    tag.src = 'js/whisper.js?v=vivamain-20261211i';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2786,6 +2786,12 @@ function startRecognizer(opts) {
     state.bank = [];
     state.accumulated = '';
     paintHeard(live, 'live');
+    if (!state.gradedThisTurn && !state.busy && !state.tutorSpeaking && optionSaidEarly(live, rows)) {
+      noteStt('option heard early "' + live + '"');
+      state.saidText = live;
+      submitAnswer(live, state.alternatives || []);
+      return;
+    }
     if (!state.gradedThisTurn && !state.busy && !state.tutorSpeaking) {
       var earlyQ = activeQuestion();
       var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live, gradeExtras(state.alternatives));
@@ -4295,7 +4301,7 @@ function openLessonPage() {
   TVTSpeech.prime();
   if (!window.history || !history.pushState) { state.view = 'lesson'; render(); focusLessonTitle(); return; }
   if (!lpEntry) {
-    try { history.pushState({ tvtLesson: true }, ''); lpEntry = true; } catch (err) { /* file:// */ }
+    try { history.pushState({ tvtNav: 'section' }, ''); lpEntry = true; } catch (err) { /* file:// */ }
   }
   state.view = 'lesson';
   state.sheet = null;
@@ -4333,17 +4339,95 @@ function startSection(section) {
   var loc = locateLesson(state.lessonId);
   if (!loc) return;
   state.section = section || 'all';
-  if (lpEntry && window.history && history.replaceState) {
-    /* turn the Lesson page entry back into the lessons entry: browser back from the tutor then goes to the lessons */
-    try { history.replaceState(null, ''); } catch (err) { /* file:// */ }
-    lpEntry = false;
-  }
+  /* the section page keeps its history entry, so Back from the question returns to it */
   startLesson();
 }
 
-window.addEventListener('popstate', function () {
-  if (state.view === 'lesson') showLessons();
-  else lpEntry = false;
+/* ---- Back steps up the hierarchy: question -> section page -> lesson list -> home ----
+   Each screen deeper than home gets its own history entry. The on-screen Back button and the
+   browser / Android back gesture both go through history, so they always do the same thing. */
+var navSyncing = false;
+function navLevel() {
+  if (state.view === 'tutor' || state.view === 'recap') return 'question';
+  if (state.view === 'lesson') return 'section';
+  return 'home';
+}
+function navLessonHasPage() {
+  var loc = state.lessonId ? locateLesson(state.lessonId) : null;
+  return !!(loc && lessonHasSections(loc.lesson));
+}
+var navDepth = 0;
+function navPush(level) {
+  if (!window.history || !history.pushState) return;
+  try { history.pushState({ tvtNav: level, tvtDepth: navDepth + 1 }, ''); navDepth += 1; } catch (err) { /* file:// */ }
+}
+function navCurDepth() {
+  return (window.history && history.state && history.state.tvtDepth) || 0;
+}
+/* keep the browser history in step with the screen on show */
+function navSync() {
+  if (navSyncing || !window.history || !history.pushState) return;
+  var level = navLevel();
+  var cur = (history.state && history.state.tvtNav) || 'home';
+  if (level === cur) return;
+  if (level === 'section') {
+    if (cur === 'question') { navSyncing = true; history.back(); setTimeout(function () { navSyncing = false; }, 0); return; }
+    lpEntry = true;
+    navPush('section');
+    return;
+  }
+  if (level === 'question') {
+    /* a question opened straight from the list still gets a section step if the lesson has a section page */
+    navPush('question');
+    return;
+  }
+  /* home: drop our entries */
+  if (cur === 'question' || cur === 'section') {
+    navSyncing = true;
+    lpEntry = false;
+    /* go back exactly as many entries as we added, never past the app's first page */
+    var d = navCurDepth();
+    if (d > 0) history.go(-d);
+    setTimeout(function () { navSyncing = false; }, 0);
+  }
+}
+function navStopAll() {
+  state.speakGen += 1;
+  releaseMic();
+  stopListening();
+  TVTSpeech.cancel();
+  if (typeof shooterStop === 'function') shooterStop();
+  if (typeof fcReadTtsStop === 'function') fcReadTtsStop();
+  if (fcWatchTimer) { clearTimeout(fcWatchTimer); fcWatchTimer = 0; }
+}
+/* show the screen one level up from `from` */
+function navUp(from) {
+  if (from === 'question') {
+    navStopAll();
+    if (state.tutor && state.tutor.lessonId) state.lessonId = state.tutor.lessonId;
+    state.tutor = null;
+    state.busy = false;
+    if (navLessonHasPage()) {
+      state.view = 'lesson';
+      state.sheet = null;
+      lpEntry = true;
+      render();
+      focusLessonTitle();
+      return;
+    }
+    showLessons();
+    return;
+  }
+  if (from === 'section') { showLessons(); return; }
+}
+window.addEventListener('popstate', function (event) {
+  navDepth = (event.state && event.state.tvtDepth) || 0;
+  if (navSyncing) return;
+  var to = (event.state && event.state.tvtNav) || 'home';
+  var from = navLevel();
+  if (from === 'question' && to !== 'question') { navUp('question'); if (to === 'home' && state.view === 'lesson') { /* landed on section page; fine */ } return; }
+  if (from === 'section') { if (to === 'question') { /* forward into a question is not restored: stay on the section page */ history.back(); return; } showLessons(); return; }
+  lpEntry = false;
 });
 
 function startLesson() {
@@ -5115,6 +5199,23 @@ TVTCoach.setLetterHook(function () {
   return !!(q && TVTExercise.isOptionType(q));
 });
 
+/* A choice question: a short, clear pick (a letter such as "b" or "see", a number, an ordinal, or the option's
+   own words) is taken the moment it is heard, interim results included, instead of waiting for the 4 s pause. */
+function optionSaidEarly(live, rows) {
+  var session = state.tutor;
+  var question = state.view === 'tutor' ? activeQuestion() : null;
+  if (!session || !question || !TVTExercise.isOptionType(question) || session.phase !== 'ask') return false;
+  if (TVTListen.echoWindowOpen && TVTListen.echoWindowOpen(Date.now(), state.ttsEndedAt || 0, !!state.tutorSpeaking) &&
+      TVTListen.isEcho(live, tutorEchoSource())) return false;
+  var heard = [live].concat(state.alternatives || []);
+  (rows || []).forEach(function (row) { if (!row.wasSpeaking) heard = heard.concat(row.alternatives || []); });
+  var found = TVTExercise.matchOption(question, heard, (session.matchUsed || []).concat(session.optTried || []));
+  if (!found || found.index < 0) return false;
+  var words = TVTExercise.plain ? TVTExercise.plain(live).split(' ').filter(Boolean).length : String(live || '').split(/\s+/).length;
+  if (found.via === 'letter') return words <= 4;
+  return words <= 8;
+}
+
 function pickedOption(question, text, alts) {
   var session = state.tutor;
   if (state.tapOption != null) {
@@ -5492,6 +5593,8 @@ function fcTurn(showBack) {
   fc.turnAnim = true;
   render();
   setTimeout(function () { if (state.tutor && state.tutor.fc) state.tutor.fc.turnAnim = false; }, 600);
+  /* the answer side listens for the read-along: open the mic now, not at the next 2 s watch tick */
+  if (want) fcMicSoon();
 }
 
 /* Previous / next card among the Answer in brief questions of this run. */
@@ -5649,9 +5752,18 @@ function fcListenAloud(session, question) {
 }
 
 /* the mic listens on the card for "flip" / "ready" */
+var fcMicSoonTries = 0;
 function fcMicSoon() {
   setTimeout(function () {
     if (!fcLive()) return;
+    /* render() has just asked the old recognizer to stop; it reports "running" until it ends (up to ~0.8 s).
+       Wait for that instead of giving up, or the read-along stays deaf until the 2 s watch tick. */
+    if (state.recRunning && !state.holding && !state.tutorSpeaking) {
+      fcMicSoonTries = (fcMicSoonTries || 0) + 1;
+      if (fcMicSoonTries < 12) setTimeout(fcMicSoon, 100);
+      return;
+    }
+    fcMicSoonTries = 0;
     if (state.tutorSpeaking || state.holding || state.recRunning || state.busy || state.capture || state.starting) return;
     state.userDone = false;
     openMicOrPulse({});
@@ -7444,6 +7556,7 @@ function render() {
 }
 
 function afterRender() {
+  navSync();
   paintTimer();
   paintEar();
   showVoiceBanner();
@@ -7538,7 +7651,14 @@ function onClick(event) {
   if (action === 'blaster-report') { openBlasterRecap(); return; }
   if (action === 'blaster-again') { startBlaster(state.blaster && state.blaster.lessonId); return; }
   if (action === 'blaster-quit') { quitBlaster(); return; }
-  if (action === 'home') { goHome(); return; }
+  if (action === 'home') {
+    var lvl = navLevel();
+    var cur = (window.history && history.state && history.state.tvtNav) || 'home';
+    if (lvl !== 'home' && cur === lvl) { history.back(); return; }
+    if (lvl === 'question') { navUp('question'); return; }
+    goHome();
+    return;
+  }
   if (action === 'replay') { speakQuestion(activeQuestion()); return; }
   if (action === 'hint') { onHint(); return; }
   if (action === 'retry') { onRetry(); return; }
