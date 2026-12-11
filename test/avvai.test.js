@@ -251,6 +251,16 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
         const { page } = s;
         await openTalk(s);
         await type(s, 'who are you', 900);
+        /* build v: as the sheet opens the tiles are scrolled above it, and the newest reply is fully in view */
+        const seen = await page.evaluate(() => {
+          const sh = document.getElementById('avvai-talk').getBoundingClientRect();
+          const tiles = [...document.querySelectorAll('.subj-card')].map((e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, ok: b.bottom <= sh.top + 1 && b.top >= 0 }; });
+          const box = document.getElementById('talk-lines').getBoundingClientRect();
+          const l = document.querySelectorAll('#avvai-talk .talk-line.is-avvai'); const nl = l[l.length - 1].getBoundingClientRect();
+          return { tiles, reply: nl.top >= box.top - 1 && nl.bottom <= box.bottom + 1, replyTall: nl.height > box.height - 16 };
+        });
+        assert.ok(seen.reply || seen.replyTall, q + ' the newest reply is fully visible (or aligned to its own top when taller than the list)');
+        if (w < 500) assert.ok(seen.tiles.every((t) => t.ok), q + ' phone: every subject tile is visible above the sheet without scrolling: ' + JSON.stringify(seen.tiles));
         const g = await page.evaluate(() => {
           const sh = document.getElementById('avvai-talk').getBoundingClientRect();
           const app = document.querySelector('.app-shell').getBoundingClientRect();

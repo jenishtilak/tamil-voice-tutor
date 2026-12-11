@@ -4315,4 +4315,4 @@ html[data-theme="dark"] .talk-status { color: #c9ced3; }
 body.talk-open { align-items: flex-start; }
 body.talk-open .app-shell, body.talk-open .app-shell.fit-screen { max-height: calc(100dvh - var(--talk-h, 0px) - 16px); min-height: 0; overflow-y: auto; }
 body.talk-open .app-shell > .ux { min-height: 0; height: auto; overflow: visible; }
-@media (max-width: 480px) { .avvai-talk { width: 100vw; max-height: min(40vh, 320px); } }
+@media (max-width: 480px) { .avvai-talk { width: 100vw; max-height: min(44vh, 376px); } }

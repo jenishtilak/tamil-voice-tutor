@@ -76,3 +76,14 @@ The tutor is called **Avvai**. The name comes from Avvaiyar, the Tamil poet who 
 ## Talk to Avvai (build u)
 
 Avvai can chat on the device, with no API key and no server of ours. **Level 0** is a keyword and intent matcher in Tamil script, Tanglish and English with replies we wrote (greetings, "who are you", bored or tired, "I don't understand", a fact, a quiz, open a subject, my progress, thanks, bye). It answers at once and is the fallback if anything else fails. **Level 1** is the quantized all-MiniLM-L6-v2 sentence-embedding model (about 23 MB) run in the browser with transformers.js. It loads quietly in the background once the app is ready and idle, and finds the lesson passage that best answers a question. Its passage vectors are precomputed in `data/avvai-embeddings.json` (`node scripts/build-avvai-embeddings.mjs`). Below the similarity threshold Avvai says she is not sure and offers to open the lesson. MiniLM is English-only, so a Tamil-script question that is not a Level 0 intent is matched by Tamil keywords only. `?brain=0` keeps Level 1 off. Licences are in `LICENSES/`.
+
+## Instant answer checking (build v)
+
+A correct spoken answer is accepted from an **interim** speech result as soon as it matches, using the same grading rules as the final result (`js/grade.js`, `js/exercise.js`). The tick and the short chime fire first, in the same moment, and the spoken praise starts after. The guards live in `js/instant.js`:
+
+- a **wrong** answer is never judged on an interim result. It is judged on the final result (about 1.2 s after it, so a student who keeps talking is not cut off) or by the existing 4 s silence timeout;
+- an answer variant is matched as whole words (`no` is not found in `north`), and a short answer that only matches fuzzily waits for the final result;
+- yes / no / true / false answers and negated phrases ("no, not Chennai") wait for the final result;
+- only the **correct** option of a choice question can be taken early.
+
+The variants of every answer (Tamil script, English, the accept and say lists) are normalised once per lesson, so matching is a lookup. The Whisper path has no interim results and is unchanged. Shooter and spelling already act on every interim word.

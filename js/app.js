@@ -1163,6 +1163,8 @@ function speakQuestion(question, opts) {
 function clearListenTimers() {
   if (state.listenTimer) clearTimeout(state.listenTimer);
   if (state.silenceTimer) clearTimeout(state.silenceTimer);
+  if (state.finalTimer) clearTimeout(state.finalTimer);
+  state.finalTimer = null;
   if (state.patienceTimer) clearTimeout(state.patienceTimer);
   state.listenTimer = null;
   state.silenceTimer = null;
@@ -1326,7 +1328,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211u';
+    tag.src = 'js/whisper.js?v=vivamain-20261211v';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2796,9 +2798,15 @@ function startRecognizer(opts) {
     state.bank = [];
     state.accumulated = '';
     paintHeard(live, 'live');
-    if (!state.gradedThisTurn && !state.busy && !state.tutorSpeaking && optionSaidEarly(live, rows)) {
-      noteStt('option heard early "' + live + '"');
+    /* build v: fast checking. A correct answer is taken from an interim result as soon as it matches (the
+       same rules as the final result, plus the guards in the TVTInstant helper file). A wrong answer is NEVER judged on an interim
+       result: it waits for the final result (judged FINAL_GRACE_MS later) or for the silence timeout. */
+    var lastRow = rows.length ? rows[rows.length - 1] : null;
+    var finalNow = !!(lastRow && lastRow.isFinal);
+    if (!state.gradedThisTurn && !state.busy && !state.tutorSpeaking && optionSaidEarly(live, rows, finalNow)) {
+      noteStt('option heard ' + (finalNow ? 'final' : 'early') + ' "' + live + '"');
       state.saidText = live;
+      if (state.optionHeardRight) tickNow('option');
       submitAnswer(live, state.alternatives || []);
       return;
     }
@@ -2806,10 +2814,15 @@ function startRecognizer(opts) {
       var earlyQ = activeQuestion();
       var early = earlyQ && TVTGrade.gradeAnswer(earlyQ, live, gradeExtras(state.alternatives));
       if (early && early.stars >= 2) {
-        noteStt('early grade');
-        state.saidText = live;
-        submitAnswer(live, state.alternatives || []);
-        return;
+        var verdict = finalNow ? { ok: true, why: 'final' } : TVTInstant.early(earlyQ, [live].concat(state.alternatives || []));
+        if (verdict.ok) {
+          noteStt((finalNow ? 'final grade' : 'early grade') + ' (' + verdict.why + ')');
+          state.saidText = live;
+          if (state.view === 'tutor') tickNow(verdict.why);
+          submitAnswer(live, state.alternatives || []);
+          return;
+        }
+        noteStt('early held for the final result: ' + verdict.why);
       }
     }
     if (!TVTCoach.isBlankAnswer(live)) {
@@ -2825,6 +2838,7 @@ function startRecognizer(opts) {
         state.patienceTimer = null;
       }
       armSilence();
+      if (finalNow) armFinalGrace();
       if (state.finishing && !state.finishStopped) finishStop();
     }
     paintAnswerBox(live);
@@ -3729,7 +3743,8 @@ function handleTutorAnswer(best) {
   state.busy = false;
   if (isOption) session.optMsg = kind === 'correct' ? 'optGreat' : kind === 'hint' ? 'optNotQuite' : '';
   state.hearFlash = kind === 'correct' ? 'yes' : kind === 'answer' ? 'answer' : 'hint';
-  if (kind === 'correct') playHud('correct');
+  if (kind === 'correct' && !state.instantTicked) playHud('correct');
+  state.instantTicked = false;
   applyMicMode();
   var flashedAt = Date.now();
   function clearFlash() {
@@ -3848,6 +3863,9 @@ function askCurrentQuestion() {
   if (!question || !session) return;
   releaseStuckFlags();
   resetEarForQuestion();
+  state.instantTicked = false;
+  /* build v: the answer variants for the whole lesson are normalised once, so matching a spoken answer is a lookup */
+  try { var loc0 = locateLesson(session.lessonId); if (loc0) TVTInstant.prime(tutorLesson(session, loc0.lesson).questions); } catch (err) { /* matching still works without it */ }
   state.whisperLive = false;
   state.saidText = '';
   state.saidMode = '';
@@ -3915,6 +3933,7 @@ function advanceQuiz() {
   state.quiz.phase = 'ask';
   state.quiz.last = null;
   state.quiz.note = '';
+  state.instantTicked = false;
   releaseStuckFlags();
   resetEarForQuestion();
   state.whisperLive = false;
@@ -4810,6 +4829,7 @@ function startQuiz() {
   state.quiz.lessonId = lesson.id;
   state.quiz.queue = shuffle(lesson.questions.filter(TVTExercise.gameOk));
   if (!state.quiz.queue.length) { state.quiz = null; goHome(); return; }
+  TVTInstant.prime(state.quiz.queue);
   state.quiz.cursor = 0;
   state.quiz.score = 0;
   state.quiz.streak = 0;
@@ -6214,9 +6234,42 @@ TVTCoach.setLetterHook(function () {
   return !!(q && TVTExercise.isOptionType(q));
 });
 
+/* build v: the visible tick and the short chime fire first, in the same tick of the event loop that accepted the
+   answer, before the grader's bookkeeping and long before the tutor's spoken praise starts. */
+function tickNow(why) {
+  if (state.instantTicked) return;
+  state.instantTicked = true;
+  state.instantAt = (window.performance && performance.now) ? performance.now() : Date.now();
+  state.hearFlash = 'yes';
+  playHud('correct');
+  applyMicMode();
+  noteStt('instant tick (' + why + ')');
+}
+
+/* build v: a final result that was not accepted. A single-answer question is judged a moment later, not after the
+   whole 4 s silence timeout; more speech in that moment cancels it (the normal pause rules apply again). */
+function armFinalGrace() {
+  var q = (state.view === 'tutor' || state.view === 'quiz') ? activeQuestion() : null;
+  if (!q || TVTExercise.isBrief(q) || fcLive() || shooterLive()) return;
+  if (state.finalTimer) clearTimeout(state.finalTimer);
+  var epoch = state.turnEpoch || 0;
+  var at = state.lastSpeechAt;
+  state.finalTimer = setTimeout(function () {
+    state.finalTimer = null;
+    if ((state.turnEpoch || 0) !== epoch || state.lastSpeechAt !== at) return;
+    if (state.gradedThisTurn || state.busy || state.tutorSpeaking || state.userDone || !state.holding) return;
+    var heardNow = pendingSpoken();
+    if (TVTCoach.isBlankAnswer(heardNow)) return;
+    noteStt('final result: judging now');
+    stopSilenceWatch();
+    releaseStuckFlags();
+    submitAnswer(heardNow, state.alternatives || []);
+  }, TVTInstant.FINAL_GRACE_MS);
+}
+
 /* A choice question: a short, clear pick (a letter such as "b" or "see", a number, an ordinal, or the option's
    own words) is taken the moment it is heard, interim results included, instead of waiting for the 4 s pause. */
-function optionSaidEarly(live, rows) {
+function optionSaidEarly(live, rows, finalNow) {
   var session = state.tutor;
   var question = state.view === 'tutor' ? activeQuestion() : null;
   if (!session || !question || !TVTExercise.isOptionType(question) || session.phase !== 'ask') return false;
@@ -6226,6 +6279,12 @@ function optionSaidEarly(live, rows) {
   (rows || []).forEach(function (row) { if (!row.wasSpeaking) heard = heard.concat(row.alternatives || []); });
   var found = TVTExercise.matchOption(question, heard, (session.matchUsed || []).concat(session.optTried || []));
   if (!found || found.index < 0) return false;
+  state.optionHeardRight = found.index === question.correct;
+  /* build v: before the final result only the CORRECT option, as a whole word, and never a true/false or negated answer */
+  if (!finalNow) {
+    var verdict = TVTInstant.earlyOption(question, found, live);
+    if (!verdict.ok) { noteStt('option held for the final result: ' + verdict.why); return false; }
+  }
   var words = TVTExercise.plain ? TVTExercise.plain(live).split(' ').filter(Boolean).length : String(live || '').split(/\s+/).length;
   if (found.via === 'letter') return words <= 4;
   return words <= 8;
@@ -9353,10 +9412,30 @@ function talkPaint() {
   var again = el.querySelector('#talk-input');
   if (again && typed) again.value = typed;
   if (again && fresh && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) { try { again.focus({ preventScroll: true }); } catch (err) { /* old */ } }
-  var box = document.getElementById('talk-lines');
-  if (box) box.scrollTop = box.scrollHeight;
   document.body.classList.add('talk-open');
   document.body.style.setProperty('--talk-h', el.offsetHeight + 'px');
+  talkScroll(fresh);
+}
+/* build v: the newest line is always fully in view: at the bottom when it fits, and at its own top when it is taller than the
+   list (so its first words are never cut off). When the sheet opens, the subject tiles are scrolled into the space above it. */
+function talkScroll(fresh) {
+  var box = document.getElementById('talk-lines');
+  if (box) {
+    var last = box.lastElementChild;
+    var room = box.clientHeight - 16;
+    if (last && last.offsetHeight > room) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 8;
+    else box.scrollTop = box.scrollHeight;
+  }
+  if (fresh) {
+    var grid = document.querySelector('.subj-grid');
+    var scroller = grid && grid.parentElement;
+    while (scroller && scroller !== document.body) {
+      var oy = getComputedStyle(scroller).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && scroller.scrollHeight > scroller.clientHeight) break;
+      scroller = scroller.parentElement;
+    }
+    if (grid && scroller && scroller !== document.body) scroller.scrollTop += grid.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+  }
 }
 /* Level 1 loads quietly in the background: only once the core is ready, the screen is past the loading gate, the student is
    not speaking or being listened to, and a few idle seconds have passed. ?brain=0 keeps it off. */
