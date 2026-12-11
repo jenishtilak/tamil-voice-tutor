@@ -3530,3 +3530,150 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
   .app-shell:has(#sh-field) .q-text { font-size: var(--fs-md) !important; line-height: 1.35; }
   .app-shell:has(#sh-field) .mq-q-tag { margin-bottom: 0 !important; }
 }
+
+/* ==========================================================================
+   Build h: readable loading checklist, a clean book-page flashcard, and a
+   contrast audit of leftover light-theme colours.
+   ========================================================================== */
+.lesson:has(#sh-field, #fc) > .q-row { grid-area: q; min-width: 0; }
+
+/* Loading checklist on the paper card: ink text, calm-green ticks, all AA. */
+.gate-steps { background: var(--card) !important; border-color: var(--line) !important; }
+.tag.stage { background: var(--paper-2) !important; color: #46545a !important; border-color: var(--line) !important; }
+.tag.stage .stage-fill { background: rgba(200, 85, 61, 0.16) !important; }
+.tag.stage.is-active { color: #1f2a2e !important; }
+.tag.stage.is-done { background: #e4f0e8 !important; border-color: #9cc5ac !important; color: #1f2a2e !important; }
+.tag.stage.is-done em > span:last-child { color: #2c5c41 !important; font-weight: 900; }
+.gate-pct-pill { color: #1f2a2e !important; background: var(--paper-2) !important; }
+.gate.is-ready .gate-pct-pill { color: #2c5c41 !important; background: #e4f0e8 !important; }
+
+/* Contrast audit: light-theme leftovers */
+.sh-slot.sh-mem:not(.filled) { background: rgba(242, 237, 227, 0.08) !important; }
+.sh-note, .sh-heard, .sh-head, .sh-board, .sh-level { color: var(--on-dark, #f2ede3); }
+.bl-star-text, .bl-points, .blaster-screen .bar-title { color: #f2ede3 !important; }
+.said-live, .said-answer { color: #1f2a2e !important; }
+.mic-wrap .said-live, .mic-wrap ~ .said-live { color: #f2ede3 !important; }
+.hint-pop, .hint-pop * { color: #1f2a2e !important; }
+
+/* Flashcard study: one-line cue, no mic dock or Hint/Next row until the flip */
+.lesson.is-study > .mic-wrap, .lesson.is-study > .actions, .lesson.is-study > .said-live, .lesson.is-study > .said-answer { display: none !important; }
+.lesson.is-study .q-row.is-cue .q-card { padding: 8px 16px !important; border-radius: 16px !important; }
+.lesson.is-study .q-row.is-cue .q-text { font-size: 0.9375rem !important; font-weight: 700; color: #46545a !important; }
+.lesson.is-study .q-row.is-cue .speak { display: none !important; }
+.lesson.is-study .q-tutor { width: 40px; height: 40px; }
+.lesson.is-study .q-tutor .face { width: 30px; height: 30px; }
+
+.fc { gap: 16px !important; }
+.fc-top, .fc-scene, .fc-actions { width: min(100%, 720px) !important; }
+.fc-card, .fc-card .fc-q, .fc-card .fc-a, .fc-card .fc-kicker, .fc-card .fc-status {
+  font-family: "Nunito", "Baloo Thambi 2", "Noto Sans Tamil", "Nirmala UI", "Latha", system-ui, sans-serif !important;
+}
+.fc-card {
+  background: #fffdf8 !important; border: 0 !important; border-radius: 24px !important; color: #1f2a2e !important;
+  padding: 24px !important; gap: 16px !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+  overflow: hidden !important;
+}
+.fc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; min-height: 44px; }
+.fc-card .fc-kicker { color: #a5432f !important; font-size: 0.875rem !important; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 800; margin: 0; }
+.fc-card .fc-listen {
+  position: static !important; flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0 !important; border-radius: 50% !important;
+  display: grid; place-items: center; background: #efe8da !important; border: 1px solid rgba(31, 42, 46, 0.22) !important; color: #1f2a2e !important;
+}
+.fc-card .fc-listen svg { width: 22px; height: 22px; }
+.fc-card .fc-q { color: #1f2a2e !important; font-weight: 800 !important; line-height: 1.4 !important; flex: none; }
+.fc-card .fc-rule { background: rgba(31, 42, 46, 0.14) !important; height: 1px !important; margin: 0 !important; }
+.fc-a-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
+.fc-card .fc-a {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; background: transparent !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 4px 0 0 !important; color: #1f2a2e !important; font-weight: 500 !important; line-height: 1.6 !important;
+  font-size: clamp(1.0625rem, 0.6vw + 0.9vh, 1.375rem) !important; scrollbar-width: thin;
+}
+.fc-a-wrap.is-more::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; pointer-events: none; background: linear-gradient(rgba(255, 253, 248, 0), #fffdf8); }
+.fc-a-wrap.is-scrolled::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: none; background: linear-gradient(#fffdf8, rgba(255, 253, 248, 0)); }
+.fc-card .fc-w.got { color: #2c5c41 !important; }
+.fc-card .fc-w.missed { color: #6e3229 !important; background: #f6e6e2 !important; box-shadow: inset 0 -2px 0 #b0574a !important; }
+.fc-card .fc-status.has-miss { color: #6e3229 !important; }
+.fc-card .fc-status.all-got { color: #2c5c41 !important; }
+.fc-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none; border-top: 1px solid rgba(31, 42, 46, 0.12); padding-top: 8px; }
+.fc-say { color: #46545a; font-size: 0.875rem; font-weight: 700; min-width: 0; }
+.fc-cardnext { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(31, 42, 46, 0.22); background: #fffdf8; color: #1f2a2e; font: inherit; font-weight: 800; cursor: pointer; margin-left: auto; }
+.fc-cardnext svg { width: 18px; height: 18px; color: #a5432f; }
+.fc-primary { min-height: 56px; }
+.fc-link { color: #f2ede3 !important; text-decoration: none !important; font-weight: 800; border: 1px solid rgba(242, 237, 227, 0.3) !important; border-radius: 999px; padding: 0 20px !important; min-height: 44px; background: transparent !important; }
+.fc-count { color: #f2ede3 !important; }
+.fc-bar i { background: #d9a21b !important; }
+@media (max-width: 640px) {
+  .fc { gap: 12px !important; }
+  .fc-card { padding: 16px !important; gap: 12px !important; }
+  .fc-say { font-size: 0.8125rem; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .fc-say { display: none; }
+  .fc-card { padding: 12px 16px !important; gap: 8px !important; }
+}
+
+/* ==========================================================================
+   Build h, flashcard deck (reference layout, our colours): top bar with the
+   count, one big paper card with two cards peeking behind, front = question,
+   back = answer with read-along, an eye button to reveal, Play from memory.
+   ========================================================================== */
+.lesson.is-study > .q-row, .lesson.is-study > .progress-row { display: none !important; }
+.fc-count { display: none; }
+.fc-frac { flex: none; color: #f2ede3; font-weight: 800; font-size: 0.9375rem; min-width: 32px; text-align: right; }
+.fc-scene { position: relative; padding-top: 16px; }
+.fc-deck { position: absolute; left: 50%; border-radius: 24px; background: #d9d2c2; }
+.fc-deck-1 { top: 8px; width: calc(100% - 32px); height: 24px; transform: translateX(-50%); opacity: 0.75; }
+.fc-deck-2 { top: 0; width: calc(100% - 64px); height: 24px; transform: translateX(-50%); opacity: 0.45; }
+.fc-scene .fc-card { position: relative; z-index: 1; padding: 0 !important; display: block !important; overflow: visible !important; perspective: 1400px; background: transparent !important; box-shadow: none !important; }
+.fc-face {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 24px;
+  background: #fffdf8; color: #1f2a2e; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  font-family: "Nunito", "Baloo Thambi 2", "Noto Sans Tamil", "Nirmala UI", "Latha", system-ui, sans-serif;
+}
+.fc-front { transform: rotateY(0deg); }
+.fc-back { transform: rotateY(-180deg) rotate(-2deg); }
+.fc-card.is-back .fc-front { transform: rotateY(180deg) rotate(2deg); }
+.fc-card.is-back .fc-back { transform: rotateY(0deg) rotate(0deg); }
+.fc-front-body { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: auto; }
+.fc-front .fc-q { text-align: center; font-size: clamp(1.375rem, 1.2vw + 1.6vh, 2.25rem) !important; line-height: 1.35 !important; }
+.fc-tap { flex: none; margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #5d6b70; font-size: 0.875rem; font-weight: 700; }
+.fc-tap svg { width: 22px; height: 22px; }
+.fc-q-small { flex: none; font-size: 1rem !important; color: #46545a !important; font-weight: 700 !important; line-height: 1.4 !important; }
+.fc-read { flex: none; margin: 0; color: #46545a; font-size: 0.875rem; font-weight: 700; }
+.fc-read b { color: #1f2a2e; }
+.fc-a [data-rw] { border-radius: 4px; transition: background-color 0.2s ease, color 0.2s ease; }
+.fc-a .is-read { color: #2c5c41 !important; background: #e4f0e8; }
+.fc-a .is-now { background: #f3dfa0 !important; color: #1f2a2e !important; box-shadow: 0 0 0 2px #f3dfa0; }
+.fc-actions { align-items: center; gap: 16px !important; flex-wrap: nowrap !important; }
+.fc-main-action { display: flex; justify-content: center; flex: 0 1 auto; min-width: 0; }
+.fc-eye { width: 56px; height: 56px; border-radius: 16px; border: 0; display: grid; place-items: center; background: #b24b34; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28); }
+.fc-eye svg { width: 26px; height: 26px; }
+.fc-nav { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(242, 237, 227, 0.3); background: #24423a; color: #f2ede3; display: grid; place-items: center; cursor: pointer; }
+.fc-nav svg { width: 22px; height: 22px; }
+.fc-nav:disabled { opacity: 0.35; cursor: default; }
+.fc-flip { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 640px) {
+  .fc-face { padding: 16px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-face { transition: opacity 0.25s ease !important; transform: none !important; }
+  .fc-front { opacity: 1; }
+  .fc-back { opacity: 0; }
+  .fc-card.is-back .fc-front { opacity: 0; transform: none !important; }
+  .fc-card.is-back .fc-back { opacity: 1; transform: none !important; }
+}
+/* the question wraps inside the card (a flex item would otherwise stay as wide as one line) */
+.fc-front-body .fc-q { width: 100%; min-width: 0; overflow-wrap: break-word; }
+.fc-front .fc-listen, .fc-back .fc-listen { background: #efe8da !important; }
+@media (min-width: 900px) { .fc-card .fc-a { font-size: clamp(1.25rem, 0.6vw + 1.1vh, 1.6rem) !important; } }
+
+/* Build h contrast audit fixes */
+.gate .gate-title { color: #f2ede3 !important; -webkit-text-fill-color: #f2ede3 !important; }
+.gate .gate-sub { color: #b9c8c0 !important; }
+.gate .earphone-note { color: #46545a !important; background: #fffdf8 !important; }
+.type-link { color: #c9d6cf !important; }
+.voice-banner, .voice-banner p, .voice-banner button { color: #1f2a2e !important; }
+.voice-banner { background: #f5ecd3 !important; }
+.opt-card.correct .opt-badge { background: #ffffff !important; border-color: #ffffff !important; color: #2c5c41 !important; }

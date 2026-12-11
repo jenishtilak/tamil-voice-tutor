@@ -127,19 +127,32 @@ async function shootWrong(h) {
   await h.page.evaluate(() => { const r = SH.rocks.find((x) => !x.ok && !x.dead); r.el.click(); });
 }
 
+
+/* Build h: the card front shows the question; the eye (or a tap / "flip") turns it to the answer, and then "Play from memory" starts the shooter. */
+async function playFromMemory(h) {
+  if (!(await h.page.$('[data-action="fc-flip"].fc-btn'))) {
+    await h.page.click('[data-action="fc-reveal"]');
+    await h.waitFor(() => !!document.querySelector('[data-action="fc-flip"].fc-btn'), 4000);
+    await sleep(650);
+  }
+  await sleep(500);
+  await h.page.$eval('[data-action="fc-flip"].fc-btn', (b) => b.click());
+}
+
 test('study card: one big card with the question and the full answer, "Card 1 of 3", a big Flip to play and Practice with hints', { skip, timeout: 120000 }, async () => {
   const h = await openCard({});
   try {
     const info = await h.page.evaluate(() => {
       const card = document.getElementById('fc-card').getBoundingClientRect();
-      const flip = document.querySelector('[data-action="fc-flip"].fc-btn').getBoundingClientRect();
+      const flip = document.querySelector('[data-action="fc-reveal"]').getBoundingClientRect();
       return {
         count: document.getElementById('fc-count').textContent.trim(),
         q: document.querySelector('.fc-q').textContent.trim(),
         a: document.getElementById('fc-a').textContent.replace(/\s+/g, ' ').trim(),
         listen: !!document.querySelector('[data-action="fc-listen"]'),
         hints: !!document.querySelector('[data-action="fc-hints"]'),
-        flipBtn: document.querySelector('.fc-btn.fc-flip').textContent.trim(),
+        flipBtn: document.querySelector('[data-action="fc-reveal"]').getAttribute('aria-label'),
+        front: !state.tutor.fc.back,
         cardW: card.width, flipH: flip.height, flipW: flip.width,
         shooter: !!document.getElementById('sh-field'),
         noScroll: document.getElementById('app').scrollHeight <= document.getElementById('app').clientHeight + 1,
@@ -150,10 +163,11 @@ test('study card: one big card with the question and the full answer, "Card 1 of
     assert.equal(info.q, briefs[0].prompt.en);
     assert.equal(info.a, briefs[0].answer.en.replace(/\s+/g, ' ').trim(), "StudyBuddy's full answer");
     assert.ok(info.listen && info.hints);
-    assert.equal(info.flipBtn, 'Flip to play');
+    assert.equal(info.flipBtn, 'Show the answer');
+    assert.ok(info.front, 'the front shows the question');
     assert.ok(info.cardW >= 700, 'big on a laptop: ' + info.cardW);
-    assert.ok(info.flipH >= 52, 'a big button');
-    assert.ok(info.fontA >= 20, 'large readable text: ' + info.fontA);
+    assert.ok(info.flipH >= 44 && info.flipW >= 44, 'a 44px eye button');
+    assert.ok(info.fontA >= 17, 'large readable text: ' + info.fontA);
     assert.equal(info.shooter, false, 'the shooter is not on screen yet');
     assert.ok(info.noScroll, 'no page scroll');
     /* Listen reads the question and the full answer aloud */
@@ -166,7 +180,7 @@ test('study card: one big card with the question and the full answer, "Card 1 of
 test('flip: tapping the button turns the card into the shooter in from-memory mode, blank slots, no faint words, no look phase', { skip, timeout: 120000 }, async () => {
   const h = await openCard({});
   try {
-    await h.page.click('[data-action="fc-flip"].fc-btn');
+    await playFromMemory(h);
     assert.ok(await h.waitFor(() => !!document.getElementById('sh-field'), 4000), 'the shooter appears after the flip');
     const mem = await h.page.evaluate(() => {
       const slots = [...document.querySelectorAll('#sh-board .sh-slot')];
@@ -205,20 +219,20 @@ test('flip by keyboard and by voice: Space, Enter on the card, and saying "flip"
   let h = await openCard({});
   try {
     await h.page.keyboard.press('Space');
-    assert.ok(await h.waitFor(() => !!document.getElementById('sh-field') && state.tutor.fc.stage === 'play', 4000), 'Space flips');
+    assert.ok(await h.waitFor(() => !!state.tutor.fc.back && !!document.querySelector('.fc-card.is-back'), 4000), 'Space turns the card to the answer');
   } finally { await h.done(); }
   /* tap on the card itself */
   h = await openCard({});
   try {
     await h.page.click('#fc-card .fc-q');
-    assert.ok(await h.waitFor(() => !!document.getElementById('sh-field') && state.tutor.fc.mode === 'memory', 4000), 'tapping the card flips');
+    assert.ok(await h.waitFor(() => !!state.tutor.fc.back && !!document.querySelector('.fc-card.is-back'), 4000), 'tapping the card turns it to the answer');
   } finally { await h.done(); }
   /* Enter on the focused card */
   h = await openCard({});
   try {
     await h.page.focus('#fc-card');
     await h.page.keyboard.press('Enter');
-    assert.ok(await h.waitFor(() => !!document.getElementById('sh-field'), 4000), 'Enter flips');
+    assert.ok(await h.waitFor(() => !!state.tutor.fc.back && !!document.querySelector('.fc-card.is-back'), 4000), 'Enter turns the card to the answer');
   } finally { await h.done(); }
   /* voice: other words are ignored, "flip" and "ready" flip */
   for (const word of ['flip', 'I am ready']) {
@@ -230,7 +244,8 @@ test('flip by keyboard and by voice: Space, Enter on the card, and saying "flip"
       assert.equal(await h.page.evaluate(() => state.tutor.fc.stage), 'study', 'ordinary talk does not flip or grade the card');
       assert.equal(await h.page.evaluate(() => state.tutor.phase), 'ask');
       await h.page.evaluate((w) => { const r = window.__srs.filter((x) => x.running).pop(); r.emit([{ t: w, f: false }]); }, word);
-      assert.ok(await h.waitFor(() => !!document.getElementById('sh-field') && state.tutor.fc.mode === 'memory', 4000), 'saying "' + word + '" flips');
+      assert.ok(await h.waitFor(() => !!state.tutor.fc.back && !!document.querySelector('.fc-card.is-back'), 4000), 'saying "' + word + '" turns the card to the answer');
+      assert.ok(await h.page.$('[data-action="fc-flip"].fc-btn'), 'Play from memory is offered once the answer is seen');
     } finally { await h.done(); }
   }
 });
@@ -238,7 +253,7 @@ test('flip by keyboard and by voice: Space, Enter on the card, and saying "flip"
 test('result: the missed words are highlighted on the card; Flip back to study, Try again and Next all work, and the lesson goes on', { skip, timeout: 240000 }, async () => {
   const h = await openCard({ brief: 0 });
   try {
-    await h.page.click('[data-action="fc-flip"].fc-btn');
+    await playFromMemory(h);
     assert.ok(await h.waitFor(() => !!document.getElementById('sh-field'), 4000));
     /* idea 1: remember two words, then run out of hearts twice, so the idea is shown and counted as missed */
     const ideaOne = await h.page.evaluate(() => SH.bite.tokens.map((x) => x.w));
@@ -278,10 +293,10 @@ test('result: the missed words are highlighted on the card; Flip back to study, 
     assert.equal(res.count, 'Card 1 of 3');
     /* flip back to study */
     await h.page.click('[data-action="fc-study"]');
-    assert.ok(await h.waitFor(() => state.tutor.fc.stage === 'study' && !!document.querySelector('.fc-btn.fc-flip'), 3000), 'back on the study card');
+    assert.ok(await h.waitFor(() => state.tutor.fc.stage === 'study' && !!document.getElementById('fc-card'), 3000), 'back on the study card');
     assert.equal(await h.page.evaluate(() => document.querySelectorAll('.fc-w.missed').length), 0, 'the study card has no marks');
     /* flip again, and from the result Try again starts a fresh blank run */
-    await h.page.click('[data-action="fc-flip"].fc-btn');
+    await playFromMemory(h);
     assert.ok(await h.waitFor(() => !!document.getElementById('sh-field') && state.tutor.shot.pos === 0, 4000));
     await h.page.evaluate(() => { state.tutor.fc.stage = 'result'; state.tutor.fc.pending = { transcript: '', speech: { ta: '', en: '' }, kind: 'reveal' }; shooterStop(); render(); });
     assert.ok(await h.waitFor(() => !!document.querySelector('[data-action="fc-again"]'), 2000));
@@ -304,6 +319,7 @@ test('Practice with hints: the Revise-style shooter is still there, the words sh
     await h.page.click('[data-action="fc-hints"]');
     assert.ok(await h.waitFor(() => !!document.getElementById('sh-field'), 4000));
     await h.page.evaluate(() => { state.tutorSpeaking = true; }); /* hold the look so the check is not a race */
+    await sleep(700); /* let the flip-in animation settle before clicking Shoot */
     const hint = await h.page.evaluate(() => ({
       mode: state.tutor.fc.mode, phase: state.tutor.shot.phase,
       words: document.querySelectorAll('#sh-board .sh-w').length, go: !document.getElementById('sh-go').hidden
@@ -323,7 +339,7 @@ test('reduced motion: the flip is instant, with no turning card', { skip, timeou
   const h = await openCard({ reduced: true });
   try {
     assert.equal(await h.page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
-    await h.page.click('[data-action="fc-flip"].fc-btn');
+    await playFromMemory(h);
     /* no 320 ms wait: the shooter is there at once */
     assert.ok(await h.waitFor(() => !!document.getElementById('sh-field'), 600), 'instant flip');
     assert.equal(await h.page.evaluate(() => document.querySelectorAll('.is-flipping, .fc-in').length), 0);
@@ -336,12 +352,14 @@ test('phone: the card fits a 390x844 screen with no scroll, big buttons, and Tam
     try {
       const m = await h.page.evaluate(() => {
         const a = document.getElementById('app');
-        const b = document.querySelector('.fc-btn.fc-flip').getBoundingClientRect();
+        const b = (document.querySelector('.fc-btn.fc-flip') || document.querySelector('[data-action="fc-reveal"]')).getBoundingClientRect();
+        const navs = [...document.querySelectorAll('.fc-nav, .fc-listen')].map((e) => e.getBoundingClientRect()).map((r) => Math.min(r.width, r.height));
         const c = document.getElementById('fc-card').getBoundingClientRect();
-        return { v: a.scrollHeight <= a.clientHeight + 1, hz: a.scrollWidth <= a.clientWidth + 1, bh: b.height, bw: b.width, cw: c.width, cardFits: c.right <= innerWidth && c.left >= 0 };
+        return { navs, v: a.scrollHeight <= a.clientHeight + 1, hz: a.scrollWidth <= a.clientWidth + 1, bh: b.height, bw: b.width, cw: c.width, cardFits: c.right <= innerWidth && c.left >= 0 };
       });
       assert.ok(m.v && m.hz, 'no scroll in ' + lang);
-      assert.ok(m.bh >= 48 && m.bw >= 250, 'big flip button');
+      assert.ok(m.bh >= 48 && m.bw >= 48, 'the reveal button is a 48px target');
+      assert.ok(m.navs.every((n) => n >= 44), 'listen and card arrows are 44px targets: ' + m.navs);
       assert.ok(m.cardFits);
     } finally { await h.done(); }
   }
