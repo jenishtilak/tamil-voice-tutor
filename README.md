@@ -60,3 +60,7 @@ server.js  (Node, no npm packages; Docker image node:20-alpine)
 `npm test` checks the published answers, the empty-answer guard, and which speech engine is used. An empty key stays offline.
 
 GitHub Pages, when enabled on `main`, serves the same static app at [https://jenishtilak.github.io/tamil-voice-tutor/](https://jenishtilak.github.io/tamil-voice-tutor/). That host has no key, so grading stays offline. The mic still needs Chrome.
+
+## Design credit
+
+The dark charcoal look (build q) is inspired by the [Marvie iOS UI Kit (dark theme)](https://www.figma.com/community/file/827876058453173134/marvie-ios-ui-kit-dark-theme) by Toma Li for blacklead, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the style is adapted; no kit assets, mascots or characters are used. See `LICENSES/marvie-cc-by-4.0.txt`.

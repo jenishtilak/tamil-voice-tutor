@@ -1323,7 +1323,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211p';
+    tag.src = 'js/whisper.js?v=vivamain-20261211q';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4554,7 +4554,8 @@ function lessonPageHtml() {
   var games = '<p class="ux-kicker ux-list-k">' + esc(uxTxt('games')) + '</p><ul class="ux-games">' +
     '<li><button type="button" class="ux-sec ux-game" data-action="quiz"><span class="ux-ico" aria-hidden="true">' + pico('lightning') + '</span><span class="ux-name">' + esc(ui('quiz')) + '<small class="ux-sub">' + esc(quizMeta) + '</small></span><span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>' +
     '<li><button type="button" class="ux-sec ux-game" data-action="blaster" data-lesson="' + esc(state.lessonId) + '"><span class="ux-ico" aria-hidden="true">' + pico('crosshair') + '</span><span class="ux-name">' + esc(ui('blaster')) + '<small class="ux-sub">' + esc(blasterMeta()) + '</small></span><span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li></ul>';
-  return '<section class="ux ux-lesson" id="ux-lesson">' +
+  var lpart = lesson.part || state.part || '';
+  return '<section class="ux ux-lesson" id="ux-lesson"' + (lpart ? ' data-accent="' + esc(String(lpart).toLowerCase()) + '"' : '') + '>' +
     uxTopbar({ action: 'lesson-back', label: back, cls: '' }) +
     '<div class="ux-body"><header class="ux-hero ux-lhead">' +
     '<p class="ux-kicker ux-crumb">' + esc(subjectLine) + (unit ? ' \u00B7 ' + esc(unit) : '') + '</p>' +
@@ -5524,11 +5525,11 @@ function subjectsHtml() {
     var pct = p.total ? Math.round(100 * p.done / p.total) : 0;
     var count = list.length === 1 ? subjTxt('lesson1') : subjTxt('lessons').replace('{n}', String(list.length));
     var meta = open ? (p.done ? subjTxt('done').replace('{a}', String(p.done)).replace('{b}', String(p.total)) : subjTxt('none')) : subjTxt('soon');
-    return '<button type="button" class="subj-card' + (open ? '' : ' is-soon') + (state.part === s.id ? ' is-last' : '') + '" data-action="choose-subject" data-part="' + esc(s.id) + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
+    return '<button type="button" class="subj-card' + (open ? '' : ' is-soon') + (state.part === s.id ? ' is-last' : '') + '" data-accent="' + esc(s.id.toLowerCase()) + '" data-action="choose-subject" data-part="' + esc(s.id) + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
       '<span class="subj-ico" aria-hidden="true">' + pico(s.pi) + '</span>' +
       '<span class="subj-text"><span class="subj-name">' + esc(subjName(s)) + '</span>' +
       '<span class="subj-count">' + esc(open ? count : subjTxt('soon')) + '</span></span>' +
-      (open ? '<span class="subj-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
+      (open ? '<span class="subj-prog" aria-hidden="true"><span class="subj-bar"><i style="width:' + pct + '%"></i></span><b class="subj-pct">' + pct + '%</b></span>' : '') +
       '<span class="subj-meta">' + esc(open ? meta : '') + '</span></button>';
   }).join('');
   return '<section class="ux ux-subjects" id="subjects">' + uxTopbar(null) +
@@ -5699,6 +5700,7 @@ function unitRowHtml(lesson, sub, on) {
   var pct = rec && total ? Math.max(0, Math.min(100, Math.round(100 * (rec.bestCorrect || 0) / total))) : -1;
   var meta = ui('questionsCount').replace('{n}', String(count)) + ' \u00B7 ' + (pct >= 0 ? (state.lang === 'en' ? 'Best ' : '\u0B9A\u0BBF\u0BB1\u0BA8\u0BCD\u0BA4\u0BA4\u0BC1 ') + pct + '%' : uxTxt('notStarted'));
   var num = u.n ? '<span class="ux-num" aria-hidden="true">' + u.n + '</span>' : (sub && sub.id !== 'ss' ? '<span class="ux-num" aria-hidden="true">' + esc(lesson.number) + '</span>' : '<span class="ux-num is-quick" aria-hidden="true">' + pico('book') + '</span>');
+  var pill = progPillHtml(pct);
   var ring = '';
   if (pct >= 0) {
     var r = 11;
@@ -5707,7 +5709,11 @@ function unitRowHtml(lesson, sub, on) {
   }
   return '<li><button type="button" class="ux-unit' + (on ? ' is-on' : '') + '" data-subject="' + esc(sub ? sub.id : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
     num + '<span class="ux-unit-t"><strong>' + esc(u.title) + '</strong><small>' + esc(meta) + '</small></span>' + ring +
-    '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>';
+    pill + '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>';
+}
+function progPillHtml(pct) {
+  var v = pct >= 0 ? pct : 0;
+  return '<span class="ux-pill' + (v > 0 ? '' : ' is-zero') + '" aria-hidden="true"><span class="ux-pill-t"><i style="width:' + v + '%"></i></span><b>' + v + '%</b></span>';
 }
 
 function homeHtml() {
@@ -5750,7 +5756,7 @@ function homeHtml() {
       '<h1 class="ux-h1 ux-h1-subj" id="part-title" tabindex="-1"><span class="ux-h1-ico" aria-hidden="true">' + pico(homePartInfo().pi) + '</span><span>' + esc(subjName(homePartInfo())) + '</span></h1>'
     : '<p class="ux-kicker">' + esc(uxTxt('kicker')) + '</p>' +
       '<h1 class="ux-h1" id="hero-hello" tabindex="-1">' + esc(homeTxt('hello')) + '</h1>';
-  return '<section class="ux ux-home" id="ux-home">' +
+  return '<section class="ux ux-home" id="ux-home"' + (part ? ' data-accent="' + esc(part.toLowerCase()) + '"' : '') + '>' +
     uxTopbar({ action: 'to-subjects', label: part ? (state.lang === 'en' ? 'Subjects' : '\u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD') : uxTxt('back'), cls: '' }) +
     '<div class="ux-body"><div class="ux-hero">' + hero +
     uxOrbHtml('pick-mic', 'voice-pick', homeTxt('sayAria'), 'pick-say', uxSayLine()) +

@@ -3676,3 +3676,221 @@ body::before {
    instead of a flat dark slab; a faint hairline keeps the separation. */
 .ux-home .ux-cta, .ux-cta { background: transparent; }
 .ux-home .ux-cta { border-top: 1px solid rgba(242, 237, 227, 0.07); }
+
+/* ==========================================================================
+   Build q: bold dark charcoal style (inspired by the Marvie iOS UI Kit, dark theme, CC BY 4.0;
+   see LICENSES/marvie-cc-by-4.0.txt). Near-flat charcoal base, lighter charcoal cards with large
+   radius and soft shadows, solid colour accent tiles. No texture, no kolam.
+   Accents: History sunny yellow #ffc93c, Geography mint #3dd68c, Civics coral #f0505e,
+   Economics warm orange #ff9f43. Dark ink #1a1f22 on every bright tile (white on coral is 3.5:1).
+   ========================================================================== */
+:root {
+  --q-page: #1e2326; --q-shell: #23292d; --q-card: #2c3338; --q-card-2: #343c42;
+  --q-ink: #f3f5f6; --q-ink-2: #aeb8bd; --q-line: rgba(255, 255, 255, 0.08);
+  --q-ink-dark: #1a1f22;
+  --q-coral: #f0505e; --q-mint: #3dd68c; --q-yellow: #ffc93c; --q-orange: #ff9f43; --q-sky: #4fb3f6;
+  --night: #1e2326; --night-2: #23292d; --raised: #343c42; --on-dark: #f3f5f6; --on-dark-2: #aeb8bd;
+  --board: #2c3338; --board-2: #262c30; --board-ink: #f3f5f6; --board-ink-2: #aeb8bd;
+  --line-dark: rgba(255, 255, 255, 0.09); --line-dark-2: rgba(255, 255, 255, 0.18);
+  --accent-btn: #f0505e;
+}
+html, body {
+  background: var(--q-page) !important;
+  background-image: none !important;
+  color: var(--q-ink);
+}
+body::before { display: none !important; }
+.app-shell {
+  background: var(--q-shell) !important;
+  background-image: none !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-line) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45) !important;
+}
+.app-shell::before { display: none !important; }
+.app-shell:has(#fc):not(:has(#sh-field)), .app-shell:has(#sh-field), .app-shell:has(.bl-field) { background: var(--q-shell) !important; }
+
+/* accent mapping */
+.ux { --acc: var(--q-coral); --acc-ink: var(--q-ink-dark); }
+.ux[data-accent="history"], .subj-card[data-accent="history"] { --acc: var(--q-yellow); }
+.ux[data-accent="geography"], .subj-card[data-accent="geography"] { --acc: var(--q-mint); }
+.ux[data-accent="civics"], .subj-card[data-accent="civics"] { --acc: var(--q-coral); }
+.ux[data-accent="economics"], .subj-card[data-accent="economics"] { --acc: var(--q-orange); }
+
+.ux {
+  --ux-bg: var(--q-shell); --ux-row: var(--q-card); --ux-row-2: var(--q-card-2); --ux-line: var(--q-line);
+  --ux-ink: var(--q-ink); --ux-ink-2: var(--q-ink-2); --ux-turmeric: var(--q-yellow); --ux-edge: var(--acc);
+  --ux-btn: var(--acc); --ux-ok: var(--q-mint);
+  font-family: Nunito, "Noto Sans Tamil", system-ui, sans-serif;
+}
+
+/* big bold headings */
+.ux-h1 { font-size: 2rem; line-height: 2.4rem; font-weight: 800; letter-spacing: -0.01em; }
+@media (min-width: 900px) { .ux-h1 { font-size: 2.75rem; line-height: 3.15rem; } html[lang="ta"] .ux-h1 { font-size: 2.375rem; line-height: 1.45; } }
+.ux-kicker { color: var(--acc); }
+.ux-subjects .ux-kicker { color: var(--q-yellow); }
+.ux-list-k { color: var(--q-ink-2); }
+
+/* top bar */
+.ux-back { background: var(--q-card); border-color: var(--q-line); color: var(--q-ink); border-radius: 999px; }
+.ux-back:hover { background: var(--q-card-2); }
+.ux-mark { fill: var(--q-yellow); }
+.ux-mark rect:nth-child(odd) { fill: var(--q-coral); }
+.ux-chip-full { background: var(--q-card-2); }
+
+/* mic orb and Start: coral (or the subject's accent) with dark ink, since white on coral is 3.5:1 */
+.ux-mic { background: var(--acc); color: var(--q-ink-dark); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); }
+.ux-mic:hover, .ux-orb.is-live .ux-mic { background: var(--acc); filter: brightness(1.08); }
+.ux-mic:focus-visible { outline-color: var(--q-yellow); }
+.ux-ring { border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+.ux-ring.r2 { border-color: color-mix(in srgb, var(--acc) 35%, transparent); }
+.ux-wave i { background: var(--acc); }
+.ux-btn { background: var(--acc); color: var(--q-ink-dark); border-radius: 999px; min-height: 60px; font-size: 1.1875rem; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.ux-btn:hover { background: var(--acc); filter: brightness(1.08); }
+.ux-btn:focus-visible { outline-color: var(--q-yellow); }
+.ux-home .pick-mic, .pick-mic { background: var(--acc); }
+.ux-home .hud-round.is-on { background: var(--acc); border-color: var(--acc); color: var(--q-ink-dark); }
+.ux-home .hud-round { background: var(--q-card); }
+
+/* Subjects: big solid-colour tiles */
+.ux-subjects .subj-grid { gap: 16px; }
+.ux-subjects .subj-card {
+  flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px;
+  min-height: 200px; padding: 22px; border-radius: 28px; border: 0;
+  background: var(--acc); color: var(--q-ink-dark);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  transition: transform .12s ease, filter .12s ease;
+}
+.ux-subjects .subj-card:hover { background: var(--acc); filter: brightness(1.05); transform: translateY(-2px); }
+.ux-subjects .subj-card.is-last { box-shadow: 0 0 0 3px var(--q-shell), 0 0 0 6px var(--acc), 0 10px 26px rgba(0, 0, 0, 0.32); }
+.ux-subjects .subj-card.is-soon { background: var(--q-card); color: var(--q-ink-2); border: 1px dashed rgba(255, 255, 255, 0.2); box-shadow: none; }
+.ux-subjects .subj-ico { width: 64px; height: 64px; border-radius: 20px; background: rgba(26, 31, 34, 0.12); color: var(--q-ink-dark); display: grid; place-items: center; }
+.ux-subjects .subj-ico svg.pi { width: 42px; height: 42px; color: var(--q-ink-dark); }
+.ux-subjects .subj-card.is-soon .subj-ico { background: var(--q-card-2); color: var(--q-ink-2); }
+.ux-subjects .subj-card.is-soon .subj-ico svg.pi { color: var(--q-ink-2); }
+.ux-subjects .subj-text { flex: none; width: 100%; gap: 2px; }
+.ux-subjects .subj-name { font-size: 1.625rem; line-height: 1.2; font-weight: 800; color: var(--q-ink-dark); }
+.ux-subjects .subj-count { font-size: 0.9375rem; font-weight: 800; color: rgba(26, 31, 34, 0.78); }
+.ux-subjects .subj-meta { flex: none; width: 100%; color: rgba(26, 31, 34, 0.78); font-weight: 800; }
+.ux-subjects .subj-card.is-soon .subj-name { color: var(--q-ink-2); }
+.ux-subjects .subj-prog { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 4px; }
+.ux-subjects .subj-bar { flex: 1 1 auto; height: 12px; border-radius: 999px; background: rgba(26, 31, 34, 0.18); overflow: hidden; }
+.ux-subjects .subj-bar i { display: block; height: 100%; border-radius: 999px; background: var(--q-ink-dark); }
+.ux-subjects .subj-pct { flex: none; min-width: 44px; padding: 2px 8px; border-radius: 999px; background: rgba(26, 31, 34, 0.14); color: var(--q-ink-dark); font-size: 0.8125rem; font-weight: 800; text-align: center; }
+@media (max-width: 899px) {
+  .ux-subjects .subj-card { min-height: 168px; padding: 14px; border-radius: 24px; gap: 8px; }
+  .ux-subjects .subj-ico { width: 48px; height: 48px; border-radius: 14px; }
+  .ux-subjects .subj-ico svg.pi { width: 32px; height: 32px; }
+  .ux-subjects .subj-name { font-size: 1.25rem; }
+}
+.ux-subjects .subj-other { background: var(--q-card); border-color: var(--q-line); border-radius: 999px; }
+.ux-subjects .subj-other:hover { background: var(--q-card-2); }
+.ux-subjects .continue-card { background: var(--q-card); border-color: var(--q-line); border-left: 6px solid var(--q-yellow); border-radius: 24px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.ux-subjects .ring-track { stroke: rgba(255, 255, 255, 0.14); }
+.ux-subjects .ring-fill { stroke: var(--q-mint); }
+
+/* unit rows: dark cards, coloured number chip in the subject colour, progress pill */
+.ux-unit, .ux-sec {
+  background: var(--q-card); border: 1px solid var(--q-line); border-left: 1px solid var(--q-line); border-radius: 24px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); color: var(--q-ink);
+}
+.ux-unit:hover, .ux-sec:hover { background: var(--q-card-2); }
+.ux-unit.is-on, .ux-sec.is-last { background: var(--q-card-2); border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc), 0 4px 14px rgba(0, 0, 0, 0.22); }
+.ux-unit { min-height: 76px; padding: 10px 16px; }
+.ux-num {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  background: var(--acc); color: var(--q-ink-dark); font-size: 1.625rem;
+}
+.ux-num.is-quick { background: var(--q-card-2); }
+.ux-num.is-quick svg, .ux-num.is-quick svg [opacity] { color: var(--q-ink-2); fill: var(--q-ink-2); }
+.ux-unit.is-on .ux-num.is-quick, .ux-unit .ux-num.is-quick { background: color-mix(in srgb, var(--acc) 22%, var(--q-card)); }
+.ux-unit .ux-num.is-quick svg, .ux-unit .ux-num.is-quick svg [opacity] { color: var(--acc); fill: var(--acc); }
+.ux-unit-t strong { font-size: 1.125rem; }
+.ux-prog { display: none; }
+.ux-pill { flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 104px; padding: 6px 10px 6px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+.ux-pill-t { flex: 1 1 auto; height: 8px; min-width: 44px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.ux-pill-t i { display: block; height: 100%; border-radius: 999px; background: var(--acc); }
+.ux-pill b { font-size: 0.8125rem; font-weight: 800; color: var(--q-ink); font-variant-numeric: tabular-nums; }
+.ux-pill.is-zero b { color: var(--q-ink-2); }
+@media (max-width: 480px) {
+  .ux-pill { min-width: 0; padding: 4px 8px; gap: 6px; }
+  .ux-pill-t { display: none; }
+  .ux-unit { gap: 12px; padding: 10px 12px; }
+  .ux-num { width: 46px; height: 46px; border-radius: 14px; font-size: 1.5rem; }
+}
+.ux-h1-ico { background: var(--acc); border-radius: 18px; }
+.ux-h1-ico svg.pi { color: var(--q-ink-dark); }
+
+/* section page: colourful tiles per section type; games are solid colour */
+.ux-ico { background: var(--tile, var(--q-yellow)); color: var(--q-ink-dark); border-radius: 16px; }
+.ux-ico svg.pi { color: var(--q-ink-dark); }
+.ux-sec-all { --tile: var(--q-yellow); background: var(--q-card); }
+.ux-sec-mcq, .ux-sec-choose { --tile: var(--q-mint); }
+.ux-sec-fill, .ux-sec-fillup, .ux-sec-cloze { --tile: var(--q-orange); }
+.ux-sec-match { --tile: var(--q-sky); }
+.ux-sec-short, .ux-sec-brief, .ux-sec-answer { --tile: var(--q-coral); }
+.ux-spell { --tile: var(--q-yellow); }
+.ux-n b { color: var(--tile, var(--q-yellow)); }
+.ux-games .ux-sec { border: 0; color: var(--q-ink-dark); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3); }
+.ux-games .ux-sec:hover { filter: brightness(1.05); }
+.ux-games li:first-child .ux-sec { background: var(--q-mint); }
+.ux-games li:last-child .ux-sec { background: var(--q-orange); }
+.ux-games .ux-ico { background: rgba(26, 31, 34, 0.14); }
+.ux-games .ux-name, .ux-games .ux-sub, .ux-games .ux-go, .ux-games .ux-name .ux-sub { color: var(--q-ink-dark); }
+.ux-games .ux-sub { color: rgba(26, 31, 34, 0.78); }
+
+/* tutor, flashcard, loading, games: same charcoal palette */
+.lang { background: var(--q-page) !important; }
+.fc-bar, .q-bar { background: var(--q-page) !important; }
+.fc-nav { background: var(--q-card) !important; color: var(--q-ink) !important; border-color: var(--line-dark-2) !important; }
+.fc-opts b, .sp-tile { background: var(--q-card); }
+.voice-pick, .continue-card, .mic-wrap { background: var(--q-card) !important; }
+.mic-wrap .level i, .chunk-ring i { background: var(--q-yellow) !important; }
+.mic, .pick-mic { background: var(--q-coral) !important; color: var(--q-ink-dark) !important; box-shadow: 0 0 0 6px rgba(240, 80, 94, 0.22), var(--el-dark) !important; }
+.go, .fc-primary { background: var(--q-coral) !important; color: var(--q-ink-dark) !important; border-color: var(--q-coral) !important; }
+.go:hover, .fc-primary:hover { background: var(--q-coral) !important; filter: brightness(1.08); }
+.type-box button { background: var(--q-yellow) !important; color: var(--q-ink-dark) !important; }
+.fc-bar i { background: var(--q-yellow) !important; }
+.fc-link { color: var(--q-ink) !important; }
+.sh-field, .bl-field { background: var(--q-card) !important; }
+.app-shell:has(#sh-field) .mic-wrap, .app-shell:has(#sh-field) .hint-btn, .app-shell:has(#sh-field) .linkish { background: var(--q-card) !important; }
+.gate .gate-sub, .earphone-note { color: var(--q-ink-2) !important; }
+.type-link { color: var(--q-ink-2) !important; }
+.said-live, .said-answer { background: var(--q-page) !important; }
+/* build q fixes: on phones the unit rows stack the progress pill under the text so titles are not cut */
+@media (max-width: 640px) {
+  .ux-unit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "num text go" "num pill go"; align-items: center; column-gap: 12px; row-gap: 6px; }
+  .ux-unit .ux-num { grid-area: num; }
+  .ux-unit .ux-unit-t { grid-area: text; }
+  .ux-unit .ux-pill { grid-area: pill; justify-self: start; }
+  .ux-unit .ux-pill-t { display: block; min-width: 72px; }
+  .ux-unit .ux-go { grid-area: go; }
+  .ux-unit .ux-unit-t strong { -webkit-line-clamp: 3; }
+}
+/* build q fixes 2: compact rows and Start so the whole Civics list fits on a laptop, as in build o */
+@media (min-width: 900px) {
+  .ux-home .ux-unit { min-height: 64px; padding: 6px 16px; }
+  .ux-home .ux-units { gap: 8px; }
+  .ux-home .ux-main { gap: 12px; }
+  .ux-home .ux-divider { padding-top: 8px; }
+  .ux-home .ux-cta { padding-top: 8px; }
+  .ux-home .ux-btn { min-height: 54px; }
+  .ux { gap: 16px; }
+}
+/* build q fixes 3: give the unit list more width on laptops so long titles stay on one line and every row fits */
+@media (min-width: 900px) {
+  .ux-home .ux-body { grid-template-columns: minmax(280px, 4fr) minmax(0, 8fr); gap: 40px; }
+}
+@media (min-width: 900px) {
+  .ux-home .ux-units { gap: 6px; }
+  .ux-home .ux-cta { padding-top: 6px; gap: 4px; }
+}
+/* build q fixes 4: phones keep the compact progress pill on the right, next to the chevron */
+@media (max-width: 640px) {
+  .ux-unit { display: flex; }
+  .ux-unit .ux-pill { min-width: 0; padding: 5px 9px; }
+  .ux-unit .ux-pill-t { display: block; min-width: 26px; width: 26px; flex: none; height: 6px; }
+  .ux-unit .ux-go { display: none; }
+}
+/* build q: the flashcard reveal (eye) button joins the charcoal palette instead of the old terracotta */
+.fc-eye { background: var(--q-card-2) !important; color: var(--q-ink) !important; border: 1px solid var(--line-dark-2) !important; }

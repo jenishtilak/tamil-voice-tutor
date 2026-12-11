@@ -1,0 +1,12 @@
+Marvie iOS UI Kit (dark theme)
+Author: Toma Li for blacklead
+Source: https://www.figma.com/community/file/827876058453173134/marvie-ios-ui-kit-dark-theme
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The dark charcoal style of this app (build q) is inspired by and adapts the visual style of the
+Marvie iOS UI Kit (dark theme): a near-flat dark charcoal background, lighter charcoal rounded
+cards, and bold solid colour tiles. No kit assets, screens, text, illustrations, mascots or
+characters (including any Molang characters, which are separate IP) are used. All screens,
+icons and artwork in this app are our own or come from the separately licensed icon sets
+listed in this folder.
