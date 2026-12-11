@@ -64,3 +64,7 @@ GitHub Pages, when enabled on `main`, serves the same static app at [https://jen
 ## Design credit
 
 The dark charcoal look (build q) is inspired by the [Marvie iOS UI Kit (dark theme)](https://www.figma.com/community/file/827876058453173134/marvie-ios-ui-kit-dark-theme) by Toma Li for blacklead, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Only the style is adapted; no kit assets, mascots or characters are used. See `LICENSES/marvie-cc-by-4.0.txt`.
+
+The "My progress" screen (build r) is inspired by the [Learn-Up V2 e-learning mobile app UI kit](https://www.figma.com/community/file/1553387914458677624/e-learning-free-language-learning-mobile-app-ui-kit). Only the layout ideas are adapted; every chart, icon and illustration is drawn by this project, and no kit assets are copied.
+
+Build r makes a light, projector-first theme the default (warm off-white base, white cards, deep subject accents). Add `?dark=1` to the URL to use the Marvie charcoal theme.

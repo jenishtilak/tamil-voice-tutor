@@ -26,6 +26,10 @@
       if (data.lessons && typeof data.lessons === 'object') base.lessons = data.lessons;
       if (data.quizDaily && typeof data.quizDaily === 'object') base.quizDaily = data.quizDaily;
       if (data.lastSelection && typeof data.lastSelection === 'object') base.lastSelection = data.lastSelection;
+      /* build r: a short log of finished lessons (when, which, how many answered, stars) for My progress */
+      if (Array.isArray(data.activity)) {
+        base.activity = data.activity.filter(function (e) { return e && typeof e.at === 'string' && typeof e.lessonId === 'string'; }).slice(-300);
+      }
       base.useWhisper = !!data.useWhisper;
       base.whisperCached = !!data.whisperCached;
       return base;

@@ -3894,3 +3894,316 @@ body::before { display: none !important; }
 }
 /* build q: the flashcard reveal (eye) button joins the charcoal palette instead of the old terracotta */
 .fc-eye { background: var(--q-card-2) !important; color: var(--q-ink) !important; border: 1px solid var(--line-dark-2) !important; }
+
+/* ==========================================================================
+   Build r: the mic reacts to speech, and the My progress screen.
+   Speech activity comes from the recogniser (sound start, speech start, interim words) or from a level
+   meter the app already holds; JS sets --lvl (0..1) and the is-speaking class. Calm when idle, static in
+   reduced motion. Progress style inspired by the Learn-Up V2 kit (own drawing, no assets).
+   ========================================================================== */
+/* the old looping equaliser faked activity; bars now follow real speech only */
+.mic-wrap .level i, .mic-wrap.has-meter .level i { animation: none !important; transition: height .09s linear; }
+.mic-wrap .level i { background: var(--q-yellow) !important; opacity: .55; }
+.mic-wrap.is-speaking .level i { opacity: 1; }
+.mic-wrap { --lvl: 0; transition: border-color .15s ease, box-shadow .15s ease; }
+.mic-wrap.is-speaking { border-color: rgba(240, 80, 94, 0.55) !important; box-shadow: 0 0 0 1px rgba(240, 80, 94, 0.25), 0 8px 24px rgba(0, 0, 0, 0.3) !important; }
+.mic-wrap .mic { transition: box-shadow .09s linear, transform .09s linear; }
+.mic-wrap.is-speaking .mic { transform: scale(calc(1 + var(--lvl) * 0.07)); box-shadow: 0 0 0 calc(5px + var(--lvl) * 12px) rgba(240, 80, 94, 0.26), 0 8px 24px rgba(0, 0, 0, 0.4) !important; }
+.ux-orb.is-speaking .ux-mic { transform: scale(calc(1 + var(--lvl) * 0.06)); box-shadow: 0 0 0 calc(4px + var(--lvl) * 12px) color-mix(in srgb, var(--acc) 30%, transparent), 0 10px 28px rgba(0, 0, 0, 0.4); animation: none; }
+.ux-orb.is-speaking .ux-ring { border-color: color-mix(in srgb, var(--acc) 85%, transparent); }
+.ux-orb.is-speaking ~ .ux-wave i { opacity: 1; }
+.ux-say[data-mode="listen"] { min-height: 3em; }
+
+/* the flashcard voice mark: a small mic with five bars, dim until it hears you */
+.fc-voice { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; background: var(--q-card); border: 1px solid var(--q-line); color: var(--q-ink-2); --lvl: 0; transition: border-color .15s ease, color .15s ease; }
+.fc-voice svg { width: 16px; height: 16px; }
+.fv-bars { display: inline-flex; align-items: center; gap: 3px; height: 18px; }
+.fv-bars i { display: block; width: 3px; height: 30%; min-height: 3px; border-radius: 2px; background: currentColor; transition: height .09s linear; }
+.fc-voice.is-speaking { color: var(--q-yellow); border-color: rgba(255, 201, 60, 0.6); }
+.fc-voice.is-speaking svg { color: var(--q-coral); transform: scale(calc(1 + var(--lvl) * 0.2)); }
+@media (prefers-reduced-motion: reduce) {
+  .mic-wrap .mic, .mic-wrap, .fv-bars i, .mic-wrap .level i, .fc-voice { transition: none !important; }
+  .mic-wrap.is-speaking .mic, .ux-orb.is-speaking .ux-mic, .fc-voice.is-speaking svg { transform: none; }
+}
+
+/* My progress entry card on Subjects */
+.pg-entry { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 10px 16px; border-radius: 24px; border: 1px solid var(--q-line); background: var(--q-card); color: var(--q-ink); cursor: pointer; text-align: left; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); font: inherit; }
+.pg-entry:hover { background: var(--q-card-2); }
+.pg-entry:focus-visible { outline: 3px solid var(--q-yellow); outline-offset: 2px; }
+.pg-entry-ico { flex: none; width: 48px; height: 48px; border-radius: 16px; background: var(--q-sky); color: var(--q-ink-dark); display: grid; place-items: center; }
+.pg-entry-ico .pg-svg { width: 30px; height: 30px; }
+.pg-entry-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pg-entry-t b { font-size: 1.125rem; font-weight: 800; }
+.pg-entry-t small { font-size: 0.8125rem; font-weight: 700; color: var(--q-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-spark { flex: none; display: inline-flex; align-items: flex-end; gap: 3px; height: 28px; }
+.pg-spark i { display: block; width: 6px; border-radius: 3px; background: var(--q-sky); opacity: .9; }
+
+/* the My progress screen */
+.ux-progress { --acc: var(--q-sky); }
+.ux-progress .ux-kicker { color: var(--q-sky); }
+.pg-head { gap: 8px; }
+.pg-body .ux-main { gap: 16px; }
+.pg-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pg-stat { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 132px; padding: 14px 16px; border-radius: 24px; color: var(--q-ink-dark); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28); overflow: hidden; }
+.pg-stat[data-tile="mint"] { background: var(--q-mint); }
+.pg-stat[data-tile="yellow"] { background: var(--q-yellow); }
+.pg-stat[data-tile="coral"] { background: var(--q-coral); }
+.pg-stat-ico { position: absolute; top: 12px; left: 14px; width: 36px; height: 36px; border-radius: 12px; background: rgba(26, 31, 34, 0.12); display: grid; place-items: center; }
+.pg-stat-ico .pg-svg { width: 24px; height: 24px; }
+.pg-stat b { font-size: 2.25rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pg-stat small { font-size: 0.8125rem; font-weight: 800; line-height: 1.25; color: rgba(26, 31, 34, 0.82); }
+.pg-card { border-radius: 24px; background: var(--q-card); border: 1px solid var(--q-line); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.pg-h { margin: 0; font-size: 1.0625rem; font-weight: 800; color: var(--q-ink); }
+.pg-h-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pg-chip { padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--q-ink-2); font-size: 0.8125rem; font-weight: 800; }
+.pg-subjects, .pg-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pg-subj { --acc: var(--q-coral); display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(70px, 38%) 46px; align-items: center; gap: 12px; }
+.pg-subj[data-accent="history"] { --acc: var(--q-yellow); }
+.pg-subj[data-accent="geography"] { --acc: var(--q-mint); }
+.pg-subj[data-accent="civics"] { --acc: var(--q-coral); }
+.pg-subj[data-accent="economics"] { --acc: var(--q-orange); }
+.pg-ico { width: 44px; height: 44px; border-radius: 14px; background: var(--acc); display: grid; place-items: center; }
+.pg-ico svg.pi { width: 28px; height: 28px; color: var(--q-ink-dark); }
+.pg-subj-t { display: flex; flex-direction: column; min-width: 0; }
+.pg-subj-t b { font-size: 1rem; font-weight: 800; }
+.pg-subj-t small { font-size: 0.8125rem; font-weight: 700; color: var(--q-ink-2); }
+.pg-bar { height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pg-bar i { display: block; height: 100%; min-width: 0; border-radius: 999px; background: var(--acc); }
+.pg-pct { font-size: 0.875rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.pg-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 176px; }
+.pg-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; min-width: 0; }
+.pg-val { font-size: 0.8125rem; font-weight: 800; color: var(--q-ink); font-variant-numeric: tabular-nums; }
+.pg-col.is-zero .pg-val { color: var(--q-ink-2); }
+.pg-track { flex: 1 1 auto; width: 100%; max-width: 44px; display: flex; align-items: flex-end; border-radius: 14px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.pg-track i { display: block; width: 100%; border-radius: 14px; background: var(--q-sky); }
+.pg-col.is-today .pg-track i { background: var(--q-yellow); }
+.pg-day { font-size: 0.75rem; font-weight: 800; color: var(--q-ink-2); }
+.pg-col.is-today .pg-day { color: var(--q-yellow); }
+.pg-item { --acc: var(--q-coral); display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); }
+.pg-item[data-accent="history"] { --acc: var(--q-yellow); }
+.pg-item[data-accent="geography"] { --acc: var(--q-mint); }
+.pg-item[data-accent="civics"] { --acc: var(--q-coral); }
+.pg-item[data-accent="economics"] { --acc: var(--q-orange); }
+.pg-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--acc); }
+.pg-dot[data-tile="orange"] { background: var(--q-orange); }
+.pg-item-t { display: flex; flex-direction: column; min-width: 0; }
+.pg-item-t b { font-size: 0.9375rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-item-t small { font-size: 0.8125rem; font-weight: 700; color: var(--q-ink-2); }
+.pg-item time { font-size: 0.8125rem; font-weight: 800; color: var(--q-ink-2); white-space: nowrap; }
+.pg-item.is-none { display: block; color: var(--q-ink-2); font-weight: 700; }
+.pg-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 28px; border-radius: 28px; background: var(--q-card); border: 1px dashed rgba(255, 255, 255, 0.2); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); color: var(--q-ink); }
+.pg-empty-art { width: min(260px, 70%); height: auto; color: var(--q-sky); }
+.pg-empty-t { margin: 0; font-size: 1.5rem; line-height: 1.3; font-weight: 800; }
+.pg-empty-s { margin: 0; color: var(--q-ink-2); font-size: 1rem; line-height: 1.5; max-width: 44ch; }
+.pg-empty-cta { --acc: var(--q-coral); align-self: stretch; }
+@media (max-width: 899px) {
+  .pg-stat { min-height: 116px; padding: 12px; border-radius: 20px; }
+  .pg-stat b { font-size: 1.75rem; }
+  .pg-stat small { font-size: 0.75rem; }
+  .pg-subj { grid-template-columns: 40px minmax(0, 1fr) 40px; row-gap: 6px; }
+  .pg-subj .pg-bar { grid-column: 2 / 3; grid-row: 2; }
+  .pg-subj .pg-pct { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+  .pg-ico { width: 40px; height: 40px; }
+  .pg-chart { gap: 6px; height: 150px; }
+}
+/* progress layout v2: title, stat tiles and the weekly chart in the left column on laptops */
+.pg-entry-hero { display: none; }
+@media (min-width: 900px) {
+  .pg-entry-hero { display: flex; margin-top: 8px; }
+  .pg-entry-main { display: none; }
+  .ux-progress .pg-body { grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); gap: 32px; }
+  .ux-progress .pg-head { position: static; gap: 12px; padding-top: 8px; align-items: stretch; }
+  .ux-progress .pg-body .ux-main { display: flex; flex-direction: column; gap: 16px; }
+  .ux-progress .pg-head .pg-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ux-progress .pg-stat { min-height: 104px; padding: 12px 14px; border-radius: 22px; }
+  .ux-progress .pg-stat b { font-size: 2rem; }
+  .ux-progress .pg-stat small { font-size: 0.75rem; }
+  .ux-progress .pg-chart { height: 150px; }
+  .pg-item:nth-child(n+4) { display: none; }
+}
+.pg-stat-ico { width: 30px; height: 30px; border-radius: 10px; top: 10px; left: 12px; }
+.pg-stat-ico .pg-svg { width: 20px; height: 20px; }
+.pg-stat { min-height: 124px; }
+.pg-empty-cta { align-self: flex-start; min-width: 260px; }
+@media (max-width: 899px) { .pg-empty-cta { align-self: stretch; } }
+.pg-head .pg-card { margin-top: 4px; }
+
+/* progress polish: icon flows above the number, subject card fills the column */
+.pg-stat { justify-content: flex-start; }
+.pg-stat-ico { position: static; margin-bottom: auto; }
+@media (min-width: 900px) {
+  .ux-progress .pg-body .ux-main { align-items: stretch; }
+  .ux-progress .pg-stat { min-height: 128px; }
+  .ux-progress .pg-chart { height: 168px; }
+}
+.ux-progress .pg-head { align-items: stretch; }
+.ux-progress .pg-head .pg-card, .ux-progress .pg-head .pg-stats { width: 100%; box-sizing: border-box; }
+.ux-progress .pg-empty { width: 100%; box-sizing: border-box; }
+
+/* ===== build r palette fixes (colour review): no blue on My progress; tutor mic follows the subject accent ===== */
+.ux-progress { --acc: var(--q-coral); }
+.ux-progress .ux-kicker { color: var(--q-yellow); }
+.pg-track i { background: var(--q-mint); }
+.pg-col.is-today .pg-track i { background: var(--q-yellow); }
+.pg-empty-art { color: var(--q-mint); }
+.pg-entry-ico { background: var(--q-mint); }
+.pg-spark i { background: var(--q-mint); }
+.pg-spark i:nth-child(3n+1) { background: var(--q-yellow); }
+.pg-spark i:nth-child(3n+2) { background: var(--q-orange); }
+
+.lesson[data-accent="history"] { --acc: var(--q-yellow); }
+.lesson[data-accent="geography"] { --acc: var(--q-mint); }
+.lesson[data-accent="civics"] { --acc: var(--q-coral); }
+.lesson[data-accent="economics"] { --acc: var(--q-orange); }
+.lesson { --acc: var(--q-coral); }
+.lesson .mic-wrap .mic { background: var(--acc) !important; color: var(--q-ink-dark) !important; box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 24%, transparent), 0 8px 24px rgba(0, 0, 0, 0.4) !important; }
+.lesson .mic-wrap .mic svg { color: var(--q-ink-dark); }
+.mic-wrap.is-speaking { border-color: color-mix(in srgb, var(--acc) 60%, transparent) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 30%, transparent), 0 8px 24px rgba(0, 0, 0, 0.3) !important; }
+.mic-wrap.is-speaking .mic { box-shadow: 0 0 0 calc(5px + var(--lvl) * 12px) color-mix(in srgb, var(--acc) 30%, transparent), 0 8px 24px rgba(0, 0, 0, 0.4) !important; }
+.lesson .chunk-ring i { border-color: var(--acc); }
+.fc-voice { --acc: var(--q-coral); color: var(--q-ink-2); }
+.lesson[data-accent] .fc-voice { --acc: var(--acc); }
+.fc-voice.is-speaking { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+.fc-voice.is-speaking svg { color: var(--acc); }
+/* wrong answers never rely on colour alone: a cross icon plus hidden text "Not this one" */
+.opt-no { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1a1f22; color: #f3f5f6; margin-left: auto; }
+.opt-no svg { width: 18px; height: 18px; stroke-width: 3; }
+.opt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.opt-card.wrong { position: relative; }
+
+/* ==========================================================================
+   Build r: light, projector-first theme is the DEFAULT. ?dark=1 keeps the Marvie charcoal theme.
+   Base warm off-white #F6F3EC, white cards with a 1px #E4DFD3 border, ink #1A1F22, secondary #4A5258.
+   Subject fills: History marigold #E0A100, Geography teal-green #0F8A6B, Civics coral-red #D9534A,
+   Economics orange #E07A1F. Brand accent (Subjects, Progress): deep teal #0F6E7A with white text.
+   Fills that carry dark ink keep the named colour; fills that carry white text use a slightly deeper
+   shade of the same hue (--q-*-deep) so white text passes 4.5:1.
+   ========================================================================== */
+:root:not([data-theme="dark"]) {
+  --q-page: #F6F3EC; --q-shell: #F6F3EC; --q-card: #FFFFFF; --q-card-2: #EFEBE1;
+  --q-ink: #1A1F22; --q-ink-2: #4A5258; --q-line: #E4DFD3;
+  --q-ink-dark: #1A1F22;
+  --q-yellow: #E0A100; --q-mint: #0F8A6B; --q-coral: #D9534A; --q-orange: #E07A1F; --q-sky: #0F6E7A;
+  --q-brand: #0F6E7A;
+  --q-yellow-deep: #7A5C06; --q-mint-deep: #0C6E56; --q-coral-deep: #B23F38; --q-orange-deep: #8F4C12; --q-brand-deep: #0F6E7A;
+  --q-on-yellow: #1A1F22; --q-on-mint: #FFFFFF; --q-on-coral: #FFFFFF; --q-on-orange: #1A1F22; --q-on-brand: #FFFFFF;
+  --q-fill-mint: #0C6E56; --q-fill-coral: #B23F38;
+  --q-soft: rgba(26, 31, 34, 0.07); --q-soft-2: rgba(26, 31, 34, 0.14); --q-dash: rgba(26, 31, 34, 0.28);
+  --night: #F6F3EC; --night-2: #F6F3EC; --raised: #FFFFFF; --on-dark: #1A1F22; --on-dark-2: #4A5258;
+  --board: #FFFFFF; --board-2: #EFEBE1; --board-ink: #1A1F22; --board-ink-2: #4A5258;
+  --line-dark: #E4DFD3; --line-dark-2: #CFC8B8;
+  --accent-btn: #0F6E7A;
+}
+:root[data-theme="dark"] {
+  --q-brand: #f0505e; --q-on-brand: #1a1f22;
+  --q-fill-mint: #3dd68c; --q-fill-coral: #f0505e;
+  --q-on-yellow: #1a1f22; --q-on-mint: #1a1f22; --q-on-coral: #1a1f22; --q-on-orange: #1a1f22;
+  --q-yellow-deep: #ffc93c; --q-mint-deep: #3dd68c; --q-coral-deep: #f0505e; --q-orange-deep: #ff9f43; --q-brand-deep: #f0505e;
+  --q-soft: rgba(255, 255, 255, 0.06); --q-soft-2: rgba(255, 255, 255, 0.14); --q-dash: rgba(255, 255, 255, 0.2);
+}
+html:not([data-theme="dark"]) .app-shell { box-shadow: 0 18px 50px rgba(26, 31, 34, 0.10) !important; }
+/* accent -> ink on that accent, and a deep shade of it for text on white */
+.ux, .lesson, .subj-card { --acc-ink: var(--q-on-coral); --acc-deep: var(--q-coral-deep); }
+.ux[data-accent="history"], .subj-card[data-accent="history"], .lesson[data-accent="history"], .pg-subj[data-accent="history"], .pg-item[data-accent="history"] { --acc-ink: var(--q-on-yellow); --acc-deep: var(--q-yellow-deep); }
+.ux[data-accent="geography"], .subj-card[data-accent="geography"], .lesson[data-accent="geography"], .pg-subj[data-accent="geography"], .pg-item[data-accent="geography"] { --acc-ink: var(--q-on-mint); --acc-deep: var(--q-mint-deep); }
+.ux[data-accent="civics"], .subj-card[data-accent="civics"], .lesson[data-accent="civics"], .pg-subj[data-accent="civics"], .pg-item[data-accent="civics"] { --acc-ink: var(--q-on-coral); --acc-deep: var(--q-coral-deep); }
+.ux[data-accent="economics"], .subj-card[data-accent="economics"], .lesson[data-accent="economics"], .pg-subj[data-accent="economics"], .pg-item[data-accent="economics"] { --acc-ink: var(--q-on-orange); --acc-deep: var(--q-orange-deep); }
+/* Subjects and Progress: one brand accent */
+.ux-subjects, .ux-progress { --acc: var(--q-brand); --acc-ink: var(--q-on-brand); --acc-deep: var(--q-brand-deep); }
+.ux-subjects .subj-card[data-accent="history"] { --acc: var(--q-yellow); }
+.ux-subjects .subj-card[data-accent="geography"] { --acc: var(--q-fill-mint); }
+.ux-subjects .subj-card[data-accent="civics"] { --acc: var(--q-fill-coral); }
+.ux-subjects .subj-card[data-accent="economics"] { --acc: var(--q-orange); }
+
+html:not([data-theme="dark"]) .ux-mic,
+html:not([data-theme="dark"]) .ux-btn,
+html:not([data-theme="dark"]) .ux-home .hud-round.is-on,
+html:not([data-theme="dark"]) .ux-num,
+html:not([data-theme="dark"]) .ux-h1-ico svg.pi,
+html:not([data-theme="dark"]) .ux-ico,
+html:not([data-theme="dark"]) .ux-ico svg.pi { color: var(--acc-ink); }
+html:not([data-theme="dark"]) .ux-h1-ico { color: var(--acc-ink); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card,
+html:not([data-theme="dark"]) .ux-subjects .subj-name,
+html:not([data-theme="dark"]) .ux-subjects .subj-ico,
+html:not([data-theme="dark"]) .ux-subjects .subj-ico svg.pi { color: var(--acc-ink); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-ico,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-ico { background: rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .ux-subjects .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-meta { color: var(--acc-ink); opacity: 0.92; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-meta,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta { color: rgba(26, 31, 34, 0.82); }
+html:not([data-theme="dark"]) .ux-subjects .subj-bar { background: rgba(26, 31, 34, 0.18); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-bar,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-bar { background: rgba(255, 255, 255, 0.32); }
+html:not([data-theme="dark"]) .ux-subjects .subj-bar i { background: var(--acc-ink); }
+html:not([data-theme="dark"]) .ux-subjects .subj-pct { background: rgba(26, 31, 34, 0.14); color: var(--acc-ink); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(255, 255, 255, 0.22); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card.is-soon { color: var(--q-ink-2); border-color: var(--q-dash); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card.is-soon .subj-name { color: var(--q-ink-2); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card { box-shadow: 0 8px 20px rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card.is-last { box-shadow: 0 0 0 3px var(--q-shell), 0 0 0 6px var(--acc), 0 8px 20px rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .ux-kicker { color: var(--acc-deep); }
+html:not([data-theme="dark"]) .ux-subjects .ux-kicker { color: var(--q-brand); }
+html:not([data-theme="dark"]) .ux-mark { fill: var(--q-yellow-deep); }
+html:not([data-theme="dark"]) .ux-mark rect:nth-child(odd) { fill: var(--q-coral-deep); }
+html:not([data-theme="dark"]) .ux-n b { color: var(--acc-deep); }
+html:not([data-theme="dark"]) .ux-unit .ux-num.is-quick svg, html:not([data-theme="dark"]) .ux-unit .ux-num.is-quick svg [opacity] { color: var(--acc-deep); fill: var(--acc-deep); }
+html:not([data-theme="dark"]) .ux-unit, html:not([data-theme="dark"]) .ux-sec,
+html:not([data-theme="dark"]) .ux-subjects .continue-card, html:not([data-theme="dark"]) .pg-card, html:not([data-theme="dark"]) .pg-entry { box-shadow: 0 2px 8px rgba(26, 31, 34, 0.06); }
+html:not([data-theme="dark"]) .ux-pill { background: var(--q-soft); }
+html:not([data-theme="dark"]) .ux-pill-t { background: var(--q-soft-2); }
+html:not([data-theme="dark"]) .ux-subjects .ring-track { stroke: var(--q-soft-2); }
+html:not([data-theme="dark"]) .ux-subjects .continue-card { border-left-color: var(--q-yellow-deep); }
+html:not([data-theme="dark"]) .ux-games .ux-sec { box-shadow: 0 6px 16px rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .ux-games li:first-child .ux-sec { background: var(--q-fill-mint); color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-games li:first-child .ux-sec .ux-name, html:not([data-theme="dark"]) .ux-games li:first-child .ux-sec .ux-sub, html:not([data-theme="dark"]) .ux-games li:first-child .ux-sec .ux-go { color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-games li:last-child .ux-sec { background: var(--q-orange); }
+html:not([data-theme="dark"]) .ux-sec-match { --tile: var(--q-brand); }
+html:not([data-theme="dark"]) .ux-mic { box-shadow: 0 8px 20px rgba(26, 31, 34, 0.16); }
+html:not([data-theme="dark"]) .ux-btn { box-shadow: 0 6px 16px rgba(26, 31, 34, 0.14); }
+/* tutor / flashcard / games controls in the light theme */
+html:not([data-theme="dark"]) .mic, html:not([data-theme="dark"]) .go, html:not([data-theme="dark"]) .fc-primary { background: var(--acc, var(--q-brand)) !important; color: var(--acc-ink, #FFFFFF) !important; border-color: var(--acc, var(--q-brand)) !important; }
+html:not([data-theme="dark"]) .lesson .mic-wrap .mic { background: var(--acc) !important; color: var(--acc-ink) !important; }
+html:not([data-theme="dark"]) .lesson .mic-wrap .mic svg { color: var(--acc-ink); }
+html:not([data-theme="dark"]) .fc-eye { border-color: var(--q-line) !important; }
+html:not([data-theme="dark"]) .said-live, html:not([data-theme="dark"]) .said-answer { color: var(--q-ink) !important; }
+/* light theme: visible tracks and soft fills on white cards */
+html:not([data-theme="dark"]) .pg-bar { background: #E4DFD3; }
+html:not([data-theme="dark"]) .pg-track { background: #EFEBE1; }
+html:not([data-theme="dark"]) .pg-item { background: #F6F3EC; }
+html:not([data-theme="dark"]) .pg-chip { background: #EFEBE1; color: var(--q-ink-2); }
+html:not([data-theme="dark"]) .ux-progress .ux-kicker { color: #7A5C06; }
+html:not([data-theme="dark"]) .pg-empty { border-color: var(--q-dash); box-shadow: 0 2px 8px rgba(26, 31, 34, 0.06); }
+html:not([data-theme="dark"]) .pg-stat { box-shadow: 0 6px 16px rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .pg-stat[data-tile="mint"] { background: var(--q-fill-mint); color: #FFFFFF; }
+html:not([data-theme="dark"]) .pg-stat[data-tile="coral"] { background: var(--q-fill-coral); color: #FFFFFF; }
+html:not([data-theme="dark"]) .pg-stat[data-tile="yellow"] { background: var(--q-yellow); color: #1A1F22; }
+html:not([data-theme="dark"]) .pg-stat small { color: inherit; opacity: 0.9; }
+html:not([data-theme="dark"]) .pg-stat-ico { background: rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .pg-stat[data-tile="mint"] .pg-stat-ico, html:not([data-theme="dark"]) .pg-stat[data-tile="coral"] .pg-stat-ico { background: rgba(255, 255, 255, 0.22); }
+html:not([data-theme="dark"]) .pg-entry-ico { background: var(--q-brand); color: #FFFFFF; }
+html:not([data-theme="dark"]) .pg-empty-art { color: var(--q-brand); }
+/* wrong-answer message: readable deep coral-red on the light theme (AA), with the cross icon and text */
+html:not([data-theme="dark"]) .lesson .opt-msg:not(.is-good) { color: #B23F38 !important; font-weight: 800; }
+.opt-card.wrong .opt-no { background: #1A1F22; color: #FFFFFF; }
+html[data-theme="dark"] .opt-card.wrong .opt-no { background: #1a1f22; color: #f3f5f6; }
+/* light theme: accents that carry white ink use the deeper shade of the same hue, so white passes 4.5:1 */
+html:not([data-theme="dark"]) .ux[data-accent="geography"], html:not([data-theme="dark"]) .lesson[data-accent="geography"] { --acc: var(--q-fill-mint); }
+html:not([data-theme="dark"]) .ux[data-accent="civics"], html:not([data-theme="dark"]) .lesson[data-accent="civics"] { --acc: var(--q-fill-coral); }
+html:not([data-theme="dark"]) .ux-subjects, html:not([data-theme="dark"]) .ux-progress { --acc: var(--q-brand); }
+/* build r: on phones the My progress entry sits right under the subject tiles and is fully visible */
+@media (max-width: 899px) {
+  .ux-subjects .ux-hero { gap: 4px; }
+  .ux-subjects .ux-voice { margin-top: 0; margin-bottom: 0; }
+  .ux-subjects .ux-orb { margin-top: 8px; margin-bottom: 8px; }
+  .ux-subjects .subj-grid { gap: 12px; }
+  .ux-subjects .ux-main { gap: 12px; }
+  .ux-subjects .pg-entry-main { margin-top: 0; }
+}
+@media (max-width: 480px) {
+  .ux-subjects .subj-card { min-height: 160px; }
+}

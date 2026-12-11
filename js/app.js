@@ -683,6 +683,7 @@ function meterWanted() {
 
 function paintLevel(level, rms) {
   state.micLevel = level;
+  orbPulse(level, true);
   var bars = document.querySelectorAll('#mic-wrap .level i');
   if (bars.length) {
     var heights = TVTMicLevel.barHeights(level, bars.length);
@@ -733,6 +734,7 @@ function stopMeterNow() {
   }
   var wrap = document.getElementById('mic-wrap');
   if (wrap) wrap.classList.remove('has-meter');
+  if (orbState.real && !orbState.meter) { orbState.real = false; orbState.target = orbState.floor; orbKick(); }
 }
 
 function stopMeterSoon() {
@@ -1252,6 +1254,7 @@ function beginCapture() {
       noteStt('whisper speech rms=' + (typeof rms === 'number' ? rms.toFixed(4) : '?') + ' floor=' + floorRms.toFixed(4));
       state.heard = true;
       state.heardSpeech = true;
+      orbPulse(0.55);
       applyMicMode();
       maxTimer = setTimeout(function () {
         maxTimer = null;
@@ -1323,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211q';
+    tag.src = 'js/whisper.js?v=vivamain-20261211r';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2692,12 +2695,15 @@ function startRecognizer(opts) {
     state.audioStallTimer = null;
     markEarReady('audiostart');
   };
-  rec.onsoundstart = function () { noteStt('soundstart'); };
+  rec.onsoundstart = function () { noteStt('soundstart'); if (!state.tutorSpeaking) orbPulse(0.35); };
+  rec.onsoundend = function () { if (!orbState.real) orbState.target = orbState.floor; };
+  rec.onspeechend = function () { if (!orbState.real) orbState.target = orbState.floor; };
   rec.onspeechstart = function () {
     if (state.tutorSpeaking) {
       noteStt('speechstart ignored, tutor speaking');
       return;
     }
+    orbPulse(0.6);
     state.heardSpeech = true;
     noteStt('speechstart');
     applyMicMode();
@@ -2740,6 +2746,7 @@ function startRecognizer(opts) {
       /* the flashcard: only "flip" / "ready" (or "next" on the result card) mean anything here */
       var cardHeard = rows.filter(function (row) { return !row.wasSpeaking; }).map(function (row) { return row.alternatives.join(' '); }).join(' ');
       if (state.tutorSpeaking) cardHeard = '';
+      if (cardHeard.trim()) orbWords(cardHeard);
       if (fcQuizFromFront(cardHeard)) {
         /* fall through: the quiz is live now and hears this answer */
       } else {
@@ -2751,6 +2758,7 @@ function startRecognizer(opts) {
     /* the shooting game hears the answer's own words, which are often also in the question: the general
        echo filter must not swallow them. Rows heard while the tutor talks are still skipped in shooterHearRows. */
     if (shooterLive()) live = live || rows.map(function (row) { return (row.alternatives && row.alternatives[0]) || ''; }).join(' ').trim();
+    if (live) orbWords(live);
     if (!live) {
       /* only the tutor's own voice so far: stay quiet and keep listening */
       if (heardNow.dropped) {
@@ -3995,15 +4003,21 @@ function finishLesson() {
     playing: false,
     tick: null
   };
+  var finishedAt = new Date().toISOString();
+  var answeredN = results.filter(function (item) { return !item.skipped; }).length;
   persist(function (data) {
     if (!data.lessons) data.lessons = {};
     var prev = data.lessons[lesson.id] || {};
     data.lessons[lesson.id] = {
       lastCorrect: correct,
       lastTotal: total,
+      lastStars: starSum,
       bestCorrect: Math.max(prev.bestCorrect || 0, correct),
-      at: new Date().toISOString()
+      at: finishedAt
     };
+    if (!Array.isArray(data.activity)) data.activity = [];
+    data.activity.push({ at: finishedAt, lessonId: lesson.id, answered: answeredN, correct: correct, total: total, stars: starSum });
+    if (data.activity.length > 300) data.activity = data.activity.slice(-300);
     data.lastSelection = { classId: loc.cls.id, subjectId: loc.sub.id, lessonId: lesson.id };
   });
   state.view = 'recap';
@@ -4616,10 +4630,11 @@ var navSyncTimer = 0;
 var navAfterPop = null;
 /* Levels, top to bottom: Subjects -> lessons -> section page (or a quiz / blaster run) -> the card deck ->
    the game a card flipped into (quiz, shooter, read-along). Each level below Subjects has one history entry. */
-var NAV_RANK = { subjects: 0, home: 1, section: 2, play: 2, question: 3, game: 4 };
+var NAV_RANK = { subjects: 0, progress: 1, home: 1, section: 2, play: 2, question: 3, game: 4 };
 var navStack = ['subjects'];
 function navLevel() {
   if (state.view === 'gate' || state.view === 'subjects') return 'subjects';
+  if (state.view === 'progress') return 'progress';
   if (state.view === 'tutor') return fcInGame() ? 'game' : 'question';
   if (state.view === 'recap' || state.view === 'spell') return 'question';
   if (state.view === 'lesson') return 'section';
@@ -5130,6 +5145,23 @@ function orbApply(ts) {
   }
   var host = document.getElementById('app');
   if (host) host.setAttribute('data-orb-level', lvl.toFixed(2));
+  /* build r: the same signal moves every voice indicator on screen (hero orbs, the tutor mic panel, the flashcard voice mark).
+     `is-speaking` is on while the level is clearly above the listening floor, and off a moment after the speech stops. */
+  var speaking = lvl > o.floor + 0.12;
+  for (i = 0; i < orbs.length; i++) orbs[i].classList.toggle('is-speaking', speaking);
+  var panels = document.querySelectorAll('#mic-wrap, #fc-voice');
+  for (i = 0; i < panels.length; i++) {
+    var pn = panels[i];
+    pn.style.setProperty('--lvl', lvl.toFixed(3));
+    pn.classList.toggle('is-speaking', speaking);
+    if (pn.classList.contains('has-meter')) continue; /* the real level meter paints these bars itself */
+    var pb = pn.querySelectorAll('.level i, .fv-bars i');
+    for (var q = 0; q < pb.length; q++) {
+      var rest2 = WAVE_REST[Math.floor(q * WAVE_REST.length / pb.length)];
+      var wob2 = uxReduced() ? 1 : 0.65 + 0.35 * Math.sin((ts || 0) / 90 + q * 1.7);
+      pb[q].style.height = Math.round(Math.max(Math.round(rest2 * 0.55), Math.min(100, rest2 * 0.55 + lvl * (100 - rest2 * 0.55) * wob2))) + '%';
+    }
+  }
 }
 function orbTick(ts) {
   var o = orbState;
@@ -5151,6 +5183,7 @@ function orbKick() {
 }
 function orbPulse(v, direct) {
   var o = orbState;
+  o.lastPulse = performance.now();
   if (direct) { o.real = true; o.target = Math.max(o.floor, v); } else o.target = Math.max(o.floor, o.target, v);
   orbKick();
 }
@@ -5538,10 +5571,11 @@ function subjectsHtml() {
     '<p class="ux-kicker">' + esc(uxTxt('kicker')) + '</p>' +
     '<h1 class="ux-h1 subj-title" id="subj-title" tabindex="-1">' + esc(subjTxt('ask')) + '</h1>' +
     uxOrbHtml('subj-mic', 'subj-mic', subjTxt('mic'), 'subj-say', state.subjSay || subjTxt('idle')) +
+    progressEntryHtml('hero') +
     '</div>' +
     '<div class="ux-main">' +
     '<div class="subj-grid">' + cards + '</div>' +
-    continueHtml() +
+    progressEntryHtml('main') + continueHtml() +
     '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
     '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button></div>' +
     '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> \u00B7 <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
@@ -5561,6 +5595,191 @@ function subjStopVoice() {
   state.subjGen = (state.subjGen || 0) + 1;
   if (state.subjRec) { try { state.subjRec.abort(); } catch (err) { /* already stopped */ } }
   state.subjRec = null;
+}
+
+/* ==========================================================================
+   My progress (build r). Everything here is read from this device's saved progress; nothing is invented.
+   Per-subject bars, questions answered, stars earned, units completed, recent activity, and answers per
+   day for the last 7 days. With nothing saved yet it shows an inviting empty state. Style inspired by the
+   Learn-Up V2 kit's progress screens; all drawing is our own.
+   ========================================================================== */
+var PG_TXT = {
+  en: {
+    title: 'My progress', kicker: 'How you are doing', back: 'Subjects', open: 'My progress', openSub: 'See what you have learned',
+    answered: 'Questions answered', stars: 'Stars earned', units: 'Units completed', bySubject: 'Progress by subject',
+    recent: 'Recent activity', week: 'Answers per day', last7: 'Last 7 days', today: 'Today', yesterday: 'Yesterday',
+    unitsOf: '{a} of {b} units', correctOf: '{a} of {b} right', quiz: 'Voice Quiz Game', quizBest: 'Best score {n}',
+    emptyTitle: 'Start a lesson to see your progress here', emptySub: 'Your answers, stars and units will show up as you practise. Everything stays on this device.',
+    emptyCta: 'Choose a subject', noRecent: 'Nothing yet', heard: 'Opening My progress', aria: 'Answers per day for the last 7 days: {x}', answersN: '{n} answers'
+  },
+  ta: {
+    title: 'எனது முன்னேற்றம்', kicker: 'நீங்கள் எப்படி செய்கிறீர்கள்', back: 'பாடங்கள்', open: 'எனது முன்னேற்றம்', openSub: 'நீங்கள் கற்றதைப் பாருங்கள்',
+    answered: 'பதிலளித்த கேள்விகள்', stars: 'பெற்ற நட்சத்திரங்கள்', units: 'முடித்த அலகுகள்', bySubject: 'பாடவாரி முன்னேற்றம்',
+    recent: 'சமீபத்திய செயல்பாடு', week: 'நாளுக்கு பதில்கள்', last7: 'கடந்த 7 நாட்கள்', today: 'இன்று', yesterday: 'நேற்று',
+    unitsOf: '{b} இல் {a} அலகுகள்', correctOf: '{b} இல் {a} சரி', quiz: 'குரல் வினாடி வினா', quizBest: 'சிறந்த மதிப்பெண் {n}',
+    emptyTitle: 'உங்கள் முன்னேற்றத்தை இங்கே காண ஒரு பாடத்தைத் தொடங்குங்கள்', emptySub: 'நீங்கள் பயிற்சி செய்யும்போது உங்கள் பதில்கள், நட்சத்திரங்கள், அலகுகள் இங்கே தோன்றும். எல்லாம் இந்தச் சாதனத்திலேயே இருக்கும்.',
+    emptyCta: 'ஒரு பாடத்தைத் தேர்ந்தெடுங்கள்', noRecent: 'இன்னும் எதுவும் இல்லை', heard: 'எனது முன்னேற்றத்தைத் திறக்கிறேன்', aria: 'கடந்த 7 நாட்களில் நாளுக்கு பதில்கள்: {x}', answersN: '{n} பதில்கள்'
+  }
+};
+function pgTxt(key, a, b) {
+  var s = String(PG_TXT[state.lang === 'en' ? 'en' : 'ta'][key] || '');
+  return s.replace('{a}', a == null ? '' : a).replace('{b}', b == null ? '' : b).replace('{n}', a == null ? '' : a).replace('{x}', a == null ? '' : a);
+}
+function pgDayKey(d) {
+  var z = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+}
+/* a voice request for My progress: "my progress", "progress", Tamil முன்னேற்றம் */
+function matchProgress(text) {
+  var raw = String(text || '').toLowerCase().normalize('NFC');
+  if (!raw) return false;
+  if (/progress|progres\b|my score|my stars|how am i doing/.test(raw)) return true;
+  return /முன்னேற்ற|முன்னேறு|முன்னேற|munnetram|munnetra/.test(raw);
+}
+/* finished lessons: the saved log plus the latest record of each lesson (the same timestamp is counted once) */
+function pgEvents() {
+  var data = state.progress || {};
+  var out = [];
+  var seen = {};
+  (data.activity || []).forEach(function (e) {
+    if (!e || !e.at || isNaN(new Date(e.at).getTime())) return;
+    seen[e.lessonId + '|' + e.at] = true;
+    out.push({ at: e.at, lessonId: e.lessonId, answered: e.answered || 0, correct: e.correct || 0, total: e.total || e.answered || 0, stars: e.stars || 0 });
+  });
+  var lessons = data.lessons || {};
+  Object.keys(lessons).forEach(function (id) {
+    var rec = lessons[id];
+    if (!rec || !rec.at || isNaN(new Date(rec.at).getTime()) || seen[id + '|' + rec.at]) return;
+    out.push({ at: rec.at, lessonId: id, answered: rec.lastTotal || 0, correct: rec.lastCorrect || 0, total: rec.lastTotal || 0, stars: rec.lastStars || 0 });
+  });
+  out.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+  return out;
+}
+function progressStats() {
+  var events = pgEvents();
+  var data = state.progress || {};
+  var answered = 0, stars = 0;
+  events.forEach(function (e) { answered += e.answered; stars += e.stars; });
+  var unitsDone = 0;
+  var subjects = SUBJECTS.map(function (s) {
+    var p = subjectProgress(s.id);
+    unitsDone += p.done;
+    return { s: s, done: p.done, total: p.total, pct: p.total ? Math.round(100 * p.done / p.total) : 0 };
+  }).filter(function (x) { return x.total > 0; });
+  var today = new Date();
+  var days = [];
+  for (var i = 6; i >= 0; i--) {
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    days.push({ key: pgDayKey(d), date: d, n: 0 });
+  }
+  events.forEach(function (e) {
+    var k = pgDayKey(new Date(e.at));
+    days.forEach(function (day) { if (day.key === k) day.n += e.answered; });
+  });
+  var recent = events.slice(0, 5).map(function (e) { return { at: new Date(e.at), kind: 'lesson', ev: e }; });
+  Object.keys(data.quizDaily || {}).forEach(function (k) {
+    var score = data.quizDaily[k];
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k);
+    if (!m || !(score > 0)) return;
+    recent.push({ at: new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0), kind: 'quiz', score: score });
+  });
+  recent.sort(function (a, b) { return b.at - a.at; });
+  recent = recent.slice(0, 6);
+  var maxN = days.reduce(function (m, d) { return Math.max(m, d.n); }, 0);
+  return { answered: answered, stars: stars, unitsDone: unitsDone, subjects: subjects, days: days, maxN: maxN, recent: recent, has: events.length > 0 || recent.length > 0 };
+}
+function pgWhen(date) {
+  var t = new Date();
+  var k = pgDayKey(date);
+  if (k === pgDayKey(t)) return pgTxt('today');
+  if (k === pgDayKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1))) return pgTxt('yesterday');
+  try { return date.toLocaleDateString(state.lang === 'en' ? 'en-IN' : 'ta-IN', { day: 'numeric', month: 'short' }); } catch (err) { return pgDayKey(date); }
+}
+function pgIcon(name) {
+  var paths = {
+    bars: '<rect x="30" y="120" width="36" height="90" rx="10" opacity=".35"/><rect x="110" y="70" width="36" height="140" rx="10"/><rect x="190" y="40" width="36" height="170" rx="10" opacity=".7"/>',
+    check: '<circle cx="128" cy="128" r="92" opacity=".25"/><path d="M84 132l32 32 58-66" fill="none" stroke="currentColor" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>',
+    star: '<path d="M128 24l31 66 72 9-53 50 14 72-64-36-64 36 14-72-53-50 72-9z" stroke="currentColor" stroke-width="10" stroke-linejoin="round"/>',
+    question: '<circle cx="128" cy="128" r="92" opacity=".25"/><path d="M100 104c0-17 12-28 28-28s28 11 28 26c0 22-28 24-28 46" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round"/><circle cx="128" cy="184" r="12"/>'
+  };
+  return '<svg class="pg-svg" viewBox="0 0 256 256" aria-hidden="true" focusable="false" fill="currentColor">' + (paths[name] || '') + '</svg>';
+}
+function progressEntryHtml(where) {
+  var st = progressStats();
+  var spark = '';
+  st.days.forEach(function (d) { spark += '<i style="height:' + (st.maxN ? Math.max(12, Math.round(100 * d.n / st.maxN)) : 12) + '%"></i>'; });
+  var sub = st.has ? (state.lang === 'en' ? st.answered + ' answered \u00B7 \u2605 ' + st.stars : st.answered + ' பதில்கள் \u00B7 \u2605 ' + st.stars) : pgTxt('openSub');
+  return '<button type="button" class="pg-entry pg-entry-' + where + '"' + (where === 'main' ? ' id="progress-entry"' : '') + ' data-action="open-progress" aria-label="' + esc(pgTxt('open')) + '">' +
+    '<span class="pg-entry-ico" aria-hidden="true">' + pgIcon('bars') + '</span>' +
+    '<span class="pg-entry-t"><b>' + esc(pgTxt('open')) + '</b><small>' + esc(sub) + '</small></span>' +
+    '<span class="pg-spark" aria-hidden="true">' + spark + '</span>' +
+    '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button>';
+}
+function progressHtml() {
+  var st = progressStats();
+  var top = uxTopbar({ action: 'to-subjects', label: pgTxt('back'), cls: '' });
+  var headTop = '<p class="ux-kicker">' + esc(pgTxt('kicker')) + '</p>' +
+    '<h1 class="ux-h1" id="pg-title" tabindex="-1">' + esc(pgTxt('title')) + '</h1>';
+  var head = '<header class="ux-hero pg-head">' + headTop + '</header>';
+  if (!st.has) {
+    return '<section class="ux ux-progress is-empty" id="ux-progress" data-accent="civics">' + top +
+      '<div class="ux-body pg-body">' + head +
+      '<div class="ux-main"><div class="pg-empty" id="pg-empty">' +
+      '<svg class="pg-empty-art" viewBox="0 0 220 120" aria-hidden="true" focusable="false"><g fill="currentColor">' +
+      '<rect x="14" y="78" width="22" height="30" rx="7" opacity=".25"/><rect x="48" y="58" width="22" height="50" rx="7" opacity=".35"/>' +
+      '<rect x="82" y="68" width="22" height="40" rx="7" opacity=".3"/><rect x="116" y="40" width="22" height="68" rx="7" opacity=".45"/>' +
+      '<rect x="150" y="52" width="22" height="56" rx="7" opacity=".35"/><rect x="184" y="22" width="22" height="86" rx="7" opacity=".6"/></g>' +
+      '<path d="M18 62l34-20 34 10 34-28 34 16 34-24" fill="none" stroke="#ffc93c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 10"/></svg>' +
+      '<h2 class="pg-empty-t">' + esc(pgTxt('emptyTitle')) + '</h2><p class="pg-empty-s">' + esc(pgTxt('emptySub')) + '</p>' +
+      '<button type="button" class="ux-btn pg-empty-cta" data-action="to-subjects">' + esc(pgTxt('emptyCta')) + '</button></div></div></div>' + builtWithHtml() + '</section>';
+  }
+  var tiles = '<div class="pg-stats">' +
+    '<div class="pg-stat" data-stat="answered" data-tile="mint"><span class="pg-stat-ico">' + pgIcon('question') + '</span><b id="pg-answered">' + st.answered + '</b><small>' + esc(pgTxt('answered')) + '</small></div>' +
+    '<div class="pg-stat" data-stat="stars" data-tile="yellow"><span class="pg-stat-ico">' + pgIcon('star') + '</span><b id="pg-stars">' + st.stars + '</b><small>' + esc(pgTxt('stars')) + '</small></div>' +
+    '<div class="pg-stat" data-stat="units" data-tile="coral"><span class="pg-stat-ico">' + pgIcon('check') + '</span><b id="pg-units">' + st.unitsDone + '</b><small>' + esc(pgTxt('units')) + '</small></div></div>';
+  var subj = '<section class="pg-card" aria-labelledby="pg-h-subj"><h2 class="pg-h" id="pg-h-subj">' + esc(pgTxt('bySubject')) + '</h2><ul class="pg-subjects">' +
+    st.subjects.map(function (x) {
+      return '<li class="pg-subj" data-accent="' + esc(x.s.id.toLowerCase()) + '" data-subject="' + esc(x.s.id) + '">' +
+        '<span class="pg-ico" aria-hidden="true">' + pico(x.s.pi) + '</span>' +
+        '<span class="pg-subj-t"><b>' + esc(subjName(x.s)) + '</b><small>' + esc(pgTxt('unitsOf', x.done, x.total)) + '</small></span>' +
+        '<span class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + x.pct + '" aria-label="' + esc(subjName(x.s)) + '"><i style="width:' + x.pct + '%"></i></span>' +
+        '<b class="pg-pct">' + x.pct + '%</b></li>';
+    }).join('') + '</ul></section>';
+  var locale = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  var summary = st.days.map(function (d) { return d.key + ' ' + d.n; }).join(', ');
+  var chart = '<section class="pg-card" aria-labelledby="pg-h-week"><div class="pg-h-row"><h2 class="pg-h" id="pg-h-week">' + esc(pgTxt('week')) + '</h2><span class="pg-chip">' + esc(pgTxt('last7')) + '</span></div>' +
+    '<div class="pg-chart" id="pg-chart" role="img" aria-label="' + esc(pgTxt('aria', summary)) + '">' +
+    st.days.map(function (d, i) {
+      var h = st.maxN ? Math.round(100 * d.n / st.maxN) : 0;
+      var label = '';
+      try { label = d.date.toLocaleDateString(locale, { weekday: 'short' }); } catch (err) { label = d.key.slice(8); }
+      return '<div class="pg-col' + (i === 6 ? ' is-today' : '') + (d.n ? '' : ' is-zero') + '" data-day="' + d.key + '" data-n="' + d.n + '" title="' + esc(pgTxt('answersN', d.n)) + '">' +
+        '<span class="pg-val">' + d.n + '</span><span class="pg-track"><i style="height:' + (d.n ? Math.max(8, h) : 0) + '%"></i></span><span class="pg-day">' + esc(label) + '</span></div>';
+    }).join('') + '</div></section>';
+  var recent = '<section class="pg-card" aria-labelledby="pg-h-recent"><h2 class="pg-h" id="pg-h-recent">' + esc(pgTxt('recent')) + '</h2><ul class="pg-recent">' +
+    (st.recent.length ? st.recent.map(function (r) {
+      if (r.kind === 'quiz') {
+        return '<li class="pg-item" data-kind="quiz"><span class="pg-dot" data-tile="orange"></span><span class="pg-item-t"><b>' + esc(pgTxt('quiz')) + '</b><small>' + esc(pgTxt('quizBest', r.score)) + '</small></span><time>' + esc(pgWhen(r.at)) + '</time></li>';
+      }
+      var loc = locateLesson(r.ev.lessonId);
+      var name = loc ? unitInfo(loc.lesson) : null;
+      var title = name ? ((name.n ? (state.lang === 'en' ? 'Unit ' : 'அலகு ') + name.n + ': ' : '') + name.title) : r.ev.lessonId;
+      var part = loc && loc.lesson.part ? String(loc.lesson.part).toLowerCase() : 'civics';
+      return '<li class="pg-item" data-kind="lesson" data-accent="' + esc(part) + '"><span class="pg-dot"></span><span class="pg-item-t"><b>' + esc(title) + '</b><small>' +
+        esc(pgTxt('correctOf', r.ev.correct, r.ev.total) + (r.ev.stars ? ' \u00B7 \u2605 ' + r.ev.stars : '')) + '</small></span><time>' + esc(pgWhen(r.at)) + '</time></li>';
+    }).join('') : '<li class="pg-item is-none">' + esc(pgTxt('noRecent')) + '</li>') + '</ul></section>';
+  return '<section class="ux ux-progress" id="ux-progress" data-accent="civics">' + top +
+    '<div class="ux-body pg-body"><header class="ux-hero pg-head">' + headTop + tiles + chart + '</header><div class="ux-main">' + subj + recent + '</div></div>' + builtWithHtml() + '</section>';
+}
+function showProgress() {
+  subjStopVoice();
+  state.view = 'progress';
+  state.sheet = null;
+  render();
+  setTimeout(function () {
+    var h = document.getElementById('pg-title');
+    if (h && state.view === 'progress') { try { h.focus({ preventScroll: true }); } catch (err) { /* old */ } }
+  }, 0);
 }
 
 function showSubjects() {
@@ -5635,6 +5854,14 @@ function subjListen(tries) {
     }
     heardAny = texts[0] || heardAny;
     if (texts[0] && !done) { orbWords(texts[0]); if (!final) setSubjSay('\u201C' + texts[0] + '\u201D', 'listen'); }
+    if (texts.some(matchProgress)) {
+      done = true;
+      setSubjSay(pgTxt('heard'), 'ok');
+      try { rec.abort(); } catch (err) { /* ended */ }
+      state.subjRec = null;
+      showProgress();
+      return;
+    }
     var hits = matchSubjects(texts[0] || '', allowed);
     if (hits.length !== 1) {
       for (var k = 1; k < texts.length && hits.length !== 1; k++) { var h2 = matchSubjects(texts[k], allowed); if (h2.length === 1) hits = h2; }
@@ -5832,7 +6059,9 @@ function tutorHtml() {
   var debug = state.debug
     ? '<details class="debug-log"><summary>Debug</summary><pre id="stt-log" class="stt-log"></pre></details>'
     : '';
-  return '<section class="lesson' + (fcStudy ? ' is-study' : '') + '"><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
+  var tloc = locateLesson(session.lessonId);
+  var tpart = tloc && tloc.lesson && tloc.lesson.part ? String(tloc.lesson.part).toLowerCase() : (state.part || '');
+  return '<section class="lesson' + (fcStudy ? ' is-study' : '') + '"' + (tpart ? ' data-accent="' + esc(tpart) + '"' : '') + '><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
     '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="progress-row"><p class="step">' + esc(qOfText(session.index + 1, total)) + '</p>' +
     '<div class="q-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + (session.index + 1) + '"><i style="width:' + Math.round(100 * (session.index + 1) / Math.max(1, total)) + '%"></i></div>' +
@@ -6067,7 +6296,8 @@ function optionsHtml(session, question) {
       (off ? ' disabled aria-disabled="true"' : '') + '>' +
       '<span class="opt-badge" aria-hidden="true">' + esc(badge) + '</span>' +
       '<span class="opt-text">' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span>' +
-      (locked && i === question.correct ? '<span class="opt-ok" aria-hidden="true">' + icon('tick') + '</span>' : '') + '</button>';
+      (locked && i === question.correct ? '<span class="opt-ok" aria-hidden="true">' + icon('tick') + '</span>' : '') +
+      (tried.indexOf(i) >= 0 ? '<span class="opt-no" aria-hidden="true">' + icon('x') + '</span><span class="opt-sr">' + esc(state.lang === 'en' ? 'Not this one' : '\u0B87\u0BA4\u0BC1 \u0B85\u0BB2\u0BCD\u0BB2') + '</span>' : '') + '</button>';
   }).join('');
   return '<div class="opt-grid' + (type === 'tf' ? ' is-tf' : '') + '" id="opt-grid" role="group" aria-label="' + esc(TVTExercise.kindLabel(question, state.lang)) + '">' + cards + '</div>' +
     '<p class="opt-msg' + (session.optMsg === 'optGreat' ? ' is-good' : '') + '" id="opt-msg" role="status">' + esc(session.optMsg ? ui(session.optMsg) : '') + '</p>';
@@ -6434,7 +6664,8 @@ function flashcardHtml(session, question) {
   return '<div class="fc fc-t-' + esc(question.type) + (fc.stage === 'read' ? ' is-reading' : '') + (result ? ' is-result' : '') + (back ? ' is-back' : ' is-front') + (fc.flipIn ? ' flip-in' : '') + '" id="fc">' +
     '<div class="fc-top"><span class="fc-count" id="fc-count">' + esc(ui('fcCard').replace('{n}', String(num.n)).replace('{t}', String(num.t))) + '</span>' +
     '<span class="fc-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' +
-    '<span class="fc-frac" aria-hidden="true">' + num.n + '/' + num.t + '</span></div>' +
+    '<span class="fc-frac" aria-hidden="true">' + num.n + '/' + num.t + '</span>' +
+    '<span class="fc-voice" id="fc-voice" aria-hidden="true">' + icon('mic') + '<span class="fv-bars"><i></i><i></i><i></i><i></i><i></i></span></span></div>' +
     '<div class="fc-scene"><i class="fc-deck fc-deck-2" aria-hidden="true"></i><i class="fc-deck fc-deck-1" aria-hidden="true"></i>' +
     '<div class="fc-card' + (back ? ' is-back' : '') + (fc.turnAnim ? ' is-turning' : '') + '" id="fc-card"' + flipAttr + ' tabindex="0" role="button" aria-label="' + esc(back ? ui('fcQuestion') : ui('fcAnswer')) + '">' +
     front + backFace + '</div></div>' +
@@ -8539,6 +8770,7 @@ function viewHtml() {
   if (state.view === 'blasterend' && state.blaster) return blasterEndHtml();
   if (state.view === 'lesson') return lessonPageHtml();
   if (state.view === 'subjects') return subjectsHtml();
+  if (state.view === 'progress') return progressHtml();
   if (state.view === 'spell' && state.spell) return spellHtml();
   return homeHtml();
 }
@@ -8556,7 +8788,7 @@ function render() {
   if (!root) return;
   try {
     var sheet = state.view === 'home' ? sheetHtml() : '';
-    var fit = state.view === 'subjects' || state.view === 'spell' || state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
+    var fit = state.view === 'subjects' || state.view === 'progress' || state.view === 'spell' || state.view === 'lesson' || state.view === 'tutor' || state.view === 'home' || state.view === 'quiz' || state.view === 'recap' || state.view === 'quizend' || state.view === 'blaster' || state.view === 'blasterend';
     var viewChanged = state._lastView !== state.view;
     state._lastView = state.view;
     document.documentElement.classList.toggle('fit-screen', fit);
@@ -8678,6 +8910,7 @@ function onClick(event) {
   if (action === 'choose-subject') { chooseSubject(el.getAttribute('data-part')); return; }
   if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
   if (action === 'subj-type') { subjType(); return; }
+  if (action === 'open-progress') { showProgress(); return; }
   if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
   if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }
   if (action === 'continue') { continueLesson(el.getAttribute('data-id')); return; }

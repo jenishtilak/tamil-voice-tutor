@@ -133,7 +133,7 @@ test('wiring: live voice reads Chrome rows with a cursor per row, the tutor is n
   assert.match(app, /id="sh-heard"/);
   assert.match(app, /if \(shot\.phase === 'look'\) shooterGo\(\);/);
   assert.match(read('css/styles.css'), /\.sh-heard/);
-  assert.match(read('index.html'), /vivamain-20261211q/);
+  assert.match(read('index.html'), /vivamain-20261211r/);
 });
 
 /* ---------------- data ---------------- */

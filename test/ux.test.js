@@ -65,7 +65,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       assert.match(info.rows.find((x) => x.id === 'c9-ss-sb-c3').meta, /25 questions · Best 80%/, 'progress is shown');
       assert.ok(info.rows.every((x) => x.h >= 56), 'rows are touch-sized');
       assert.ok(info.h1 >= (w >= 900 ? 36 : 28), 'display heading ' + info.h1);
-      assert.match(info.edge, /rgb\(240, 80, 94\)/, 'selected row has a coral edge (build q)');
+      assert.match(info.edge, /rgb\(178, 63, 56\)|rgb\(217, 83, 74\)|rgb\(240, 80, 94\)/, 'selected row has a coral edge (build q)');
       assert.ok(info.chipW > 0 && info.chipW < 260 && info.chipInTop, 'the voice warning is a small chip in the top bar, width ' + info.chipW);
       assert.equal(info.banner || info.robot || info.earphones || info.cont, false, 'banner/robot/earphones/continue are gone from the lesson list');
       assert.equal(info.primaries, 1, 'one primary CTA');
