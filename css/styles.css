@@ -3841,3 +3841,31 @@ html, body { background: var(--night) !important; color: var(--on-dark); }
   .sp-card { gap: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-tile.is-shake { animation: none; } }
+
+/* build l: study icons (Phosphor duotone, MIT): terracotta stroke shape with a turmeric second tone, on paper */
+.pi { width: 100%; height: 100%; display: block; color: #a5432f; fill: currentColor; }
+.pi [opacity] { fill: #d9a21b; opacity: 0.6; }
+.lp-ico svg.pi { fill: currentColor; stroke: none; width: 72%; height: 72%; }
+.lp-ico { background: #f3e9d2 !important; color: #a5432f !important; }
+.lp-row.is-last .lp-ico { background: #f3e9d2 !important; color: #a5432f !important; }
+.lp-row.lp-all .lp-ico { background: #f3e9d2 !important; color: #a5432f !important; }
+.subj-ico { background: #f3e9d2; color: #a5432f; }
+.subj-ico svg.pi { width: 32px; height: 32px; }
+.part-title svg.pi { width: 28px; height: 28px; }
+.subj-card.is-soon .subj-ico { background: #2a3a35; }
+.subj-card.is-soon .pi { color: #f2ede3; }
+.subj-credits { margin: 0; text-align: center; font-size: 0.8125rem; color: var(--on-dark-2); }
+.subj-credits a { color: var(--on-dark-2); text-decoration: underline; }
+@media (min-width: 1024px) { .subj-ico svg.pi { width: 48px; height: 48px; } }
+
+/* build n: loading animation hands over to Subjects with a short fade; read mode shows the options with the answer marked */
+.gate.is-leaving { opacity: 0; transition: opacity .3s ease; }
+.subjects { animation: subj-in .3s ease both; }
+@keyframes subj-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .subjects { animation: none; } .gate.is-leaving { transition: none; } }
+.fc-opts-back { margin-top: 16px; }
+.fc-opts-back li.is-right { background: #e4f0e8; color: #1f3d2c; outline: 2px solid #2f7a5b; }
+.fc-opts-back li.is-right b { background: #2f7a5b; color: #fff; }
+.fc-tick { margin-left: auto; display: grid; place-items: center; color: #1f3d2c; }
+.fc-tick svg { width: 20px; height: 20px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

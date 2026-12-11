@@ -23,6 +23,7 @@ function serve() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 function fakeSetup() {
+  if (typeof window.__gateMin !== 'number' && !/[?&]paced=1/.test(location.search)) window.__gateMin = 0;
   window.__srs = [];
   class FakeSR {
     constructor() { this.lang = ''; window.__srs.push(this); this.running = false; }
@@ -48,7 +49,7 @@ function fakeSetup() {
 }
 
 
-async function launch(width, height) {
+async function launch(width, height, query) {
   const server = await serve();
   const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage();
@@ -56,7 +57,7 @@ async function launch(width, height) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.evaluateOnNewDocument('(' + fakeSetup.toString() + ')()');
-  await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
+  await page.goto('http://127.0.0.1:' + server.address().port + '/index.html' + (query || ''), { waitUntil: 'load' });
   const waitFor = async (fn, ms, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn, arg).catch(() => false)) return true; await sleep(50); } return false; };
   const click = async (sel) => {
     const h = await page.$(sel);

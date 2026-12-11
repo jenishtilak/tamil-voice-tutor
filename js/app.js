@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211m';
+    tag.src = 'js/whisper.js?v=vivamain-20261211n';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4258,7 +4258,13 @@ var SECTION_ICON = {
   tf: '<path d="m4 12 3 3 5-6"/><path d="m14 9 6 6M20 9l-6 6"/>',
   brief: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'
 };
+/* Study icons: Phosphor duotone (MIT). Lucide stays for the controls (back, mic, eye, flip). */
+var SECTION_PI = { all: 'cards', mcq: 'quiz', fill: 'exam', match: 'columns', tf: 'question', brief: 'crosshair' };
+function pico(name, cls) {
+  return (window.TVTPhosphor && window.TVTPhosphor.svg(name, cls)) || icon('book');
+}
 function sectionIcon(type) {
+  if (window.TVTPhosphor && SECTION_PI[type]) return pico(SECTION_PI[type]);
   return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + (SECTION_ICON[type] || SECTION_ICON.all) + '</svg>';
 }
 
@@ -4290,7 +4296,7 @@ function spellRowHtml(lesson, lang) {
   var rec = spellLoad()[lesson.id];
   var sub = SPELL_TXT[lang].rowSub.replace('{n}', String(words.length)) + (rec ? ' · ' + SPELL_TXT[lang].best.replace('{a}', String(rec.best || 0)).replace('{b}', String(rec.total || words.length)) : '');
   return '<div class="lp-extra"><button type="button" class="lp-row lp-spell" data-action="start-spell">' +
-    '<span class="lp-ico" aria-hidden="true">' + icon('spell-check') + '</span>' +
+    '<span class="lp-ico" aria-hidden="true">' + pico('spell') + '</span>' +
     '<span class="lp-name">' + esc(SPELL_TXT[lang].row) + '<small class="lp-sub">' + esc(sub) + '</small></span>' +
     '<span class="lp-go" aria-hidden="true">' + icon('chevron') + '</span></button></div>';
 }
@@ -5244,10 +5250,10 @@ function continueLesson(id) {
    Tapping a card always works too.
    ========================================================================== */
 var SUBJECTS = [
-  { id: 'History', icon: 'landmark', en: 'History', ta: 'வரலாறு', words: ['history', 'histry', 'histories', 'historical', 'வரலாறு', 'வரலாற்று', 'வரலாற', 'varalaru', 'varalaaru'] },
-  { id: 'Geography', icon: 'globe', en: 'Geography', ta: 'புவியியல்', words: ['geography', 'geo', 'jography', 'geografy', 'புவியியல்', 'புவியியல', 'புவி', 'puviyiyal', 'puvi'] },
-  { id: 'Civics', icon: 'scale', en: 'Civics', ta: 'குடிமையியல்', words: ['civics', 'civic', 'civil', 'civics.', 'sivics', 'civix', 'குடிமையியல்', 'குடிமையியல', 'குடிமை', 'குடிமக்கள்', 'kudimaiyiyal'] },
-  { id: 'Economics', icon: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
+  { id: 'History', icon: 'landmark', pi: 'scroll', en: 'History', ta: 'வரலாறு', words: ['history', 'histry', 'histories', 'historical', 'வரலாறு', 'வரலாற்று', 'வரலாற', 'varalaru', 'varalaaru'] },
+  { id: 'Geography', icon: 'globe', pi: 'globe', en: 'Geography', ta: 'புவியியல்', words: ['geography', 'geo', 'jography', 'geografy', 'புவியியல்', 'புவியியல', 'புவி', 'puviyiyal', 'puvi'] },
+  { id: 'Civics', icon: 'scale', pi: 'scales', en: 'Civics', ta: 'குடிமையியல்', words: ['civics', 'civic', 'civil', 'civics.', 'sivics', 'civix', 'குடிமையியல்', 'குடிமையியல', 'குடிமை', 'குடிமக்கள்', 'kudimaiyiyal'] },
+  { id: 'Economics', icon: 'coins', pi: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
 ];
 var SUBJ_TXT = {
   en: { ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
@@ -5319,7 +5325,7 @@ function subjectsHtml() {
     var count = list.length === 1 ? subjTxt('lesson1') : subjTxt('lessons').replace('{n}', String(list.length));
     var meta = open ? (p.done ? subjTxt('done').replace('{a}', String(p.done)).replace('{b}', String(p.total)) : subjTxt('none')) : subjTxt('soon');
     return '<button type="button" class="subj-card' + (open ? '' : ' is-soon') + (state.part === s.id ? ' is-last' : '') + '" data-action="choose-subject" data-part="' + esc(s.id) + '"' + (open ? '' : ' disabled aria-disabled="true"') + '>' +
-      '<span class="subj-ico" aria-hidden="true">' + icon(s.icon) + '</span>' +
+      '<span class="subj-ico" aria-hidden="true">' + pico(s.pi) + '</span>' +
       '<span class="subj-name">' + esc(subjName(s)) + '</span>' +
       '<span class="subj-count">' + esc(open ? count : subjTxt('soon')) + '</span>' +
       (open ? '<span class="subj-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') +
@@ -5333,6 +5339,7 @@ function subjectsHtml() {
     '<div class="subj-grid">' + cards + '</div>' +
     '<div class="subj-voice"><button type="button" class="subj-mic" id="subj-mic" data-action="subj-mic" aria-label="' + esc(subjTxt('mic')) + '">' + icon('mic') + '</button>' +
     '<p class="subj-say" id="subj-say" role="status" aria-live="polite">' + esc(state.subjSay || subjTxt('idle')) + '</p></div>' +
+    '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : 'படங்கள்: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> · <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
     '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
     '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button></div>' +
     '</section>';
@@ -5524,7 +5531,7 @@ function homeHtml() {
     '</div>' +
     '<div class="home-right">' +
     (homePart() ? '<div class="pick-part"><button type="button" class="part-back" data-action="to-subjects">' + icon('back') + '<span>' + esc(state.lang === 'en' ? 'Subjects' : 'பாடங்கள்') + '</span></button>' +
-      '<h2 class="part-title" id="part-title">' + icon(homePartInfo().icon) + '<span>' + esc(subjName(homePartInfo())) + '</span></h2></div>'
+      '<h2 class="part-title" id="part-title">' + pico(homePartInfo().pi) + '<span>' + esc(subjName(homePartInfo())) + '</span></h2></div>'
       : '<p class="pick-kicker">' + esc(ui('pick')) + '</p>' + '<div class="pick-nums">' + rounds + '</div>') +
     '<div class="pick-lessons">' + lessons + '</div>' +
     (state.emptyClass ? '<p class="note">' + esc(ui('emptyClass')) + '</p>' : '') +
@@ -6003,12 +6010,42 @@ function fcDeckOn(session, question) {
   return session.phase === 'ask' && (st === 'study' || st === 'read');
 }
 /* the answer as read-along segments: brief = its key ideas, others = the answer (plus why, for true/false) */
+function fcAnswerText(question, lang) {
+  var ans = (question.answer && (question.answer[lang] || question.answer.en || question.answer.ta)) || '';
+  var opt = (question.options && question.options[question.correct]) || null;
+  if (!ans && opt) ans = opt[lang] || opt.en || opt.ta || '';
+  var prompt = (question.prompt && (question.prompt[lang] || question.prompt.en || question.prompt.ta)) || '';
+  var type = question.type;
+  if (type === 'mcq' && opt) return TVTExercise.letterOf(question.correct, lang) + ') ' + ans;
+  if (type === 'fill') {
+    var blanks = (prompt.match(/_{2,}/g) || []).length;
+    if (!blanks) return prompt + ' ' + ans;
+    var parts = blanks > 1 ? ans.split(/\s*\/\s*|\s*;\s*/) : [ans];
+    var k = 0;
+    return prompt.replace(/_{2,}/g, function () { var w = parts[k] != null ? parts[k] : parts[parts.length - 1]; k += 1; return w; });
+  }
+  if (type === 'match') return prompt.replace(/^[^:]*:\s*/, '') + ' \u2192 ' + ans;
+  if (type === 'tf') return ans;
+  return ans;
+}
 function fcSegments(question) {
   if (TVTExercise.isBrief(question)) return question.keyPoints || [];
   var acc = ((question.keyPoints || [])[0] || {}).accept || [];
-  var segs = [{ id: 'ans', label: question.answer, full: question.answer, accept: acc }];
+  var full = { en: fcAnswerText(question, 'en'), ta: fcAnswerText(question, 'ta') };
+  var segs = [{ id: 'ans', label: question.answer, full: full, accept: acc }];
   if (question.explain) segs.push({ id: 'why', label: question.explain, full: question.explain, accept: [] });
   return segs;
+}
+/* choose: the options with the right one marked (letter, text, tick) under the read-along words */
+function fcOptionsBackHtml(question) {
+  if (question.type !== 'mcq' && question.type !== 'tf') return '';
+  var lang = state.lang === 'en' ? 'en' : 'ta';
+  return '<ol class="fc-opts fc-opts-back' + (question.type === 'tf' ? ' is-tf' : '') + '">' + (question.options || []).map(function (o, i) {
+    var badge = question.type === 'tf' ? (lang === 'en' ? (i === 0 ? 'T' : 'F') : (i === 0 ? '\u0B9A' : '\u0BA4')) : TVTExercise.letterOf(i, lang);
+    var ok = i === question.correct;
+    return '<li class="' + (ok ? 'is-right' : '') + '"><b aria-hidden="true">' + esc(badge) + '</b><span>' + esc(TVTExercise.optionLabel(question, i, state.lang)) + '</span>' +
+      (ok ? '<i class="fc-tick" aria-hidden="true">' + icon('tick') + '</i><span class="sr-only"> ' + esc(lang === 'en' ? '(correct)' : '(\u0B9A\u0BB0\u0BBF\u0BAF\u0BBE\u0BA9\u0BA4\u0BC1)') + '</span>' : '') + '</li>';
+  }).join('') + '</ol>';
 }
 
 function fcStage(session) {
@@ -6135,7 +6172,7 @@ function flashcardHtml(session, question) {
   var backFace = '<div class="fc-face fc-back" aria-hidden="' + (back ? 'false' : 'true') + '">' +
     '<div class="fc-head"><p class="fc-kicker">' + esc(result ? ui('fcResultTitle') : ui('fcAnswer')) + '</p>' + listen + '</div>' +
     '<p class="fc-q fc-q-small">' + esc(t(question.prompt)) + '</p>' +
-    '<div class="fc-a-wrap" id="fc-a-wrap"><p class="fc-a" id="fc-a">' + fcReadWordsHtml(session, question, result) + '</p></div>' +
+    '<div class="fc-a-wrap" id="fc-a-wrap"><p class="fc-a" id="fc-a">' + fcReadWordsHtml(session, question, result) + '</p>' + (TVTExercise.isBrief(question) ? '' : fcOptionsBackHtml(question)) + '</div>' +
     (result ? '<p class="fc-status ' + (missed ? 'has-miss' : 'all-got') + '">' + esc(missed ? ui('fcMissed') : ui('fcAllGot')) + '</p>'
       : '<p class="fc-read" id="fc-read" role="status">' + esc(fcTxt('read')) + ' <b id="fc-read-n"></b></p>') +
     '</div>';
@@ -8057,6 +8094,25 @@ function hudArc(cx, cy, r, a0, a1) {
   return 'M ' + x1 + ' ' + y1 + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2;
 }
 
+/* The loading checklist always plays in full: its bars are paced by time (a cached model must not skip it),
+   then it holds on the finished ticks for a moment and fades into Subjects. */
+function gateMin() {
+  if (typeof window.__gateMin === 'number') return window.__gateMin;
+  return SH_REDUCED ? 1400 : 3600;
+}
+function gateElapsed() {
+  if (!state.gateT0) state.gateT0 = Date.now();
+  return Date.now() - state.gateT0;
+}
+function gatePaced(bars) {
+  var min = gateMin();
+  var c = min <= 0 ? 300 : Math.min(300, gateElapsed() / min * 300);
+  return { load: Math.min(bars.load, c), prep: Math.min(bars.prep, Math.max(0, c - 100)), open: Math.min(bars.open, Math.max(0, c - 200)) };
+}
+function gateDone() {
+  return !!(whisperLib() && whisperLib().isReady()) && gateElapsed() >= gateMin();
+}
+
 function stageFill(pct, ready) {
   var load = ready ? 100 : Math.max(0, Math.min(100, pct || 0));
   if (ready) return { load: 100, prep: 100, open: 100 };
@@ -8092,10 +8148,11 @@ function stageTag(id, label, fill) {
 }
 
 function gateHtml() {
-  var ready = !!(whisperLib() && whisperLib().isReady());
+  var realReady = !!(whisperLib() && whisperLib().isReady());
+  var ready = gateDone();
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
-  var pct = ready ? 100 : (bytes.pct || 0);
-  var bars = stageFill(pct, ready);
+  var pct = realReady ? 100 : (bytes.pct || 0);
+  var bars = gatePaced(stageFill(pct, realReady));
   var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   var lit = ringLit(overall);
   var segs = '';
@@ -8135,10 +8192,11 @@ function paintGate() {
   if (state.view !== 'gate') return;
   var gate = document.getElementById('gate');
   if (!gate) return;
-  var ready = !!(whisperLib() && whisperLib().isReady());
+  var realReady = !!(whisperLib() && whisperLib().isReady());
+  var ready = gateDone();
   var bytes = whisperLib() && whisperLib().bytes ? whisperLib().bytes() : { loaded: 0, total: 0, pct: 0 };
-  var pct = ready ? 100 : (bytes.pct || 0);
-  var bars = stageFill(pct, ready);
+  var pct = realReady ? 100 : (bytes.pct || 0);
+  var bars = gatePaced(stageFill(pct, realReady));
   var overall = Math.round((bars.load + bars.prep + bars.open) / 3);
   gate.classList.toggle('is-ready', ready);
   gate.classList.toggle('is-loading', !ready);
@@ -8192,11 +8250,17 @@ function playSuitUp() {
    (Chrome needs a tap before text to speech and the mic may run; the first tap on Subjects unlocks both). */
 function gateMaybeEnter() {
   if (state.view !== 'gate' || state.gateEntering) return;
-  if (!(whisperLib() && whisperLib().isReady())) return;
+  if (!gateDone()) return;
   state.gateEntering = true;
   state.greeted = true;
-  /* let the finished checklist show for a moment */
-  setTimeout(function () { if (state.view === 'gate') showSubjects(); }, 700);
+  /* hold on the finished ticks, then a short fade (instant when motion is reduced) into Subjects */
+  var hold = typeof window.__gateMin === 'number' && window.__gateMin <= 0 ? 0 : 700;
+  setTimeout(function () {
+    if (state.view !== 'gate') return;
+    var g = document.getElementById('gate');
+    if (g && !SH_REDUCED && hold) g.classList.add('is-leaving');
+    setTimeout(function () { if (state.view === 'gate') showSubjects(); }, g && !SH_REDUCED && hold ? 300 : 0);
+  }, hold);
 }
 
 /* the first tap on Subjects (a card, the mic or anywhere else): audio and the mic are allowed from now on */
@@ -8585,6 +8649,8 @@ function boot() {
       state.tipIndex = ((state.tipIndex || 0) + 1) % GATE_TIPS.length;
       paintGate();
     }, 5000);
+    state.gateT0 = Date.now();
+    state.gatePaint = setInterval(function () { if (state.view !== 'gate') { clearInterval(state.gatePaint); state.gatePaint = null; return; } paintGate(); }, 120);
     setTimeout(function () {
       state.allowTypingStart = true;
       paintGate();

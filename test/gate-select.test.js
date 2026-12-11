@@ -16,7 +16,8 @@ function body(name) {
 
 test('no Start gate: when loading is ready the app opens Subjects by itself, silently', function () {
   const gs = body('gateMaybeEnter');
-  assert.match(gs, /whisperLib\(\)\.isReady\(\)/);
+  assert.match(gs, /gateDone\(\)/);
+  assert.match(body('gateDone'), /whisperLib\(\)\.isReady\(\)/);
   assert.match(gs, /showSubjects\(\);/);
   assert.doesNotMatch(gs, /startLesson\(|speak|say\(/);
   assert.doesNotMatch(body('gateHtml'), /id="gate-start"/);
