@@ -4248,3 +4248,71 @@ html:not([data-theme="dark"]) .ux-chip-x:hover, html:not([data-theme="dark"]) .u
 .su-loading .su-label { color: #7A5C06; }
 html[data-theme="dark"] .su-loading .su-label { color: #ffc93c; }
 html[data-theme="dark"] .su-root .su-label { color: #ffc93c; }
+
+/* ===== build t: hands-free wake toggle, hint and woken orb ===== */
+.wake-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--q-line); background: var(--q-card); color: var(--q-ink); font: inherit; font-size: 0.8125rem; font-weight: 800; cursor: pointer; position: relative; }
+.wake-toggle svg { width: 18px; height: 18px; }
+.wake-toggle.is-on { background: var(--q-brand, var(--q-coral)); color: #FFFFFF; border-color: transparent; }
+html[data-theme="dark"] .wake-toggle.is-on { background: var(--q-mint); color: #1a1f22; }
+.wake-toggle:focus-visible { outline: 3px solid var(--q-yellow); outline-offset: 2px; }
+.wake-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #9aa3a8; }
+.wake-toggle.is-on .wake-dot { display: inline-block; background: #ffc93c; }
+.wake-toggle.is-armed .wake-dot { background: #7CF2B0; box-shadow: 0 0 0 3px rgba(124, 242, 176, 0.3); }
+html:not([data-theme="dark"]) .wake-toggle.is-armed .wake-dot { background: #B9F6D3; }
+.wake-hint { font-size: 0.8125rem; font-weight: 800; color: var(--q-ink-2); white-space: nowrap; }
+.ux-orb.is-woken .ux-mic { animation: wake-pop .7s ease-out 2; }
+.ux-orb.is-woken .ux-ring { border-color: var(--acc); }
+@keyframes wake-pop { 0% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--acc) 55%, transparent); } 60% { transform: scale(1.08); box-shadow: 0 0 0 18px color-mix(in srgb, var(--acc) 0%, transparent); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ux-orb.is-woken .ux-mic { animation: none; } }
+@media (max-width: 480px) { .wake-toggle span { display: none; } .wake-toggle { padding: 0 10px; } .wake-hint { font-size: 0.75rem; } }
+
+/* build t: tutor name under the mic orb */
+.avvai-name { margin: 4px 0 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; color: #4A5258; text-align: center; }
+html[data-theme="dark"] .avvai-name { color: #c9ced3; }
+@media (max-width: 480px) {
+  /* build t: when hands-free is on, the hint moves to its own line so the language switch stays on screen */
+  .ux-top { flex-wrap: wrap; }
+  .ux-top-r:has(.wake-toggle.is-on) { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+  .ux-top-r:has(.wake-toggle.is-on) .wake-hint { order: 5; flex-basis: 100%; text-align: right; }
+}
+/* build t: Avvai reply / floating hands-free pill on screens without the top-bar toggle */
+.avvai-reply { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); pointer-events: none; }
+.avvai-reply[hidden] { display: none; }
+.avvai-reply .wake-toggle, .avvai-reply .wake-hint { pointer-events: auto; }
+.avvai-reply .wake-hint { display: none; }
+.avvai-reply-t { pointer-events: none; background: #1A1F22; color: #F6F3EC; border-radius: 14px; padding: 8px 14px; font-size: 0.9rem; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+/* build u: Talk to Avvai (button + bottom sheet, 8px grid) */
+.talk-btn { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-height: 48px; padding: 0 24px; border-radius: 999px; border: 1px solid #E4DFD3; background: #FFFFFF; color: #1A1F22; font: inherit; font-weight: 800; cursor: pointer; }
+.talk-btn svg { width: 24px; height: 24px; color: #0F6E7A; }
+html[data-theme="dark"] .talk-btn { background: #2a2f33; border-color: #3a4046; color: #f3f5f6; }
+html[data-theme="dark"] .talk-btn svg { color: #7fd6e0; }
+.talk-btn:focus-visible, .talk-send:focus-visible, .talk-offer:focus-visible, .talk-close:focus-visible, #talk-input:focus-visible { outline: 3px solid #E0A100; outline-offset: 2px; }
+.avvai-talk { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 70; width: min(560px, 100vw); max-height: min(36vh, 288px); display: flex; flex-direction: column; background: #FFFFFF; color: #1A1F22; border: 1px solid #E4DFD3; border-bottom: 0; border-radius: 24px 24px 0 0; box-shadow: 0 -8px 32px rgba(26,31,34,.16); padding-bottom: env(safe-area-inset-bottom, 0px); overflow: hidden; }
+html[data-theme="dark"] .avvai-talk { background: #23282c; color: #f3f5f6; border-color: #3a4046; }
+.talk-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid #E4DFD3; flex: none; }
+html[data-theme="dark"] .talk-head { border-color: #3a4046; }
+.talk-head b { flex: 1; }
+.talk-level { font-size: 12px; font-weight: 800; color: #4A5258; }
+html[data-theme="dark"] .talk-level { color: #c9ced3; }
+.talk-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #F1ECE1; color: #1A1F22; font-size: 24px; line-height: 1; cursor: pointer; }
+html[data-theme="dark"] .talk-close { background: #2f353a; color: #f3f5f6; }
+.talk-lines { padding: 8px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 48px; }
+.talk-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; padding: 8px 16px; border-radius: 16px; max-width: 92%; }
+.talk-line b { font-size: 12px; color: #4A5258; }
+.talk-line.is-you { align-self: flex-end; background: #F1ECE1; }
+.talk-line.is-avvai { align-self: flex-start; background: #E3F1F2; }
+html[data-theme="dark"] .talk-line b { color: #c9ced3; }
+html[data-theme="dark"] .talk-line.is-you { background: #2f353a; }
+html[data-theme="dark"] .talk-line.is-avvai { background: #1f3a3d; }
+.talk-offer { border: 0; background: #0F6E7A; color: #FFFFFF; border-radius: 999px; min-height: 32px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.talk-form { display: flex; gap: 8px; padding: 8px 16px 0; flex: none; }
+#talk-input { flex: 1; min-width: 0; min-height: 40px; border: 1px solid #C9C3B4; border-radius: 12px; padding: 0 16px; font: inherit; background: #FFFFFF; color: #1A1F22; }
+html[data-theme="dark"] #talk-input { background: #1a1f22; color: #f3f5f6; border-color: #4a5258; }
+.talk-send { min-height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: #0F6E7A; color: #FFFFFF; font: inherit; font-weight: 800; cursor: pointer; }
+.talk-status { margin: 0; padding: 8px 16px; color: #4A5258; font-weight: 700; font-size: 14px; flex: none; }
+html[data-theme="dark"] .talk-status { color: #c9ced3; }
+/* the page makes room: the app shrinks to the space above the sheet and scrolls inside it, so the sheet never sits on the Talk button or the tiles */
+body.talk-open { align-items: flex-start; }
+body.talk-open .app-shell, body.talk-open .app-shell.fit-screen { max-height: calc(100dvh - var(--talk-h, 0px) - 16px); min-height: 0; overflow-y: auto; }
+body.talk-open .app-shell > .ux { min-height: 0; height: auto; overflow: visible; }
+@media (max-width: 480px) { .avvai-talk { width: 100vw; max-height: min(40vh, 320px); } }

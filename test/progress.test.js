@@ -21,7 +21,7 @@ test('matchProgress hears "my progress", "progress" and the Tamil word, and noth
 
 function seedFn() {
   window.__seed = function () {
-    const d = (n, h) => { if (!n) return new Date(Date.now() - (h || 0) * 60000).toISOString(); const x = new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate() - n, 12 - (h || 0), 0, 0).toISOString(); };
+    const d = (n, h) => { if (!n) return new Date(Date.now() - ((h || 0) + 1) * 1000).toISOString(); const x = new Date(); return new Date(x.getFullYear(), x.getMonth(), x.getDate() - n, 12 - (h || 0), 0, 0).toISOString(); };
     const A = [
       { at: d(0, 5), lessonId: 'c9-ss-sb-c3', answered: 25, correct: 20, total: 25, stars: 58 },
       { at: d(1), lessonId: 'c9-ss-l4', answered: 25, correct: 17, total: 25, stars: 44 },

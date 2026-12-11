@@ -11,7 +11,7 @@ for (const p of ['puppeteer-core', '/workspace/hackathon/mic-tap-check/node_modu
 const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find((f) => fs.existsSync(f));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const skip = !puppeteer || !chrome ? 'Chrome or puppeteer-core not available' : false;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 function serve() {
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
@@ -25,6 +25,7 @@ function serve() {
 function fakeSetup() {
   if (typeof window.__gateMin !== 'number' && !/[?&]paced=1/.test(location.search)) window.__gateMin = 0;
   window.__srs = [];
+  window.__brainOff = true; /* build u: no background model download unless a test asks (?brain=1) */
   class FakeSR {
     constructor() { this.lang = ''; window.__srs.push(this); this.running = false; }
     start() { this.running = true; setTimeout(() => { this.onstart && this.onstart(); }, 20); setTimeout(() => { this.onaudiostart && this.onaudiostart(); }, 120); }

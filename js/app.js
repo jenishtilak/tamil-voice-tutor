@@ -1326,7 +1326,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211s';
+    tag.src = 'js/whisper.js?v=vivamain-20261211u';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2715,6 +2715,7 @@ function startRecognizer(opts) {
   };
   var rowSeen = {};
   rec.onresult = function (event) {
+    if (wakeTap(event)) return; /* build t: hands-free commands ride on this same recogniser */
     if ((state.turnEpoch || 0) !== epoch) {
       noteStt('result ignored, new turn');
       return;
@@ -4429,6 +4430,7 @@ function spellListen() {
   var word = spellWord();
   sp.used = {};
   rec.onresult = function (event) {
+    if (wakeTap(event)) return; /* build t: hands-free commands ride on this same recogniser */
     if (gen !== state.spellGen || state.spell !== sp || spellWord() !== word) return;
     var heard = [];
     for (var i = event.resultIndex || 0; i < event.results.length; i++) {
@@ -5109,7 +5111,7 @@ function uxTopbar(back) {
     left += '<button type="button" class="ux-back ' + (back.cls || '') + '" data-action="' + esc(back.action) + '">' + icon('back') + '<span>' + esc(back.label) + '</span></button>';
   }
   return '<header class="ux-top"><div class="ux-top-l">' + left + '<span class="ux-brand">' + waveMarkSvg() + '<b>' + esc(uxTxt('brand')) + '</b></span></div>' +
-    '<div class="ux-top-r"><span id="ux-chip-slot">' + voiceChipHtml() + '</span>' + langSwitchHtml() + '</div></header>';
+    '<div class="ux-top-r"><span id="ux-chip-slot">' + voiceChipHtml() + '</span>' + (WAKE_VIEWS[state.view] ? wakeToggleHtml() : '') + langSwitchHtml() + '</div></header>';
 }
 
 /* the hero mic: an orb with a level ring and a small live waveform; the transcript line sits under it */
@@ -5119,6 +5121,7 @@ function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
   return '<div class="ux-voice"><div class="ux-orb" data-orb><span class="ux-ring r1" aria-hidden="true"></span><span class="ux-ring r2" aria-hidden="true"></span>' +
     '<button type="button" id="' + micId + '" class="ux-mic" data-action="' + action + '" aria-label="' + esc(ariaLabel) + '">' + icon('mic') + '</button></div>' +
     '<div class="ux-wave" aria-hidden="true">' + bars + '</div>' +
+    '<p class="avvai-name" aria-hidden="true">' + (state.lang === 'ta' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8' : 'Avvai') + '</p>' +
     '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div>';
 }
 
@@ -5343,6 +5346,7 @@ function parseUnitVoice(text, lessons) {
 }
 
 function voicePick() {
+  wakeStopRec(); /* build t: only one recogniser holds the mic at a time */
   if (state.view !== 'home') return;
   if (state.pickRec) { stopVoicePick(); setPickSay(uxSayLine(), ''); return; }
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5577,7 +5581,7 @@ function subjectsHtml() {
     '<div class="subj-grid">' + cards + '</div>' +
     progressEntryHtml('main') + continueHtml() +
     '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
-    '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button></div>' +
+    '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button>' + talkButtonHtml() + '</div>' +
     '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> \u00B7 <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
     '</div></div></section>';
 }
@@ -5806,6 +5810,7 @@ function showSubjects() {
 
 /* speak the question once (first visit), then listen; a miss gets one gentle re-prompt, then waits for a tap */
 function subjVoiceStart(speak) {
+  wakeStopRec(); /* build t: only one recogniser holds the mic at a time */
   subjStopVoice();
   var gen = state.subjGen;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -8775,6 +8780,754 @@ function viewHtml() {
   return homeHtml();
 }
 
+
+/* ==========================================================================
+   Build t: hands-free wake phrase ("Hey Guru" / "Hey Avvai" / "Hey Tutor"). Opt-in only (toggle or ?wake=1).
+   One recogniser at a time: wake listening runs only on Subjects and the lesson list, and only while the
+   screen's own tap-to-talk recogniser is not running. It never opens a microphone stream of its own.
+   ========================================================================== */
+var WAKE_VIEWS = { subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
+var wake = { on: false, rec: null, gen: 0, timer: 0, backoff: 400, armed: false, awaiting: false, awaitTimer: 0, lastWake: 0, paused: false };
+var WAKE_GREET = /^(hey|hi|hay|he|hello|ey|aye|ஹே|ஹாய்|ஹெ|ஏய்|வணக்கம்|vanakkam|vanakam|vanakam|vanakkam|wanakkam)$/i;
+var WAKE_NAME_AFTER_GREETING = /^(avvai|avai|avvaiyar|avaiyar|ovvai|owai|awai|avvay|a\s?why|a\s?way|ஔவை|ஔவையார்|அவ்வை|அவ்வையார்|அவை|guru|guro|gooroo|குரு|tutor|tuter|tooter|டியூட்டர்|ட்யூட்டர்|டூட்டர்|teacher|டீச்சர்|டீசர்)$/i;
+var WAKE_FILLER = /^(oh|o|uh|um|the|a|hey|ஓ|அ)$/i;
+
+function wakeNorm(text) {
+  return String(text || '').toLowerCase().replace(/[.,!?;:"“”'’]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/* returns null when there is no wake phrase, otherwise the words after it (may be '') */
+function wakeParse(text) {
+  var words = wakeNorm(text).split(' ').filter(Boolean);
+  for (var i = 0; i < words.length && i < 3; i++) {
+    if (!WAKE_GREET.test(words[i])) { if (i === 0) continue; break; }
+    var j = i + 1;
+    /* "ow wai" is two tokens */
+    if (j + 1 < words.length && /^a$/i.test(words[j]) && /^(why|way|wai|vai)$/i.test(words[j + 1])) return words.slice(j + 2).join(' ');
+    if (j + 1 < words.length && /^(ow|av)$/i.test(words[j]) && /^wai$/i.test(words[j + 1])) {
+      return words.slice(j + 2).join(' ');
+    }
+    if (j < words.length && WAKE_NAME_AFTER_GREETING.test(words[j])) return words.slice(j + 1).join(' ');
+    if (j + 1 < words.length && WAKE_FILLER.test(words[j]) && WAKE_NAME_AFTER_GREETING.test(words[j + 1])) return words.slice(j + 2).join(' ');
+    if (j < words.length) return null; /* greeting followed by something that is not a name */
+  }
+  return null;
+}
+function wakeWanted() {
+  return /(?:^|[?&])wake=1(?:&|$)/.test(location.search || '');
+}
+function wakeSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function wakeTxt(key) {
+  var en = { toggle: 'Hands-free', hint: 'Say \u201CHey Guru\u201D or \u201CHey Avvai\u201D', listening: 'Listening\u2026', on: 'Hands-free on', off: 'Hands-free off' };
+  var ta = { toggle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', hint: '\u201C\u0BB9\u0BC7 \u0B95\u0BC1\u0BB0\u0BC1\u201D \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u201C\u0BB9\u0BC7 \u0B85\u0BB5\u0BCD\u0BB5\u0BC8\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', listening: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0BAF\u0B95\u0BCD\u0B95\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
+  return (state.lang === 'en' ? en : ta)[key];
+}
+function wakeToggleHtml() {
+  if (!wakeSupported()) return '';
+  return '<button type="button" class="wake-toggle' + (wake.on ? ' is-on' : '') + '" id="wake-toggle" data-action="wake-toggle" aria-pressed="' + (wake.on ? 'true' : 'false') + '" title="' + esc(wakeTxt('toggle')) + '">' +
+    icon('headphones') + '<span>' + esc(wakeTxt('toggle')) + '</span><i class="wake-dot" aria-hidden="true"></i></button>' +
+    '<span class="wake-hint" id="wake-hint"' + (wake.on ? '' : ' hidden') + '>' + esc(wake.armed ? wakeTxt('listening') : wakeTxt('hint')) + '</span>';
+}
+function wakeSay(text, mode) {
+  if (state.view === 'subjects') setSubjSay(text, mode);
+  else if (state.view === 'home') setPickSay(text, mode);
+}
+function wakeChime() {
+  try {
+    var ctx = uiAudio();
+    if (!ctx || state.muted) return;
+    var t = ctx.currentTime;
+    [880, 1318.5].forEach(function (f, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.06, t + i * 0.09 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.22);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.25);
+    });
+  } catch (err) { /* no audio */ }
+}
+function wakePulse() {
+  var orbs = document.querySelectorAll('.ux-orb');
+  for (var i = 0; i < orbs.length; i++) { orbs[i].classList.add('is-woken'); }
+  orbPulse(0.9);
+  setTimeout(function () { var o = document.querySelectorAll('.ux-orb'); for (var k = 0; k < o.length; k++) o[k].classList.remove('is-woken'); }, 1400);
+}
+function wakeHintPaint() {
+  var h = document.getElementById('wake-hint');
+  if (h) h.textContent = wake.armed ? wakeTxt('listening') : wakeTxt('hint');
+  var b = document.getElementById('wake-toggle');
+  if (b) b.classList.toggle('is-armed', !!(wake.on && wake.rec));
+}
+function wakeBusyElsewhere() {
+  /* another recogniser owns the mic: tap-to-talk on this screen, the tutor, a game */
+  if (state.subjRec || state.pickRec || state.recRunning || state.holding || state.spellRec) return true;
+  if (state.tutorSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking)) return true;
+  if (document.querySelector('.su-root')) return true;
+  return false;
+}
+function wakeCanRun() {
+  return (wake.on || talk.open) && wakeSupported() && !!WAKE_VIEWS[state.view] && !state.loadError && !!state.content;
+}
+function wakeStopRec() {
+  wake.gen++;
+  if (wake.rec) { var r = wake.rec; wake.rec = null; try { r.onend = null; r.abort(); } catch (err) { /* ended */ } }
+  wakeHintPaint();
+}
+function wakeSchedule(ms) {
+  clearTimeout(wake.timer);
+  wake.timer = setTimeout(wakeSync, ms);
+}
+/* keep the wake recogniser in step with the screen */
+function wakeSync() {
+  if (!wakeCanRun()) { if (wake.rec) wakeStopRec(); wake.armed = false; return; }
+  if (wakeBusyElsewhere()) { if (wake.rec) wakeStopRec(); wakeSchedule(600); return; }
+  if (wake.rec) { wakeSchedule(600); return; } /* keep watching for tap-to-talk or TTS taking the mic */
+  wakeStart();
+}
+function wakeStart() {
+  var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec;
+  try { rec = new Ctor(); } catch (err) { return; }
+  var gen = ++wake.gen;
+  rec.lang = state.lang === 'en' ? 'en-IN' : 'ta-IN';
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;
+  rec.continuous = true;
+  var startedAt = Date.now();
+  rec.onresult = function (event) {
+    if (gen !== wake.gen) return;
+    var rows = [], final = false, i, j;
+    for (i = event.resultIndex || 0; i < event.results.length; i++) {
+      if (event.results[i].isFinal) final = true;
+      var alts = [];
+      for (j = 0; j < event.results[i].length; j++) alts.push(event.results[i][j].transcript);
+      rows.push(alts);
+    }
+    wakeHeard(rows, final);
+  };
+  rec.onerror = function (e) {
+    if (gen !== wake.gen) return;
+    var err = e && e.error;
+    if (err === 'not-allowed' || err === 'service-not-allowed') { wake.on = false; wakeStopRec(); render(); return; }
+  };
+  rec.onend = function () {
+    if (gen !== wake.gen) return;
+    wake.rec = null;
+    /* quick ends back off; a long healthy session restarts promptly */
+    wake.backoff = Date.now() - startedAt < 1500 ? Math.min(4000, wake.backoff * 2) : 400;
+    wakeSchedule(wake.backoff);
+    wakeHintPaint();
+  };
+  wake.rec = rec;
+  try { rec.start(); } catch (err) { wake.rec = null; wakeSchedule(1500); return; }
+  wakeHintPaint();
+}
+function wakeHeard(rows, final) {
+  var first = rows.length ? rows[0][0] : '';
+  if (talk.open && !wake.armed) {
+    var said = wakeStripLead(first);
+    if (!final) return;
+    if (said) { if (/^(close|stop talking|bye bye)\b|மூடு/.test(said.toLowerCase()) && said.split(' ').length <= 3) { talkClose(); return; } talkTurn(said); }
+    return;
+  }
+  if (wake.armed) {
+    /* waiting for the command after a bare wake phrase */
+    if (!final) { if (first) wakeSay('\u201C' + first + '\u201D', 'listen'); return; }
+    var cmd = wakeStripLead(first);
+    wake.armed = false;
+    clearTimeout(wake.awaitTimer);
+    wakeHintPaint();
+    if (cmd) wakeRunCommand(rows.map(function (r) { return wakeStripLead(r[0]); }));
+    else wakeIdle();
+    return;
+  }
+  var rest = null, k;
+  for (k = 0; k < rows.length && rest === null; k++) {
+    for (var a = 0; a < rows[k].length && rest === null; a++) rest = wakeParse(rows[k][a]);
+  }
+  if (rest === null) return; /* not woken: ignore silently */
+  var now = Date.now();
+  if (now - wake.lastWake < 1500) return; /* debounce */
+  wake.lastWake = now;
+  wakeChime();
+  wakePulse();
+  if (rest) {
+    if (!final) { wakeSay('\u201C' + rest + '\u201D', 'listen'); return; }
+    wakeRunCommand(rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
+    return;
+  }
+  if (!final) return; /* wait for the phrase to settle before arming */
+  wake.armed = true;
+  wakeSay(wakeTxt('listening'), 'listen');
+  wakeHintPaint();
+  clearTimeout(wake.awaitTimer);
+  wake.awaitTimer = setTimeout(function () { if (wake.armed) { wake.armed = false; wakeIdle(); wakeHintPaint(); } }, 8000);
+}
+function wakeStripLead(text) {
+  var p = wakeParse(text);
+  return p === null ? String(text || '').trim() : p;
+}
+function wakeIdle() {
+  if (state.view === 'subjects') setSubjSay(subjTxt('idle'), '');
+  else if (state.view === 'home') setPickSay(uxSayLine(), '');
+}
+function wakeRunCommand(texts) {
+  texts = texts.filter(function (t) { return t && t.trim(); });
+  if (!texts.length) { wakeIdle(); return; }
+  /* build t addition: voice navigation works from any screen */
+  var cmd = null, c;
+  for (c = 0; c < texts.length && !cmd; c++) cmd = wakeCmdParse(texts[c]);
+  var done = false;
+  if (cmd) {
+    try { done = wakeNavExec(cmd); } catch (err) { done = false; }
+  }
+  if (!done && (state.view === 'subjects' || state.view === 'home')) {
+    /* older subject / unit matching on the pick screens */
+    if (texts.some(matchProgress)) { showProgress(); done = true; }
+    else if (state.view === 'subjects') {
+      var allowed = subjOpenIds();
+      var hits = [];
+      for (var i = 0; i < texts.length && hits.length !== 1; i++) hits = matchSubjects(texts[i], allowed);
+      if (hits.length === 1) { chooseSubject(hits[0]); done = true; }
+    } else if (homePart()) {
+      var lessons = subjectLessons(homePart()), unitId = '';
+      for (var u = 0; u < texts.length && !unitId; u++) unitId = parseUnitVoice(texts[u], lessons);
+      if (unitId) { chooseLesson(unitId); done = true; }
+    }
+  }
+  wake.lastCmd = texts[0];
+  wake.lastOk = done;
+  if (!done && window.AvvaiBrain && !cmd && (AvvaiBrain.intentOf(texts[0]) || (AvvaiBrain.level1.state === 'ready' && texts[0].split(' ').length >= 2))) {
+    /* build u: not a navigation command, so Avvai answers it as conversation */
+    talkOpen(texts[0]);
+    done = true;
+  }
+  if (!done) wakeUnknown();
+  else { wakeReply.text = ''; wakeReplyPaint(); }
+  wakeHintPaint();
+}
+
+/* ==========================================================================
+   Build t (addition): after a wake phrase, the whole app is voice-navigable from any screen.
+   Commands are matched loosely in English, Tamil script and Tanglish, and reuse the app's own handlers.
+   ========================================================================== */
+var WAKE_ALL_VIEWS = { subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
+var wakeReply = { text: '', timer: 0 };
+
+function wakeCmdNorm(t) {
+  return String(t || '').toLowerCase().normalize('NFC').replace(/[.,!?;:"“”'’]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+/* returns { kind, ... } or null */
+function wakeCmdParse(text) {
+  var t = wakeCmdNorm(text);
+  if (!t) return null;
+  var has = function (re) { return re.test(t); };
+  if (has(/\b(stop|be quiet|quiet|silence|shut up|pause speaking)\b|நிறுத்து|அமைதி|போதும்|niruthu|niruttu|amaidhi|podhum/)) return { kind: 'stop' };
+  if (has(/\b(slower|slow down|slowly|slow)\b|மெதுவாக|மெதுவா|medhuva|medhuvaa|medhaga/)) return { kind: 'slower' };
+  if (has(/\b(read again|repeat|say again|say it again|read it again|once more|again please)\b|மீண்டும் படி|மறுபடி|மீண்டும் சொல்|திரும்ப|marubadi|meendum|thirumba/)) return { kind: 'repeat' };
+  if (has(/\b(english|inglish)\b|ஆங்கிலம்|ஆங்கிலத்தில்/) && !has(/\b(tamil|thamizh|tamizh)\b|தமிழ்/)) return { kind: 'lang', lang: 'en' };
+  if (has(/\b(tamil|thamizh|tamizh)\b|தமிழ்|தமிழில்|tamill?il/)) return { kind: 'lang', lang: 'ta' };
+  if (matchProgress(t) || has(/முன்னேற்றம்|என் முன்னேற்றம்/)) return { kind: 'progress' };
+  if (has(/\b(home|subjects|subject list|main menu|go home)\b|முகப்பு|பாடங்கள்|வீடு|mugappu|paadangal/)) return { kind: 'subjects' };
+  if (has(/^(go )?back\b|\bgo back\b|பின்னால்|பின் செல்|திரும்பு|திரும்பி|pinnadi|pinnal|thirumbi/)) return { kind: 'back' };
+  if (has(/\b(previous|prev|before|last one|go back one)\b|முந்தைய|முந்தையது|முன்னால்|mundhaiya|munthiya|munnadi/)) return { kind: 'prev' };
+  if (has(/\b(next|forward|skip|continue)\b|அடுத்த|அடுத்தது|அடுத்ததை|adhutha|adutha|aduthathu|adutha/)) return { kind: 'next' };
+  if (has(/\b(quiz|test me)\b|வினாடி வினா|தேர்வு|வினாடிவினா|vinadi vina|vinadivina/)) return { kind: 'quiz' };
+  if (has(/\b(game|play|blaster|shooter)\b|விளையாட்டு|விளையாட|vilaiyattu|vilayattu|vilaiyadu/)) return { kind: 'game' };
+  var subs = matchSubjects(t, null);
+  var startWord = /\b(start|begin|practi[cs]e|study)\b|தொடங்கு|ஆரம்பி|பயிற்சி|thodangu|aarambi|payirchi/.test(t);
+  if (startWord && !/\b(unit|lesson|chapter)\b/.test(t)) return { kind: 'start' };
+  var unitWord = /\b(unit|lesson|chapter|alagu|paadam|padam)\b|அலகு|பாடம்/.test(t);
+  if (subs.length === 1 && !unitWord) return { kind: 'subject', id: subs[0] };
+  if (unitWord || /\d/.test(t) || subs.length === 0) {
+    return { kind: 'unit', subject: subs.length === 1 ? subs[0] : '', text: t };
+  }
+  if (subs.length === 1) return { kind: 'subject', id: subs[0] };
+
+  return null;
+}
+
+function wakeGameOk() {
+  var b = currentBundle();
+  return !!(b && b.lesson && (b.lesson.questions || []).some(function (q) { return TVTExercise.gameOk(q); }));
+}
+function wakeNavLessonId() {
+  if (state.view === 'tutor' && state.tutor) return state.tutor.lessonId;
+  if (state.view === 'quiz' && state.quiz) return state.quiz.lessonId || state.lessonId;
+  if (state.view === 'blaster' && state.blaster) return state.blaster.lessonId || state.lessonId;
+  return state.lessonId;
+}
+function wakeNavPart() {
+  var id = wakeNavLessonId();
+  var loc = id ? locateLesson(id) : null;
+  if (loc && loc.lesson && loc.lesson.part) return loc.lesson.part;
+  return homePart();
+}
+function wakeOpenLesson(id) {
+  var loc = locateLesson(id);
+  if (!loc) return false;
+  if (loc.lesson.part) state.part = loc.lesson.part;
+  state.view = 'home';
+  chooseLesson(id);
+  if (state.view === 'home') openLessonPage();
+  return true;
+}
+function wakeClick(sel) {
+  var el = document.querySelector(sel);
+  if (!el || el.disabled) return false;
+  el.click();
+  return true;
+}
+function wakeSpeakLine(en, ta) {
+  wakeReply.text = state.lang === 'en' ? en : ta;
+  wakeReplyPaint();
+  clearTimeout(wakeReply.timer);
+  wakeReply.timer = setTimeout(function () { wakeReply.text = ''; wakeReplyPaint(); }, 6000);
+  wakeStopRec();
+  state.tutorSpeaking = true;
+  var done = function () { state.tutorSpeaking = false; wakeSchedule(400); };
+  var p;
+  try { p = TVTSpeech.speak({ ta: ta, en: en, lang: state.lang, rate: state.lang === 'ta' ? 0.9 : 0.95 }); } catch (err) { p = null; }
+  if (p && p.then) p.then(done, done); else done();
+}
+function wakeReplyPaint() {
+  var el = document.getElementById('avvai-reply');
+  if (!wake.on || !wakeSupported() || !state.content) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'avvai-reply';
+    el.className = 'avvai-reply';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  var toggle = document.getElementById('wake-toggle');
+  var msg = wakeReply.text || '';
+  el.innerHTML = (!toggle ? wakeToggleHtml() : '') + (msg ? '<span class="avvai-reply-t">' + esc(msg) + '</span>' : '');
+  el.hidden = !el.innerHTML;
+}
+function wakeUnknown() {
+  wakeSpeakLine('Sorry, say it again \u2014 like \u201Copen Civics\u201D.', '\u0BAE\u0BA9\u0BCD\u0BA9\u0BBF\u0B95\u0BCD\u0B95\u0BB5\u0BC1\u0BAE\u0BCD, \u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u2014 \u0B89\u0BA4\u0BBE\u0BB0\u0BA3\u0BAE\u0BBE\u0B95 \u201C\u0B95\u0BC1\u0B9F\u0BBF\u0BAE\u0BC8\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD \u0BA4\u0BBF\u0BB1\u201D.');
+}
+function wakeNavExec(cmd) {
+  var v = state.view, ok = false, part, lessons, id;
+  if (!cmd) return false;
+  switch (cmd.kind) {
+    case 'stop':
+      try { TVTSpeech.cancel(); } catch (err) { /* none */ }
+      state.speakGen = (state.speakGen || 0) + 1;
+      state.tutorSpeaking = false;
+      wakeReply.text = ''; wakeReplyPaint();
+      return true;
+    case 'lang':
+      if (state.lang === cmd.lang) return true;
+      setLang(cmd.lang);
+      return true;
+    case 'progress':
+      showProgress(); return true;
+    case 'subjects':
+      showSubjects(); return true;
+    case 'back':
+      if (v === 'subjects') return true;
+      navBack(); return true;
+    case 'subject':
+      if (!subjectLessons(cmd.id).length) return false;
+      chooseSubject(cmd.id); return true;
+    case 'unit':
+      part = cmd.subject || wakeNavPart();
+      if (part) {
+        lessons = subjectLessons(part);
+        id = parseUnitVoice(cmd.text, lessons);
+        if (id) return wakeOpenLesson(id);
+        if (cmd.subject) { chooseSubject(cmd.subject); return true; }
+      } else {
+        /* no subject in view: search every subject's units by title words */
+        var found = [];
+        SUBJECTS.forEach(function (s) { var h = parseUnitVoice(cmd.text, subjectLessons(s.id)); if (h) found.push(h); });
+        if (found.length === 1) return wakeOpenLesson(found[0]);
+      }
+      return false;
+    case 'next':
+    case 'prev':
+      var d = cmd.kind === 'next' ? 1 : -1;
+      if (v === 'tutor' && state.tutor) {
+        if (fcLive() && document.querySelector(d > 0 ? '[data-action="fc-nextcard"]' : '[data-action="fc-prev"]')) { fcGoCard(d); return true; }
+        if (d > 0) { onNext(); return true; }
+        if (state.tutor.index > 0) { fcStep(-1); return true; }
+        return false;
+      }
+      if (v === 'lesson') {
+        var loc = locateLesson(state.lessonId);
+        if (!loc) return false;
+        var secs = ['all'].concat(lessonSections(loc.lesson).map(function (x) { return x.type; }));
+        var i = secs.indexOf(state.section || 'all');
+        var j = i + d;
+        if (j < 0 || j >= secs.length) return false;
+        state.section = secs[j]; render(); return true;
+      }
+      if (v === 'home') {
+        var list = unitsSorted(subjectLessons(homePart() || state.part));
+        var k = list.map(function (l) { return l.id; }).indexOf(state.lessonId);
+        var m = k + d;
+        if (m < 0 || m >= list.length) return false;
+        state.lessonId = list[m].id; render(); return true;
+      }
+      return false;
+    case 'start':
+      if (v === 'lesson') { if (!wakeClick('.ux-start')) startSection(state.section || 'all'); return true; }
+      if (v === 'home' && homePart() && state.lessonId) { if (lessonHasSections(locateLesson(state.lessonId).lesson)) { openLessonPage(); return true; } startLesson(); return true; }
+      if (v === 'home' && state.lessonId) { startLesson(); return true; }
+      return false;
+    case 'quiz':
+      if ((v === 'lesson' || v === 'home') && state.lessonId && currentBundle() && currentBundle().lesson) {
+        if (!wakeGameOk()) return false;
+        if (v === 'home') { state.view = 'lesson'; }
+        startQuiz(); return state.view === 'quiz';
+      }
+      return false;
+    case 'game':
+      if ((v === 'lesson' || v === 'home') && state.lessonId) {
+        if (!wakeGameOk()) return false;
+        startBlaster(state.lessonId); return state.view === 'blaster';
+      }
+      return false;
+    case 'slower':
+      if (v === 'spell') { spellSayWord(0.5); return true; }
+      if (activeQuestion()) { speakQuestion(activeQuestion(), { rate: 0.7 }); return true; }
+      return false;
+    case 'repeat':
+      if (v === 'spell') { spellSayWord(0.85); return true; }
+      if (v === 'recap') { playSummary(); return true; }
+      if (v === 'tutor' && activeQuestion() && document.querySelector('[data-action="fc-listen"]')) { fcListenAloud(state.tutor, activeQuestion()); return true; }
+      if (activeQuestion()) { speakQuestion(activeQuestion()); return true; }
+      return false;
+  }
+  return ok;
+}
+
+
+/* build t: on screens where the lesson's own recogniser holds the mic, wake listening rides on it.
+   Rows are grouped into utterances (a new utterance starts after a final row). Only an utterance that
+   begins with the wake phrase is treated as a command; everything else goes to the screen as before. */
+var wakeTapState = { rec: null, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 };
+function wakeTap(event) {
+  if (!(wake.on || talk.open) || !wakeSupported()) return false;
+  if (talk.open) {
+    try {
+      var last = event.results[event.results.length - 1];
+      if (last && last.isFinal && last[0] && last[0].transcript) {
+        var key = event.results.length + '|' + last[0].transcript;
+        if (talk.lastTap !== key) { talk.lastTap = key; talkTurn(wakeStripLead(last[0].transcript)); }
+      }
+      return true;
+    } catch (err) { return true; }
+  }
+  try {
+    if (wakeTapState.rec !== event.target && event.target) { wakeTapState = { rec: event.target, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; }
+    var groups = {}, order = [], consumedNow = false;
+    for (var i = 0; i < event.results.length; i++) {
+      if (!wakeTapState.inUtt) { wakeTapState.utt++; wakeTapState.inUtt = true; }
+      var u = wakeTapState.utt;
+      if (event.results[i].isFinal) wakeTapState.inUtt = false;
+      if (wakeTapState.consumed[u]) { consumedNow = true; continue; }
+      if (wakeTapState.done[i]) continue;
+      if (!groups[u]) { groups[u] = { rows: [], final: false, idx: [] }; order.push(u); }
+      var alts = [];
+      for (var j = 0; j < event.results[i].length; j++) alts.push(event.results[i][j].transcript);
+      groups[u].rows.push(alts);
+      groups[u].idx.push(i);
+      if (event.results[i].isFinal) groups[u].final = true;
+    }
+    order.forEach(function (u) {
+      var g = groups[u];
+      if (wake.armed && wakeTapState.armedUtt !== u) {
+        /* the command after a bare wake phrase */
+        wakeTapState.consumed[u] = true; consumedNow = true;
+        if (!g.final) { if (g.rows[0][0]) wakeReplyShow('\u201C' + g.rows[0][0] + '\u201D'); return; }
+        wake.armed = false; clearTimeout(wake.awaitTimer);
+        var cmd = wakeStripLead(g.rows[0][0]);
+        if (cmd) wakeRunCommand(g.rows.map(function (r) { return wakeStripLead(r[0]); })); else wakeIdle();
+        wakeHintPaint();
+        return;
+      }
+      var rest = null;
+      for (var k = 0; k < g.rows.length && rest === null; k++) for (var a = 0; a < g.rows[k].length && rest === null; a++) rest = wakeParse(g.rows[k][a]);
+      if (rest === null) {
+        if (g.final) g.idx.forEach(function (x) { wakeTapState.done[x] = true; });
+        return;
+      }
+      wakeTapState.consumed[u] = true; consumedNow = true;
+      var now = Date.now();
+      if (now - wake.lastWake < 1500 && !rest) return;
+      wake.lastWake = now;
+      wakeChime();
+      if (rest) {
+        if (!g.final) { wakeReplyShow('\u201C' + rest + '\u201D'); return; }
+        wakeRunCommand(g.rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
+        return;
+      }
+      if (!g.final) return;
+      wake.armed = true;
+      wakeTapState.armedUtt = u;
+      wakeReplyShow(wakeTxt('listening'));
+      wakeHintPaint();
+      clearTimeout(wake.awaitTimer);
+      wake.awaitTimer = setTimeout(function () { if (wake.armed) { wake.armed = false; wakeIdle(); wakeHintPaint(); wakeReplyShow(''); } }, 8000);
+    });
+    return consumedNow;
+  } catch (err) { return false; }
+}
+function wakeReplyShow(text) {
+  wakeReply.text = text || '';
+  wakeReplyPaint();
+  clearTimeout(wakeReply.timer);
+  if (text) wakeReply.timer = setTimeout(function () { wakeReply.text = ''; wakeReplyPaint(); }, 6000);
+}
+
+
+/* ==========================================================================
+   Build u: Talk to Avvai. A bottom sheet opened by the "Talk to Avvai" button, or by a wake phrase whose words
+   are not a navigation command. Avvai answers with the on-device brain (Level 0 at once, Level 1 once loaded).
+   It listens on the one Web Speech recogniser the wake code already manages, never a second microphone, and it
+   never changes the Hands-free setting. Typing in the sheet works too, so it is never stuck.
+   ========================================================================== */
+var talk = { open: false, busy: false, gen: 0, lines: [], pending: null, passages: null, last: null, lastTap: '' };
+var brainAuto = { scheduled: false, started: false, pre: null };
+
+function talkMs() { return window.__talkMs || 6000; }
+function talkPassages() {
+  if (!talk.passages && window.AvvaiBrain && state.content) talk.passages = AvvaiBrain.buildPassages(state.content);
+  return talk.passages || [];
+}
+function talkTxt(k) {
+  var en = { title: 'Talk to Avvai', btn: 'Talk to Avvai', ph: 'Or type here, like \u201Ctell me a fact\u201D', send: 'Send', listening: 'Listening\u2026', thinking: 'Thinking\u2026', typeOnly: 'Type your question below.', close: 'Close', you: 'You',
+    openLesson: 'Open lesson', quizGo: 'Start quiz', progGo: 'Open My progress', another: 'Another fact', openSubj: 'Open {s}', hello: 'Hi, I am Avvai! Ask me anything, or say \u201Ctell me a fact\u201D.' };
+  var ta = { title: '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8\u0BAF\u0BBF\u0B9F\u0BAE\u0BCD \u0BAA\u0BC7\u0B9A\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', btn: '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8\u0BAF\u0BBF\u0B9F\u0BAE\u0BCD \u0BAA\u0BC7\u0B9A\u0BC1', ph: '\u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u0B87\u0B99\u0BCD\u0B95\u0BC7 \u0B9F\u0BC8\u0BAA\u0BCD \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', send: '\u0B85\u0BA9\u0BC1\u0BAA\u0BCD\u0BAA\u0BC1', listening: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', thinking: '\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', typeOnly: '\u0B95\u0BC0\u0BB4\u0BC7 \u0B9F\u0BC8\u0BAA\u0BCD \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.', close: '\u0BAE\u0BC2\u0B9F\u0BC1', you: '\u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BCD',
+    openLesson: '\u0BAA\u0BBE\u0B9F\u0BA4\u0BCD\u0BA4\u0BC8\u0BA4\u0BCD \u0BA4\u0BBF\u0BB1', quizGo: '\u0BB5\u0BBF\u0BA9\u0BBE\u0B9F\u0BBF \u0BB5\u0BBF\u0BA9\u0BBE \u0BA4\u0BCA\u0B9F\u0B99\u0BCD\u0B95\u0BC1', progGo: '\u0B8E\u0BA9\u0BCD \u0BAE\u0BC1\u0BA9\u0BCD\u0BA9\u0BC7\u0BB1\u0BCD\u0BB1\u0BAE\u0BCD', another: '\u0B87\u0BA9\u0BCD\u0BA9\u0BCA\u0BB0\u0BC1 \u0BA4\u0B95\u0BB5\u0BB2\u0BCD', openSubj: '{s} \u0BA4\u0BBF\u0BB1', hello: '\u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD, \u0BA8\u0BBE\u0BA9\u0BCD \u0B94\u0BB5\u0BCD\u0BB5\u0BC8! \u0B8E\u0BA4\u0BC8 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BBE\u0BA9\u0BBE\u0BB2\u0BC1\u0BAE\u0BCD \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.' };
+  return (state.lang === 'en' ? en : ta)[k];
+}
+function talkLangTxt(k, lang) { var was = state.lang; state.lang = lang; try { return talkTxt(k); } finally { state.lang = was; } }
+function talkButtonHtml() {
+  if (!window.AvvaiBrain) return '';
+  return '<button type="button" class="subj-other talk-btn" id="talk-btn" data-action="talk-avvai">' + icon('message-square-text') + '<span>' + esc(talkTxt('btn')) + '</span></button>';
+}
+function talkOfferLabel(o, lang) {
+  if (!o) return '';
+  if (o.kind === 'subject') return talkLangTxt('openSubj', lang).replace('{s}', lang === 'ta' ? ((SUBJECTS.filter(function (x) { return x.id === o.subject; })[0] || {}).ta || o.subject) : o.subject);
+  if (o.kind === 'quiz') return talkLangTxt('quizGo', lang);
+  if (o.kind === 'progress') return talkLangTxt('progGo', lang);
+  if (o.kind === 'fact') return talkLangTxt('another', lang);
+  return talkLangTxt('openLesson', lang);
+}
+function talkPaint() {
+  var el = document.getElementById('avvai-talk');
+  if (!talk.open) {
+    if (el) el.remove();
+    document.body.classList.remove('talk-open');
+    document.body.style.removeProperty('--talk-h');
+    return;
+  }
+  var fresh = !el;
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'avvai-talk';
+    el.className = 'avvai-talk';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', talkTxt('title'));
+    document.body.appendChild(el);
+  }
+  var level = window.AvvaiBrain ? AvvaiBrain.level1.state : 'idle';
+  var lines = talk.lines.slice(-6).map(function (l) {
+    var offer = l.offer ? ' <button type="button" class="talk-offer" data-talk-offer="1">' + esc(talkOfferLabel(l.offer, l.lang || state.lang)) + '</button>' : '';
+    return '<div class="talk-line ' + (l.who === 'you' ? 'is-you' : 'is-avvai') + '"><b>' + esc(l.who === 'you' ? talkTxt('you') : 'Avvai') + '</b><span>' + esc(l.text) + '</span>' + offer + '</div>';
+  }).join('');
+  var input = el.querySelector('#talk-input');
+  var typed = input ? input.value : '';
+  var status = talk.busy ? talkTxt('thinking') : (wakeSupported() ? talkTxt('listening') : talkTxt('typeOnly'));
+  el.innerHTML = '<div class="talk-head"><b>' + esc(talkTxt('title')) + '</b><span class="talk-level" data-level="' + esc(level) + '">' + (level === 'ready' ? 'Level 1' : 'Level 0') + '</span>' +
+    '<button type="button" class="talk-close" data-talk-close="1" aria-label="' + esc(talkTxt('close')) + '">\u00D7</button></div>' +
+    '<div class="talk-lines" id="talk-lines">' + lines + '</div>' +
+    '<form class="talk-form" id="talk-form"><input id="talk-input" type="text" autocomplete="off" enterkeyhint="send" placeholder="' + esc(talkTxt('ph')) + '" aria-label="' + esc(talkTxt('ph')) + '"><button type="submit" class="talk-send">' + esc(talkTxt('send')) + '</button></form>' +
+    '<p class="talk-status" role="status" aria-live="polite">' + esc(status) + '</p>';
+  var again = el.querySelector('#talk-input');
+  if (again && typed) again.value = typed;
+  if (again && fresh && !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) { try { again.focus({ preventScroll: true }); } catch (err) { /* old */ } }
+  var box = document.getElementById('talk-lines');
+  if (box) box.scrollTop = box.scrollHeight;
+  document.body.classList.add('talk-open');
+  document.body.style.setProperty('--talk-h', el.offsetHeight + 'px');
+}
+/* Level 1 loads quietly in the background: only once the core is ready, the screen is past the loading gate, the student is
+   not speaking or being listened to, and a few idle seconds have passed. ?brain=0 keeps it off. */
+function brainWanted() {
+  if (!window.AvvaiBrain) return false;
+  var q = location.search || '';
+  if (/(?:^|[?&])brain=0(?:&|$)/.test(q)) return false;
+  if (window.__brainOff && !/(?:^|[?&])brain=1(?:&|$)/.test(q)) return false;
+  try { if (navigator.connection && navigator.connection.saveData) return false; } catch (err) { /* none */ }
+  return true;
+}
+function brainAutoCheck() {
+  if (brainAuto.scheduled || brainAuto.started || !brainWanted()) return;
+  if (!state.content || state.view === 'gate' || state.loadError) return;
+  brainAuto.scheduled = true;
+  var go = function () {
+    brainAuto.scheduled = false;
+    if (brainAuto.started) return;
+    if (state.holding || state.recRunning || state.tutorSpeaking || state.subjRec || state.pickRec || state.view === 'gate') { setTimeout(function () { brainAutoCheck(); }, 3000); return; }
+    talkStartBrain();
+  };
+  setTimeout(function () {
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 8000 }); else go();
+  }, window.__brainDelay != null ? window.__brainDelay : 6000);
+}
+function talkStartBrain() {
+  if (!brainWanted() || brainAuto.started) return;
+  brainAuto.started = true;
+  var B = AvvaiBrain;
+  var mock = window.__avvaiTransformers || null;
+  var t0 = Date.now();
+  var opts = mock ? { transformers: mock, modelBase: '', modelId: 'mock' } : {
+    libUrl: new URL('vendor/avvai/transformers.min.js', location.href).href, modelBase: new URL('vendor/avvai/', location.href).href,
+    wasmBase: new URL('vendor/avvai/wasm/', location.href).href, modelId: 'model' };
+  var pre = mock ? Promise.resolve(null) : fetch('data/avvai-embeddings.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  B.loadLevel1(opts).then(function () {
+    if (B.level1.state !== 'ready') return null;
+    return pre.then(function (p) { return B.prepare(talkPassages(), p); });
+  }).then(function () { B.level1.readyMs = Date.now() - t0; if (talk.open) talkPaint(); }, function (e) { B.level1.state = 'failed'; B.level1.error = String(e); });
+}
+function talkOpen(firstText) {
+  talk.open = true;
+  talk.busy = false;
+  if (!talk.lines.length) talk.lines.push({ who: 'avvai', text: talkTxt('hello'), lang: state.lang });
+  talkPaint();
+  talkStartBrain();
+  wakeSync();
+  if (firstText) talkTurn(firstText);
+}
+function talkClose() {
+  talk.open = false;
+  talk.gen++;
+  talk.busy = false;
+  talk.pending = null;
+  talkPaint();
+  wakeSync();
+}
+function talkSpeak(reply) {
+  var lang = reply.lang === 'ta' ? 'ta' : 'en';
+  wakeStopRec();
+  state.tutorSpeaking = true;
+  var gen = talk.gen;
+  var done = function () { state.tutorSpeaking = false; if (gen === talk.gen) { talk.busy = false; talkPaint(); } wakeSchedule(400); };
+  var p;
+  try { p = TVTSpeech.speak({ ta: reply.ta, en: reply.en, lang: lang, rate: 0.95 }); } catch (err) { p = null; }
+  if (p && p.then) p.then(done, done); else done();
+}
+function talkFindQuizLesson() {
+  var ok = function (id) { var b = id && locateLesson(id); return !!(b && (b.lesson.questions || []).some(function (q) { return TVTExercise.gameOk(q); })); };
+  if (ok(state.lessonId)) return state.lessonId;
+  var part = homePart();
+  var list = part ? subjectLessons(part) : [];
+  for (var i = 0; i < list.length; i++) if (ok(list[i].id)) return list[i].id;
+  for (var s = 0; s < SUBJECTS.length; s++) { var l2 = subjectLessons(SUBJECTS[s].id); for (var j = 0; j < l2.length; j++) if (ok(l2[j].id)) return l2[j].id; }
+  return '';
+}
+function talkRunOffer(o) {
+  if (!o) return;
+  talkClose();
+  if (o.kind === 'subject') { if (subjectLessons(o.subject).length) chooseSubject(o.subject); return; }
+  if (o.kind === 'progress') { showProgress(); return; }
+  if (o.kind === 'lesson') { if (o.lessonId && locateLesson(o.lessonId)) wakeOpenLesson(o.lessonId); else if (state.lessonId) wakeOpenLesson(state.lessonId); return; }
+  if (o.kind === 'quiz') {
+    var id = talkFindQuizLesson();
+    if (!id) return;
+    var loc = locateLesson(id);
+    if (loc && loc.lesson.part) state.part = loc.lesson.part;
+    state.lessonId = id;
+    state.view = 'lesson';
+    startQuiz();
+  }
+}
+function talkTurn(text) {
+  text = String(text || '').trim();
+  if (!text || !window.AvvaiBrain) return;
+  talk.lines.forEach(function (l) { delete l.offer; }); /* only the newest offer stays clickable */
+  talk.lines.push({ who: 'you', text: text });
+  /* "yes" to the last offer does it */
+  if (talk.pending && AvvaiBrain.isYes(text)) { var o = talk.pending; talk.pending = null; if (o.kind !== 'fact') { talkPaint(); talkRunOffer(o); return; } text = 'tell me a fact'; }
+  talk.busy = true;
+  talk.pending = null;
+  talkPaint();
+  var gen = ++talk.gen;
+  var fallback = setTimeout(function () {
+    if (gen !== talk.gen || !talk.busy) return;
+    talk.gen++;
+    var r = AvvaiBrain.replyFor('later', TAMIL_RE.test(text) ? 'ta' : 'en');
+    talk.lines.push({ who: 'avvai', text: r[r.lang], lang: r.lang });
+    talk.last = { intent: 'timeout', reply: r };
+    talkSpeak(r);
+    talkPaint();
+  }, talkMs());
+  var run;
+  try { run = AvvaiBrain.respond(text, { lang: state.lang, passages: talkPassages() }); } catch (err) { run = Promise.reject(err); }
+  Promise.resolve(run).then(function (res) {
+    clearTimeout(fallback);
+    if (gen !== talk.gen) return;
+    talk.last = res;
+    var offer = null;
+    if (res.intent === 'open' && res.subject) offer = { kind: 'subject', subject: res.subject };
+    else if (res.intent === 'quiz') offer = { kind: 'quiz' };
+    else if (res.intent === 'progress') offer = { kind: 'progress' };
+    else if (res.intent === 'fact') offer = { kind: 'fact' };
+    else if (res.intent === 'answer') offer = { kind: 'lesson', lessonId: res.lessonId };
+    else if ((res.intent === 'unsure' || res.intent === 'confused') && state.lessonId) offer = { kind: 'lesson', lessonId: state.lessonId };
+    talk.pending = offer;
+    talk.lines.push({ who: 'avvai', text: res.reply[res.reply.lang], lang: res.reply.lang, offer: offer });
+    talkSpeak(res.reply);
+    talkPaint();
+    if (res.intent === 'bye') setTimeout(function () { if (gen === talk.gen) talkClose(); }, 4000);
+  }, function () {
+    clearTimeout(fallback);
+    if (gen !== talk.gen) return;
+    var r = AvvaiBrain.replyFor('later', TAMIL_RE.test(text) ? 'ta' : 'en');
+    talk.lines.push({ who: 'avvai', text: r[r.lang], lang: r.lang });
+    talk.last = { intent: 'error', reply: r };
+    talkSpeak(r);
+    talkPaint();
+  });
+}
+var TAMIL_RE = /[\u0B80-\u0BFF]/;
+document.addEventListener('click', function (event) {
+  var t = event.target.closest && event.target.closest('#avvai-talk [data-talk-close], #avvai-talk [data-talk-offer]');
+  if (!t) return;
+  event.preventDefault();
+  if (t.hasAttribute('data-talk-close')) { talkClose(); return; }
+  var line = t.closest('.talk-line');
+  var idx = line ? Array.prototype.indexOf.call(line.parentNode.children, line) : -1;
+  var shown = talk.lines.slice(-6);
+  var o = idx >= 0 && shown[idx] ? shown[idx].offer : null;
+  if (o && o.kind === 'fact') { talkTurn('tell me a fact'); return; }
+  talkRunOffer(o);
+});
+document.addEventListener('submit', function (event) {
+  if (!event.target || event.target.id !== 'talk-form') return;
+  event.preventDefault();
+  var input = event.target.querySelector('#talk-input');
+  var v = input ? input.value : '';
+  if (input) input.value = '';
+  talkTurn(v);
+});
+
+function wakeSet(on) {
+  wake.on = !!on;
+  wake.armed = false;
+  if (!wake.on) wakeStopRec();
+  try { localStorage.setItem('tvt-wake', wake.on ? '1' : '0'); } catch (err) { /* private mode */ }
+  render();
+  wakeSync();
+}
+
 function render() {
   if (state.view !== 'spell' && state.spellRec) spellStop();
   if (state.view !== 'subjects' && (state.subjRec || state.subjGen)) { if (state.subjRec) subjStopVoice(); }
@@ -8801,6 +9554,9 @@ function render() {
     }
     bind();
     afterRender();
+    if (!wake.watch) wake.watch = setInterval(wakeSync, 500);
+    wakeReplyPaint();
+    brainAutoCheck();
   } catch (err) {
     root.textContent = 'Something went wrong. ' + (err && err.message ? err.message : '');
     console.error(err);
@@ -8880,7 +9636,7 @@ function onClick(event) {
   var el = event.target.closest('[data-action]');
   if (state.view === 'subjects' && !state.gesture) {
     var first = el && el.getAttribute('data-action');
-    if (first !== 'lang' && first !== 'subj-type') {
+    if (first !== 'lang' && first !== 'subj-type' && first !== 'wake-toggle' && first !== 'talk-avvai' && !talk.open) {
       unlockVoice();
       /* a tap anywhere on the screen (not a card) wakes the voice: heading spoken once, then the mic */
       if (first !== 'choose-subject' && first !== 'subj-other') { subjVoiceStart(!state.subjAsked); if (first === 'subj-mic') return; }
@@ -8908,8 +9664,10 @@ function onClick(event) {
   if (action === 'spell-again') { startSpell(); return; }
   if (action === 'spell-mic') { if (state.spellRec) { spellStop(); spellPaint(); } else { state.spellGen = (state.spellGen || 0) + 1; spellListen(); } return; }
   if (action === 'choose-subject') { chooseSubject(el.getAttribute('data-part')); return; }
+  if (action === 'wake-toggle') { wakeSet(!wake.on); return; }
   if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
   if (action === 'subj-type') { subjType(); return; }
+  if (action === 'talk-avvai') { talkOpen(); return; }
   if (action === 'open-progress') { showProgress(); return; }
   if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
   if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }
@@ -8987,6 +9745,10 @@ function playAgain() {
 function bind() {
   var root = document.getElementById('app');
   root.onclick = onClick;
+  document.addEventListener('click', function (event) {
+    var t = event.target.closest && event.target.closest('#avvai-reply [data-action="wake-toggle"]');
+    if (t) { event.preventDefault(); wakeSet(!wake.on); }
+  });
   var mic = document.getElementById('mic-btn');
   if (mic) {
     mic.addEventListener('pointerup', onMicPointerUp);
@@ -9095,6 +9857,8 @@ function boot() {
     state.part = state.progress.lastSelection.part || null;
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
+  /* build t: hands-free wake is opt-in; ?wake=1 starts it on for the demo */
+  try { wake.on = wakeWanted() || localStorage.getItem('tvt-wake') === '1'; } catch (err) { wake.on = wakeWanted(); }
   state.showAll = state.debug || /(?:^|[?&])all=1(?:&|$)/.test(location.search);
   state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
   if (!state.forceWhisper) {

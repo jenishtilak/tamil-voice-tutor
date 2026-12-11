@@ -68,3 +68,11 @@ The dark charcoal look (build q) is inspired by the [Marvie iOS UI Kit (dark the
 The "My progress" screen (build r) is inspired by the [Learn-Up V2 e-learning mobile app UI kit](https://www.figma.com/community/file/1553387914458677624/e-learning-free-language-learning-mobile-app-ui-kit). Only the layout ideas are adapted; every chart, icon and illustration is drawn by this project, and no kit assets are copied.
 
 Build r makes a light, projector-first theme the default (warm off-white base, white cards, deep subject accents). Add `?dark=1` to the URL to use the Marvie charcoal theme.
+
+## Wake phrase (build t)
+
+The tutor is called **Avvai**. The name comes from Avvaiyar, the Tamil poet who wrote the Aathichudi. Hands-free listening is off by default: turn on the "Hands-free" toggle, or add `?wake=1` to the URL for a demo. Say "Hey Guru", "Hey Avvai" or "Hey Tutor" (or "ஹே குரு", "வணக்கம் அவ்வை"), then a command such as "open Civics".
+
+## Talk to Avvai (build u)
+
+Avvai can chat on the device, with no API key and no server of ours. **Level 0** is a keyword and intent matcher in Tamil script, Tanglish and English with replies we wrote (greetings, "who are you", bored or tired, "I don't understand", a fact, a quiz, open a subject, my progress, thanks, bye). It answers at once and is the fallback if anything else fails. **Level 1** is the quantized all-MiniLM-L6-v2 sentence-embedding model (about 23 MB) run in the browser with transformers.js. It loads quietly in the background once the app is ready and idle, and finds the lesson passage that best answers a question. Its passage vectors are precomputed in `data/avvai-embeddings.json` (`node scripts/build-avvai-embeddings.mjs`). Below the similarity threshold Avvai says she is not sure and offers to open the lesson. MiniLM is English-only, so a Tamil-script question that is not a Level 0 intent is matched by Tamil keywords only. `?brain=0` keeps Level 1 off. Licences are in `LICENSES/`.
