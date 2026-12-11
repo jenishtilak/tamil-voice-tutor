@@ -3618,3 +3618,61 @@ html[lang="ta"] .ux-h1 { line-height: 1.45; }
 /* build o: Start sits below the scrolling list, pinned to the bottom, so it never covers a row */
 .ux-home .ux-cta { position: static; flex: none; margin: 0; padding: 12px 4px 4px; background: #1b2b26; border-top: 1px solid rgba(242, 237, 227, 0.10); }
 .ux-home .ux-body { padding-bottom: 8px; }
+
+
+
+/* ==========================================================================
+   Build p: designed chalkboard background. Fine chalk grain (inline SVG noise), faint uneven erase
+   smudges, a soft vignette, and a hand-drawn kolam in chalk at the corners. Static, no animation.
+   ========================================================================== */
+:root {
+  --bg-grain: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22240%22%20height=%22240%22%3E%3Cfilter%20id=%22g%22%20x=%220%22%20y=%220%22%20width=%22100%25%22%20height=%22100%25%22%3E%3CfeTurbulence%20type=%22fractalNoise%22%20baseFrequency=%220.75%22%20numOctaves=%223%22%20stitchTiles=%22stitch%22/%3E%3CfeColorMatrix%20type=%22saturate%22%20values=%220%22/%3E%3C/filter%3E%3Crect%20width=%22240%22%20height=%22240%22%20filter=%22url%28%23g%29%22%20opacity=%220.55%22/%3E%3C/svg%3E");
+  --bg-smudge: url("../assets/chalk-smudges.svg");
+  --bg-kolam: url("../assets/kolam.svg");
+}
+html, body {
+  background-color: var(--night) !important;
+  background-image:
+    radial-gradient(ellipse 120% 100% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.40) 100%),
+    var(--bg-grain) !important;
+  background-repeat: no-repeat, repeat !important;
+  background-size: 100% 100%, 240px 240px !important;
+  background-blend-mode: normal, soft-light !important;
+}
+body::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: var(--bg-smudge), var(--bg-kolam), var(--bg-kolam), var(--bg-kolam), var(--bg-kolam);
+  background-repeat: no-repeat;
+  background-position: center, -170px -160px, calc(100% + 170px) -160px, -170px calc(100% + 160px), calc(100% + 170px) calc(100% + 160px);
+  background-size: cover, 440px 440px, 440px 440px, 440px 440px, 440px 440px;
+  opacity: 0.06;
+}
+.app-shell {
+  position: relative; z-index: 1; isolation: isolate;
+  background-color: var(--night-2) !important;
+  background-image:
+    radial-gradient(ellipse 130% 110% at 50% 45%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.26) 100%),
+    var(--bg-smudge),
+    var(--bg-grain) !important;
+  background-repeat: no-repeat, no-repeat, repeat !important;
+  background-size: 100% 100%, cover, 240px 240px !important;
+  background-position: center, center, 0 0 !important;
+  background-blend-mode: normal, soft-light, soft-light !important;
+  border: 1px solid rgba(242, 237, 227, 0.10) !important;
+  box-shadow: inset 0 0 0 6px rgba(10, 18, 15, 0.45), inset 0 0 0 7px rgba(242, 237, 227, 0.06), 0 18px 50px rgba(0, 0, 0, 0.5) !important;
+}
+.app-shell::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1; border-radius: inherit;
+  background-image: var(--bg-kolam), var(--bg-kolam);
+  background-repeat: no-repeat;
+  background-position: calc(100% + 120px) -130px, -130px calc(100% + 120px);
+  background-size: 300px 300px, 300px 300px;
+  opacity: 0.055;
+}
+@media (max-width: 639px) {
+  .app-shell::before { background-size: 220px 220px, 220px 220px; background-position: calc(100% + 110px) -100px, -110px calc(100% + 100px); }
+}
+/* build p: the Start bar sits below the list (not over it), so let the chalkboard texture show through
+   instead of a flat dark slab; a faint hairline keeps the separation. */
+.ux-home .ux-cta, .ux-cta { background: transparent; }
+.ux-home .ux-cta { border-top: 1px solid rgba(242, 237, 227, 0.07); }

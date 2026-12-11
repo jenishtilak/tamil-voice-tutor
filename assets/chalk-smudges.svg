@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="700" viewBox="0 0 900 700">
+<defs><filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
+<filter id="b2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<g fill="#e9e4d6" filter="url(#b)">
+ <ellipse cx="150" cy="120" rx="150" ry="34" transform="rotate(-18 150 120)" opacity=".55"/>
+ <ellipse cx="760" cy="90" rx="120" ry="26" transform="rotate(12 760 90)" opacity=".45"/>
+ <ellipse cx="820" cy="560" rx="170" ry="38" transform="rotate(-14 820 560)" opacity=".5"/>
+ <ellipse cx="120" cy="610" rx="140" ry="30" transform="rotate(20 120 610)" opacity=".42"/>
+ <ellipse cx="470" cy="660" rx="200" ry="26" transform="rotate(-4 470 660)" opacity=".3"/>
+</g>
+<g stroke="#e9e4d6" stroke-linecap="round" fill="none" filter="url(#b2)" opacity=".5">
+ <path d="M40 250 C 120 236, 200 262, 290 244" stroke-width="9"/>
+ <path d="M60 272 C 140 262, 210 284, 270 270" stroke-width="5"/>
+ <path d="M640 330 C 720 316, 800 340, 880 322" stroke-width="8"/>
+ <path d="M660 352 C 730 344, 790 360, 860 346" stroke-width="4"/>
+ <path d="M300 40 C 380 30, 450 48, 520 36" stroke-width="6"/>
+</g>
+</svg>

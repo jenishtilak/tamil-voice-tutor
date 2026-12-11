@@ -1323,7 +1323,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211o';
+    tag.src = 'js/whisper.js?v=vivamain-20261211p';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
