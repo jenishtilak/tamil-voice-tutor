@@ -8,7 +8,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.TVTSpeech = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  var BUILD = 'vivamain-20261212ac';
+  var BUILD = 'vivamain-20261212ac1';
   var VOICE_WAIT_MS = 1200;
   var DESKTOP_VOICE_WAIT_MS = 1000;
   var voicesSeen = false;
@@ -399,8 +399,30 @@
         utterance.pitch = 1;
         utterance.volume = 1;
         if (isMobileClient()) {
-          utterance.onend = function () { spoke = true; step(); };
-          utterance.onerror = function () { step(); };
+          /* build ad: Chrome on Android can drop onend / onerror. Every way an utterance can finish moves on exactly once:
+             onend, onerror, a cancel() / newer utterance (engine goes idle), a poll of speaking / pending, and a cap
+             estimated from the text length. */
+          var mAdvanced = false, mStart = Date.now(), mPoll = null, mCap = null;
+          var mAdvance = function (wasSpoken) {
+            if (mAdvanced) return;
+            mAdvanced = true;
+            if (mPoll) clearInterval(mPoll);
+            if (mCap) clearTimeout(mCap);
+            if (wasSpoken) spoke = true;
+            step();
+          };
+          utterance.onend = function () { mAdvance(true); };
+          utterance.onerror = function () { mAdvance(false); };
+          mPoll = setInterval(function () {
+            if (mAdvanced) { clearInterval(mPoll); return; }
+            if (done || token !== queueToken) { mAdvance(false); return; }
+            if (Date.now() - mStart > 2500 && !engine.speaking && !engine.pending) mAdvance(spoke || Date.now() - mStart > 4000);
+          }, 500);
+          mCap = setTimeout(function () {
+            if (mAdvanced || done || token !== queueToken) return;
+            try { engine.cancel(); } catch (err) { /* already idle */ }
+            mAdvance(true);
+          }, 4000 + String(pieces[index - 1] || '').length * 140);
         } else {
           /* Desktop: every way an utterance can finish moves on exactly once,
              including a dropped utterance and one that never reports an end. */

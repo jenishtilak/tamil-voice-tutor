@@ -904,7 +904,15 @@ function releaseForSpeech() {
    Give a desktop line a generous time limit so tutorSpeaking always clears and
    the mic can open. Phones use the plain speak() as before. */
 function speakWithLimit(request, parts) {
-  if (!isDesktop()) return TVTSpeech.speak(request);
+  if (!isDesktop()) {
+    /* build ad: a phone line that never reports its end must not hold the "speaking" state: cap it by text length */
+    var ptext = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
+    return TVTListen.withTimeout(TVTSpeech.speak(request), 6000 + ptext.length * 150, function () {
+      noteStt('tts timeout (phone)');
+      try { TVTSpeech.abort(); } catch (err) { /* nothing to abort */ }
+      return { spoken: false, reason: 'timeout' };
+    });
+  }
   var text = ((parts && parts.ta) || '') + ' ' + ((parts && parts.en) || '');
   var now = Date.now();
   /* Desktop speech that timed out twice in a row is not producing sound on
@@ -1342,7 +1350,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212ac';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ac1';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -5216,6 +5224,42 @@ function avvaiStatus(kind) {
    flags (set in onstart / cleared in onend and onerror), never from intent: a dead recogniser is never green.
    idle = grey outline, no pulse | wake = soft green outline (waiting for "Hey Teacher") | listen = solid green,
    rings pulse, bars move | speaking = amber, the teacher is talking. Colour is never alone: the label changes too. */
+/* build ad: the speaking state ALWAYS clears. state.tutorSpeaking is the intent; the engine (speaking / pending) is the
+   fact. If the engine is idle for a moment, or a line has run past an estimate from its text length, or the engine says
+   "speaking" for far too long (Chrome Android sometimes never fires onend), cancel, clear and go back to the real
+   recogniser state (listening / wake / idle). speakWatch is polled by micStatePaint every 200 ms. */
+var speakWatchState = { idleSince: 0, synthSince: 0, line: '', lineSince: 0 };
+function speechEngineBusy() { var e = window.speechSynthesis; return !!(e && (e.speaking || e.pending)); }
+function speakWatch() {
+  var now = Date.now(), w = speakWatchState, busy = speechEngineBusy();
+  if (state.tutorSpeaking) {
+    if (!w.lineSince) { w.lineSince = now; w.line = state.lastTutorLine || ''; }
+    if (busy) w.idleSince = 0; else if (!w.idleSince) w.idleSince = now;
+    var est = 6000 + (w.line || '').length * 150;
+    var idleFor = w.idleSince ? now - w.idleSince : 0;
+    /* speaking is on, but the engine has been idle past the lead-in (release mic + 300 ms wait) */
+    if ((idleFor > 3500 && now - w.lineSince > 4000) || now - w.lineSince > est + 8000) speakForceClear('watchdog');
+  } else { w.lineSince = 0; w.idleSince = 0; }
+  if (!state.tutorSpeaking && busy) {
+    if (!w.synthSince) w.synthSince = now;
+    if (now - w.synthSince > 30000) { speakForceClear('stuck engine'); w.synthSince = 0; }
+  } else if (!busy) w.synthSince = 0;
+}
+function speakForceClear(why) {
+  try { noteStt('speaking cleared: ' + why); } catch (err) { /* log only */ }
+  try { TVTSpeech.abort(); } catch (err) { /* idle */ }
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (err) { /* idle */ }
+  var was = state.tutorSpeaking;
+  state.tutorSpeaking = false;
+  speakWatchState.lineSince = 0; speakWatchState.idleSince = 0; speakWatchState.synthSince = 0;
+  if (was) {
+    state.ttsEndedAt = Date.now();
+    try { cueSpeakNowIfReady(); } catch (err) { /* none */ }
+    try { if (!state.holding) applyMicMode(); } catch (err) { /* none */ }
+  }
+  try { wakeSchedule(400); } catch (err) { /* none */ }
+  micStatePaint();
+}
 function micState() {
   var speaking = !!(state.tutorSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking));
   if (speaking) return 'speaking';
@@ -5260,6 +5304,7 @@ document.addEventListener('click', function (e) {
   setTimeout(micStatePaint, 50);
 });
 function micStatePaint() {
+  try { speakWatch(); } catch (err) { /* never break the paint */ }
   var st = micState();
   var key = st + '|' + state.lang;
   if (document.body.dataset.mic !== st) document.body.dataset.mic = st;
