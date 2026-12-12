@@ -1350,7 +1350,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212ac3';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ac3b';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4776,6 +4776,7 @@ var wakeHeadChoice = { ids: null, at: 0 };
 /* show the screen at `to`, a level above the one on show */
 function navShow(to) {
   var from = navLevel();
+  speakAway('back'); /* build ac3b: going back never leaves the teacher speaking */
   if (from === 'game' && to === 'question') { fcBackToDeck(); return; }
   navTearDown(from);
   if (to === 'section' || to === 'question' || to === 'game') {
@@ -9125,7 +9126,7 @@ function viewHtml() {
    One recogniser at a time: wake listening runs only on Subjects and the lesson list, and only while the
    screen's own tap-to-talk recogniser is not running. It never opens a microphone stream of its own.
    ========================================================================== */
-var WAKE_VIEWS = { subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
+var WAKE_VIEWS = { gate: 1, subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
 var wake = { on: false, rec: null, gen: 0, timer: 0, backoff: 400, armed: false, awaiting: false, awaitTimer: 0, lastWake: 0, paused: false, greeting: false, ignoreUntil: 0 };
 var WAKE_GREET = /^(hey|hi|hay|he|hello|ey|aye|ok|okay|ஹே|ஹாய்|ஹெ|ஏய்|வணக்கம்|vanakkam|vanakam|vanakam|vanakkam|wanakkam)$/i;
 var WAKE_NAME_AFTER_GREETING = /^(avvai|avai|avvaiyar|avaiyar|ovvai|owai|awai|avvay|a\s?why|a\s?way|ஔவை|ஔவையார்|அவ்வை|அவ்வையார்|அவை|guru|guro|gooroo|gurú|group|groo|குரு|tutor|tuter|tooter|டியூட்டர்|ட்யூட்டர்|டூட்டர்|teacher|teachers|techer|teecher|teach|டீச்சர்|டீசர்)$/i;
@@ -9201,11 +9202,35 @@ function wakeResume(why) {
   wake.hiddenAt = 0;
   wakeSchedule(100);
 }
+/* build ac3b: Android Chrome suspends speech when the tab or app goes away, and onend never fires. So speech is cancelled
+   on the way out, and on the way back the speaking state is cleared (unless a line is really playing) and listening restarts. */
+function speakAway(why) {
+  wake.greeting = false;
+  try { TVTSpeech.abort(); } catch (err) { /* idle */ }
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (err) { /* idle */ }
+  if (state.tutorSpeaking) speakForceClear(why); else { speakWatchState.lineSince = 0; speakWatchState.idleSince = 0; speakWatchState.synthSince = 0; micStatePaint(); }
+}
+function speakBack(why) {
+  wake.greeting = false;
+  var playing = false;
+  try { playing = !!(window.speechSynthesis && window.speechSynthesis.speaking); } catch (err) { playing = false; }
+  speakWatchState.lineSince = 0; speakWatchState.idleSince = 0; speakWatchState.synthSince = 0; wake.ttsSince = 0;
+  if (!playing || wake.hiddenAt) speakForceClear(why);
+  wake.ignoreUntil = 0;
+  try { if (!state.holding && state.view === 'tutor') applyMicMode(); } catch (err) { /* none */ }
+  micStatePaint();
+}
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { wake.hiddenAt = Date.now(); return; }
+  if (document.hidden) { wake.hiddenAt = Date.now(); speakAway('hidden'); return; }
+  speakBack('visible');
   wakeResume('visible');
 });
-window.addEventListener('pageshow', function () { wakeResume('pageshow'); });
+window.addEventListener('pagehide', function () { wake.hiddenAt = wake.hiddenAt || Date.now(); speakAway('pagehide'); });
+window.addEventListener('pageshow', function (e) {
+  if (e && e.persisted && !wake.hiddenAt) wake.hiddenAt = Date.now() - 9000; /* restored from the back-forward cache */
+  speakBack('pageshow');
+  wakeResume(e && e.persisted ? 'visible' : 'pageshow');
+});
 window.addEventListener('focus', function () { wakeSchedule(100); });
 function wakeGesture() {
   if (wake.needTap) { wake.needTap = false; if (wake.on && !wake.denied) wakeSchedule(50); wakeLivePaint(); }
@@ -9435,7 +9460,21 @@ function wakePromptLine() {
   var v = state.view;
   if (v === 'subjects') return en ? 'Which subject?' : subjTxt('ask');
   if (v === 'home') return en ? 'Which lesson?' : uxTxt('pickUnit');
-  if (v === 'lesson') return en ? 'What would you like to do?' : '';
+  if (v === 'lesson') return en ? 'Say a section name, or say start.' : '';
+  if (v === 'gate') return en ? 'Say a subject to begin.' : '';
+  if (v === 'tutor') {
+    var sh = false, rd = false;
+    try { sh = shooterLive(); } catch (err) { sh = false; }
+    try { rd = fcLive() && fcStage(state.tutor) === 'read'; } catch (err) { rd = false; }
+    if (sh) return en ? 'Say a word to shoot.' : '';
+    if (rd) return en ? 'Read the words aloud, or say next.' : '';
+    return en ? 'Say your answer, next, repeat, or ask me anything.' : '';
+  }
+  if (v === 'quiz') return en ? 'Say your answer, or ask me anything.' : '';
+  if (v === 'blaster') return en ? 'Say a word to blast.' : '';
+  if (v === 'spell') return en ? 'Say the letters, or ask me anything.' : '';
+  if (v === 'quizend' || v === 'blasterend' || v === 'recap') return en ? 'Well done. Say next lesson, home, or ask me anything.' : '';
+  if (v === 'progress') return en ? 'Say back, or ask me anything.' : '';
   return en ? 'How can I help?' : '';
 }
 function wakeGreetLine() {
@@ -10023,6 +10062,8 @@ function wakeTap(event) {
   /* build z: an auto-armed command window belongs to the wake recogniser; a screen recogniser that holds the mic now
      (unit picker, subjects, lesson) must hear the utterance itself, so the auto window closes quietly */
   if (wake.armed && wake.auto) wakeDisarm();
+  /* build ac3b: the teacher's own greeting / reply is never heard as a command or an answer */
+  if (wake.greeting || Date.now() < (wake.ignoreUntil || 0)) return true;
   try {
     if (wakeTapState.rec !== event.target && event.target) { wakeTapState = { rec: event.target, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; }
     var groups = {}, order = [], consumedNow = false;
@@ -10062,8 +10103,8 @@ function wakeTap(event) {
         wakeRunCommand(g.rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
         return;
       }
-      /* build w: armed at once, on the interim result */
-      if (!wake.armed) { wakeTapState.armedUtt = u; wakeArm(); }
+      /* build ac3b: a bare "Hey Teacher" heard by a screen's own recogniser (lesson, question, shooter, games) greets too */
+      if (!wake.armed) { wakeTapState.armedUtt = u; wakeGreetThenArm(); }
     });
     return consumedNow;
   } catch (err) { return false; }
@@ -10356,7 +10397,11 @@ function wakeSet(on) {
   wakeSync();
 }
 
+var renderLastView = '';
 function render() {
+  /* build ac3b: leaving a question screen cancels its spoken line (a Hey Teacher reply that leads the move is kept) */
+  if (renderLastView && renderLastView !== state.view && (renderLastView === 'tutor' || renderLastView === 'quiz' || renderLastView === 'spell') && state.tutorSpeaking && !(Date.now() < (wake.ignoreUntil || 0))) speakAway('screen');
+  renderLastView = state.view;
   if (state.view !== 'spell' && state.spellRec) spellStop();
   if (state.view !== 'subjects') state.subjVoicePending = false;
   if (state.view !== 'subjects' && (state.subjRec || state.subjGen)) { if (state.subjRec) subjStopVoice(); }
