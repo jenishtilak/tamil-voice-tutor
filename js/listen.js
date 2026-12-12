@@ -474,7 +474,8 @@
   function micAfterSpeech(info) {
     var i = info || {};
     if (!i.speaking) return { open: true, clear: false };
-    if (i.desktop && i.stuck) return { open: true, clear: true };
+    /* build aa: phones too. A speaking flag that never went false after the whole wait is stuck, so clear it and open the mic. */
+    if (i.stuck) return { open: true, clear: true };
     return { open: false, clear: false };
   }
 

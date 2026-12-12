@@ -103,9 +103,8 @@ async function demoPath(width, height) {
     const sel = { start: await inView('.ux [data-action="start"]'), lang: await inView('.lang button') };
     await click('.ux-unit[data-id="c9-ss-l4"]');
     await waitFor(() => state.view === 'lesson', 8000);
-    /* the section page scrolls inside its own frame: bring the games into view, then they must be fully on screen */
-    await page.evaluate(() => document.querySelector('.ux [data-action="blaster"]').scrollIntoView({ block: 'end' })); await sleep(300);
-    sel.quiz = await inView('.ux [data-action="quiz"]'); sel.blaster = await inView('.ux [data-action="blaster"]');
+    /* build aa: the Games block is gone from the lesson page (practice already plays like a game) */
+    assert.equal(await page.evaluate(() => !!document.querySelector('.ux [data-action="quiz"], .ux [data-action="blaster"]')), false, 'no Games block on the lesson page');
     await click('.ux-sec[data-section="all"]');
     await waitFor(() => state.view === 'tutor', 15000);
     await sleep(1200);
@@ -123,7 +122,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
   test('demo path keeps key buttons on screen at ' + w + 'x' + h, { skip, timeout: 400000 }, async () => {
     const r = await demoPath(w, h);
     assert.deepEqual(r.errors, []);
-    for (const k of ['start', 'quiz', 'blaster']) assert.ok(r.sel[k] && r.sel[k].ok, 'selection: ' + k + ' on screen ' + JSON.stringify(r.sel[k]));
+    for (const k of ['start']) assert.ok(r.sel[k] && r.sel[k].ok, 'selection: ' + k + ' on screen ' + JSON.stringify(r.sel[k]));
     assert.ok(r.sel.lang.h >= 44, 'language button height ' + r.sel.lang.h);
     assert.ok(r.tutor.mic && r.tutor.mic.ok, 'tutor mic on screen ' + JSON.stringify(r.tutor.mic));
     assert.ok(r.recap.wa && r.recap.wa.ok, 'recap WhatsApp on screen ' + JSON.stringify(r.recap.wa));

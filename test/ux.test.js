@@ -134,7 +134,7 @@ test('Continue shows on Subjects only; reduced motion keeps the orb still; the s
     const sec = await page.evaluate(() => ({ h1: document.getElementById('lp-title').textContent, crumb: document.querySelector('.ux-crumb').textContent, quiz: !!document.querySelector('.ux-game[data-action="quiz"]'), blaster: !!document.querySelector('.ux-game[data-action="blaster"]'), robot: !!document.querySelector('.face') }));
     assert.equal(sec.h1, 'Unit 3: Human Rights');
     assert.match(sec.crumb, /Class 9 · Social Science · Civics/);
-    assert.ok(sec.quiz && sec.blaster && !sec.robot);
+    assert.ok(!sec.quiz && !sec.blaster && !sec.robot, 'build aa: no Games block on the lesson page');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });

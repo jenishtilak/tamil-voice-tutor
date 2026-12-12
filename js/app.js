@@ -1328,7 +1328,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212y';
+    tag.src = 'js/whisper.js?v=vivamain-20261212z';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4599,7 +4599,7 @@ function lessonPageHtml() {
     '<h1 class="ux-h1" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
     '<p class="ux-sub">' + esc(uxTxt('sections')) + '</p>' +
     '</header><div class="ux-main">' +
-    '<ol class="ux-secs">' + rows + spellRowHtml(lesson, lang) + '</ol>' + games +
+    '<ol class="ux-secs">' + rows + spellRowHtml(lesson, lang) + '</ol>' + (showAllClasses() ? games : '') + /* build aa: practice already plays like a game; the Games block shows only with ?all=1. "Play shooter" and "start the quiz" still work by voice. */
     '</div></div></section>';
 }
 
@@ -8964,7 +8964,25 @@ function wakePermCheck() {
     }, function () { wakeLivePaint(); });
   } catch (err) { wakeLivePaint(); }
 }
+/* build aa: coming back to the tab (or the page being restored) restarts listening at once */
+function wakeResume(why) {
+  if (!wake.on) return;
+  if (why === 'visible' && wake.hiddenAt && Date.now() - wake.hiddenAt > 8000) {
+    /* Chrome ends every recogniser while the tab is away: forget them all and start fresh */
+    if (wake.rec) wakeStopRec();
+    if (state.view === 'subjects' || state.view === 'home') { try { subjStopVoice(); } catch (err) { /* idle */ } try { stopVoicePick(); } catch (err) { /* idle */ } state.subjVoicePending = false; }
+  }
+  wake.hiddenAt = 0;
+  wakeSchedule(100);
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { wake.hiddenAt = Date.now(); return; }
+  wakeResume('visible');
+});
+window.addEventListener('pageshow', function () { wakeResume('pageshow'); });
+window.addEventListener('focus', function () { wakeSchedule(100); });
 function wakeGesture() {
+  if (wake.needTap) { wake.needTap = false; if (wake.on && !wake.denied) wakeSchedule(50); wakeLivePaint(); }
   if (wake.gestured) return;
   wake.gestured = true;
   if (wake.on && !wake.denied) wakeSchedule(50);
@@ -8982,7 +9000,7 @@ function wakeLivePaint() {
     el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
-  var mode = wake.denied ? 'off' : (wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap')));
+  var mode = wake.denied ? 'off' : (wake.needTap ? 'tap' : wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap')));
   var en = { on: 'Hands-free on', armed: 'Listening\u2026', idle: 'Hands-free on', tap: 'Tap once to let Guru listen', off: 'Hands-free paused' };
   var ta = { on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', armed: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', idle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', tap: '\u0B95\u0BC1\u0BB0\u0BC1 \u0B95\u0BC7\u0B9F\u0BCD\u0B95 \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0BB1\u0BC8 \u0BA4\u0B9F\u0BCD\u0B9F\u0BB5\u0BC1\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0B9F\u0BC8\u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
   el.dataset.mode = mode;
@@ -9035,13 +9053,33 @@ function wakeHintPaint() {
 }
 function wakeBusyElsewhere() {
   /* another recogniser owns the mic: tap-to-talk on this screen, the tutor, a game */
-  if (state.subjRec || state.subjVoicePending || state.pickRec || state.recRunning || state.holding || state.spellRec) return true;
-  if (state.tutorSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking)) return true;
+  if (state.subjRec || state.subjVoicePending || state.pickRec || state.recRunning || state.holding || state.spellRec) {
+    /* build aa: a screen recogniser that dies without an end event must not keep hands-free out for good. On the two pick
+       screens (one short question each) 45 s is far past any real turn, so they are released and wake listening resumes. */
+    if (!wake.ownSince) wake.ownSince = Date.now();
+    if (Date.now() - wake.ownSince > 45000 && (state.view === 'subjects' || state.view === 'home')) {
+      wake.ownSince = 0;
+      try { subjStopVoice(); } catch (err) { /* idle */ }
+      try { stopVoicePick(); } catch (err) { /* idle */ }
+      state.subjVoicePending = false;
+    } else return true;
+  } else wake.ownSince = 0;
+  if (state.tutorSpeaking) return true;
+  if (window.speechSynthesis && window.speechSynthesis.speaking) {
+    /* build aa: Chrome sometimes leaves "speaking" on after a line ends (never fires onend). After 25 s of it the flag is
+       stuck, so clear it: hands-free must never wait forever on a voice that is not talking. */
+    if (!wake.ttsSince) wake.ttsSince = Date.now();
+    if (Date.now() - wake.ttsSince > 25000 && !state.tutorSpeaking) {
+      try { window.speechSynthesis.cancel(); } catch (err) { /* idle */ }
+      try { window.speechSynthesis.resume(); } catch (err) { /* idle */ }
+      wake.ttsSince = 0;
+    } else return true;
+  } else wake.ttsSince = 0;
   if (document.querySelector('.su-root')) return true;
   return false;
 }
 function wakeCanRun() {
-  return (wake.on || talk.open) && (wakeMicReady() || talk.open) && !wake.denied && wakeSupported() && !!WAKE_VIEWS[state.view] && !state.loadError && !!state.content;
+  return (wake.on || talk.open) && (wakeMicReady() || talk.open) && !wake.denied && !wake.needTap && wakeSupported() && !!WAKE_VIEWS[state.view] && !state.loadError && !!state.content;
 }
 function wakeStopRec() {
   wake.gen++;
@@ -9054,10 +9092,38 @@ function wakeSchedule(ms) {
 }
 /* keep the wake recogniser in step with the screen */
 function wakeSync() {
-  if (!wakeCanRun()) { if (wake.rec) wakeStopRec(); wake.armed = false; return; }
+  if (!wakeCanRun()) { if (wake.rec) wakeStopRec(); wake.armed = false; wake.auto = false; return; }
   if (wakeBusyElsewhere()) { if (wake.rec) wakeStopRec(); wakeSchedule(600); return; }
-  if (wake.rec) { wakeSchedule(600); return; } /* keep watching for tap-to-talk or TTS taking the mic */
+  if (wake.rec) {
+    /* build aa: a recogniser that never reported it started (Chrome can drop it silently) is recycled */
+    if (!wake.recUp && Date.now() - wake.recAt > 6000) { wakeStopRec(); wake.backoff = 400; wakeSchedule(200); return; }
+    wakeAutoArmMaybe();
+    wakeSchedule(600);
+    return;
+  } /* keep watching for tap-to-talk or TTS taking the mic */
   wakeStart();
+}
+/* build aa: the student never taps the mic. On the screens that have no mic of their own (lesson list, lesson page,
+   progress, recaps, end screens), arriving on the screen opens a short command window: say "start practice" or
+   "unit 2" straight away, no wake phrase. Silence just closes it quietly; "Hey Guru" always works. */
+var WAKE_AUTO_VIEWS = { home: 1, lesson: 1, progress: 1, recap: 1, quizend: 1, blasterend: 1 };
+var WAKE_AUTO_MS = 10000;
+function wakeScreenKey() { return state.view + '|' + (state.lessonId || '') + '|' + (state.part || '') + '|' + (state.section || ''); }
+function wakeAutoArmMaybe() {
+  if (wake.armed || !wake.rec || !wake.recUp || !WAKE_AUTO_VIEWS[state.view] || talk.open) return;
+  var key = wakeScreenKey();
+  if (wake.autoKey === key) return;
+  wake.autoKey = key;
+  wake.armed = true;
+  wake.auto = true;
+  wake.armAt = Date.now();
+  wakeArmPaint();
+  wakeHintPaint();
+  clearTimeout(wake.awaitTimer);
+  wake.awaitTimer = setTimeout(function () {
+    if (!wake.armed || !wake.auto) return;
+    wakeDisarm();
+  }, WAKE_AUTO_MS);
 }
 function wakeStart() {
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -9069,8 +9135,13 @@ function wakeStart() {
   rec.maxAlternatives = 3;
   rec.continuous = true;
   var startedAt = Date.now();
+  wake.recAt = startedAt;
+  wake.recUp = false;
+  rec.onstart = function () { if (gen === wake.gen) { wake.recUp = true; wake.everUp = true; } };
+  rec.onaudiostart = function () { if (gen === wake.gen) { wake.recUp = true; wake.everUp = true; } };
   rec.onresult = function (event) {
     if (gen !== wake.gen) return;
+    wake.recUp = true;
     var rows = [], final = false, i, j;
     for (i = event.resultIndex || 0; i < event.results.length; i++) {
       if (event.results[i].isFinal) final = true;
@@ -9083,8 +9154,15 @@ function wakeStart() {
   rec.onerror = function (e) {
     if (gen !== wake.gen) return;
     var err = e && e.error;
-    if (err === 'not-allowed' || err === 'service-not-allowed') { wakeDeniedQuietly(); return; }
+    if (err === 'not-allowed' || err === 'service-not-allowed') {
+      /* build aa: on a phone this can mean "no tap yet" rather than "permission refused". If listening worked before, or
+         the permission reads granted, wait for the next tap anywhere and restart then, instead of giving up for good. */
+      if (wake.everUp || wake.perm === 'granted') { wake.needTap = true; wakeStopRec(); wakeReplyShow(state.lang === 'en' ? 'Tap once to let Guru listen.' : '\u0B92\u0BB0\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.'); wakeLivePaint(); return; }
+      wakeDeniedQuietly(); return;
+    }
     if (err === 'audio-capture') { wake.backoff = Math.min(8000, Math.max(wake.backoff, 1000) * 2); }
+    /* build aa: no-speech, aborted, network and the rest normally end the session; if onend never comes, recycle anyway */
+    setTimeout(function () { if (gen === wake.gen && wake.rec === rec) { wakeStopRec(); wakeSchedule(Math.max(400, wake.backoff)); } }, 1500);
   };
   rec.onend = function () {
     if (gen !== wake.gen) return;
@@ -9122,6 +9200,7 @@ function wakeArmPaint() {
 }
 function wakeArm() {
   wake.armed = true;
+  wake.auto = false;
   wake.armAt = Date.now();
   wakeCueShort();
   wakePulse();
@@ -9144,6 +9223,7 @@ function wakeArmTimeout() {
 }
 function wakeDisarm() {
   wake.armed = false;
+  wake.auto = false;
   clearTimeout(wake.awaitTimer);
   wakeHintPaint();
   wakeArmPaint();
@@ -9156,14 +9236,16 @@ function wakeRowsRest(rows) {
 /* one utterance while armed: words after the wake phrase (or the whole utterance) are the command */
 function wakeArmedHeard(rows, final) {
   var first = rows.length ? rows[0][0] : '';
+  if (first && String(first).trim()) { try { orbWords(first); } catch (e) { /* none */ } } /* the orb follows the words while a command window is open */
   var rest = wakeRowsRest(rows);
   var cmd = rest !== null ? rest : String(first || '').trim();
   if (!final) {
     if (cmd) { wakeSay('\u201C' + cmd + '\u201D', 'listen'); if (state.view !== 'subjects') wakeReplyShow('\u201C' + cmd + '\u201D'); }
     return;
   }
+  var quiet = !!wake.auto;
   wakeDisarm();
-  if (cmd) wakeRunCommand(rows.map(function (r) { return wakeStripLead(r[0]); }));
+  if (cmd) wakeRunCommand(rows.map(function (r) { return wakeStripLead(r[0]); }), quiet);
   else if (!wake.armed) { /* the final of the wake phrase itself: keep listening for the command */ }
 }
 function wakeHeard(rows, final) {
@@ -9219,7 +9301,7 @@ function wakeIdle() {
   if (state.view === 'subjects') setSubjSay(subjTxt('idle'), '');
   else if (state.view === 'home') setPickSay(uxSayLine(), '');
 }
-function wakeRunCommand(texts) {
+function wakeRunCommand(texts, quiet) {
   texts = texts.filter(function (t) { return t && t.trim(); });
   if (!texts.length) { wakeIdle(); return; }
   /* build t addition: voice navigation works from any screen */
@@ -9246,6 +9328,8 @@ function wakeRunCommand(texts) {
   }
   wake.lastCmd = texts[0];
   wake.lastOk = done;
+  if (!done && quiet) { wakeHintPaint(); return; } /* build aa: a command window that heard something else stays quiet */
+  if (done) wake.autoKey = ''; /* a command was done: the next screen opens its own window */
   if (!done && window.AvvaiBrain && (AvvaiBrain.intentOf(texts[0]) || (AvvaiBrain.level1.state === 'ready' && texts[0].split(' ').length >= 2))) {
     /* build w: not a navigation command, so Avvai answers it as conversation: a short spoken answer and a caption.
        The chat panel is never opened by a wake; it opens only from its own button. */
@@ -9666,6 +9750,9 @@ function wakeTap(event) {
       return true;
     } catch (err) { return true; }
   }
+  /* build z: an auto-armed command window belongs to the wake recogniser; a screen recogniser that holds the mic now
+     (unit picker, subjects, lesson) must hear the utterance itself, so the auto window closes quietly */
+  if (wake.armed && wake.auto) wakeDisarm();
   try {
     if (wakeTapState.rec !== event.target && event.target) { wakeTapState = { rec: event.target, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; }
     var groups = {}, order = [], consumedNow = false;

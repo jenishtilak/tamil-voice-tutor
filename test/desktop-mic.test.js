@@ -69,7 +69,8 @@ test('desktop: sayThenListen opens the mic when speaking stays true; phone keeps
   // desktop, flag stuck after the full wait: open the mic and clear the flag
   assert.deepEqual(listen.micAfterSpeech({ speaking: true, desktop: true, stuck: true }), { open: true, clear: true });
   // phone, same situation: unchanged, no mic
-  assert.deepEqual(listen.micAfterSpeech({ speaking: true, desktop: false, stuck: true }), { open: false, clear: false });
+  assert.deepEqual(listen.micAfterSpeech({ speaking: true, desktop: false, stuck: true }), { open: true, clear: true }, 'build aa: a phone whose speaking flag is stuck opens the mic too');
+  assert.deepEqual(listen.micAfterSpeech({ speaking: true, desktop: false, stuck: false }), { open: false, clear: false });
   // desktop but not waited out yet: no mic
   assert.deepEqual(listen.micAfterSpeech({ speaking: true, desktop: true, stuck: false }), { open: false, clear: false });
 });
@@ -378,8 +379,8 @@ test('cache-bust matches the build id on every script and stylesheet tag', funct
   const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
   const versions = new Set((html.match(/\?v=([\w-]+)/g) || []).concat(app.match(/whisper\.js\?v=[\w-]+/g) || []).map(function (m) { return m.replace(/.*\?v=/, ''); }));
   assert.equal(versions.size, 1);
-  assert.equal(speech.BUILD, 'vivamain-20261212y');
-  assert.ok(versions.has('vivamain-20261212y'));
+  assert.equal(speech.BUILD, 'vivamain-20261212z');
+  assert.ok(versions.has('vivamain-20261212z'));
 });
 
 test('desktop English recognizer uses en-IN and stops after a grade', function () {
