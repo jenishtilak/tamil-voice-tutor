@@ -1328,7 +1328,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212w';
+    tag.src = 'js/whisper.js?v=vivamain-20261212x';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -5141,8 +5141,8 @@ function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
   return '<div class="ux-voice"><div class="ux-orb" data-orb><span class="ux-ring r1" aria-hidden="true"></span><span class="ux-ring r2" aria-hidden="true"></span>' +
     '<button type="button" id="' + micId + '" class="ux-mic" data-action="' + action + '" aria-label="' + esc(ariaLabel) + '">' + icon('mic') + '</button></div>' +
     '<div class="ux-wave" aria-hidden="true">' + bars + '</div>' +
-    '<p class="avvai-name" aria-hidden="true">' + (state.lang === 'ta' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8' : 'Avvai') + '</p>' +
-    '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div>';
+    '<div class="ux-text"><p class="avvai-name" aria-hidden="true">' + (state.lang === 'ta' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8' : 'Avvai') + '</p>' +
+    '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div></div>';
 }
 
 /* ---- the orb is alive: it follows the real mic level when the app already holds a mic stream (or on

@@ -4345,3 +4345,24 @@ body.talk-open .wake-live { display: none; }
 @media (min-width: 481px) { .ux-top-r .wake-hint { display: none; } }
 @media (max-width: 480px) { .ux-top-r:has(.wake-toggle.is-on) .wake-hint { display: none; } }
 .ux-top-r .wake-toggle { flex: none; white-space: nowrap; }
+
+/* ===== build x: the mic stage. One axis for the mic, its pulse rings and the level bars; the name and the status
+   text are one block. The orb's margin is the room the rings need (they grow to 1.36x, plus the armed glow), so
+   the .ux-body scroll area never clips them. 8px grid. ===== */
+.ux .ux-voice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: start; gap: 8px; width: 100%; }
+.ux .ux-voice .ux-orb { margin: 16px 40px 24px; width: 160px; height: 160px; }
+.ux .ux-voice .ux-wave { order: 0; width: 160px; max-width: 160px; flex: none; height: 32px; margin: 0; }
+.ux .ux-voice .ux-text { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; max-width: 36ch; }
+.ux .ux-voice .avvai-name { margin: 0; }
+.ux .ux-voice .ux-say { margin: 0; min-height: 48px; max-width: 36ch; text-align: center; flex: none; }
+@media (max-width: 899px) {
+  .ux .ux-voice { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 0; row-gap: 0; justify-items: center; align-items: center; }
+  .ux .ux-voice .ux-orb { grid-column: 1; grid-row: 1; margin: 16px 32px 24px; width: 96px; height: 96px; }
+  .ux .ux-voice .ux-wave { grid-column: 1; grid-row: 2; width: 96px; max-width: 96px; height: 24px; }
+  .ux .ux-voice .ux-text { grid-column: 2; grid-row: 1 / span 2; align-self: center; justify-self: start; align-items: flex-start; text-align: left; padding-right: 8px; }
+  .ux .ux-voice .ux-say { text-align: left; min-height: 24px; }
+}
+/* the armed glow stays inside the room reserved above */
+body.wake-listening .ux-orb .ux-ring { box-shadow: 0 0 0 6px rgba(15, 110, 122, 0.22); }
+html[data-theme="dark"] body.wake-listening .ux-orb .ux-ring { box-shadow: 0 0 0 6px rgba(127, 214, 224, 0.24); }
+@keyframes wake-armed-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(15, 110, 122, 0.28); } 50% { box-shadow: 0 0 0 10px rgba(15, 110, 122, 0.06); } }
