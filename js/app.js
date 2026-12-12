@@ -1328,7 +1328,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261211v';
+    tag.src = 'js/whisper.js?v=vivamain-20261212w';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -5380,6 +5380,7 @@ function voicePick() {
   var done = false;
   var part = homePart();
   rec.onresult = function (event) {
+    if (wakeTap(event)) return; /* build w: hands-free rides on the subjects / lesson-list recogniser too */
     if (done || state.view !== 'home') return;
     var texts = [];
     var final = false;
@@ -5617,6 +5618,7 @@ function setSubjSay(text, mode) {
 
 function subjStopVoice() {
   state.subjGen = (state.subjGen || 0) + 1;
+  state.subjVoicePending = false;
   if (state.subjRec) { try { state.subjRec.abort(); } catch (err) { /* already stopped */ } }
   state.subjRec = null;
 }
@@ -5832,11 +5834,12 @@ function showSubjects() {
 function subjVoiceStart(speak) {
   wakeStopRec(); /* build t: only one recogniser holds the mic at a time */
   subjStopVoice();
+  state.subjVoicePending = true; /* build w: wake listening stays away until this tap-to-talk session ends */
   var gen = state.subjGen;
   var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
   var go = function () {
-    if (gen !== state.subjGen || state.view !== 'subjects') return;
-    if (!Ctor) { setSubjSay(subjTxt('noVoice'), 'soft'); return; }
+    if (gen !== state.subjGen || state.view !== 'subjects') { state.subjVoicePending = false; return; }
+    if (!Ctor) { state.subjVoicePending = false; setSubjSay(subjTxt('noVoice'), 'soft'); return; }
     subjListen(0);
   };
   if (speak) {
@@ -5865,11 +5868,12 @@ function subjListen(tries) {
   var allowed = subjOpenIds();
   var retry = function (msg) {
     if (gen !== state.subjGen || state.view !== 'subjects') return;
-    if (tries >= 1) { setSubjSay(msg || subjTxt('idle'), 'soft'); return; }
+    if (tries >= 1) { state.subjVoicePending = false; setSubjSay(msg || subjTxt('idle'), 'soft'); return; }
     setSubjSay(msg || subjTxt('again'), 'soft');
     setTimeout(function () { if (gen === state.subjGen && state.view === 'subjects') subjListen(tries + 1); }, 1400);
   };
   rec.onresult = function (event) {
+    if (wakeTap(event)) return; /* build w: hands-free rides on the subjects / lesson-list recogniser too */
     if (done || gen !== state.subjGen || state.view !== 'subjects') return;
     var texts = [];
     var final = false;
@@ -6968,6 +6972,11 @@ function fcHearVoice(text) {
   var q = activeQuestion();
   if (q && !TVTExercise.isBrief(q) && stage === 'study' && fcHeardFlip(text)) { fcLaunch(); return true; }
   if (stage === 'study' && !state.tutor.fc.back && fcHeardFlip(text)) { fcTurn(true); return true; }
+  /* build w: "next" / "previous" move between cards while the card's mic is listening (never graded) */
+  if (stage === 'study') {
+    var mv = fcHeardMove(text);
+    if (mv) { fcGoCard(mv); return true; }
+  }
   if (stage === 'study' && state.tutor.fc.back) { fcReadFeed(text, 'whole' + Date.now(), true, null); return true; }
   if (stage === 'result' && /\bnext\b|அடுத்து/i.test(String(text || ''))) { fcNext(); return true; }
   return true;
@@ -7184,7 +7193,16 @@ function fcRecordMemory(session, question) {
   });
 }
 
-var FC_FLIP_WORDS = /\b(flip|ready|flips|flipped)\b|திருப்பு|ரெடி|தயார்|ஃபிளிப்/i;
+var FC_FLIP_WORDS = /\b(flip|ready|flips|flipped|turn|turn over|turnover|show answer|show the answer|show answer|show the answer)\b|^\s*(the )?answer\s*$|திருப்பு|திருப்புங்கள்|பதில்|ரெடி|தயார்|ஃபிளிப்/i;
+/* build w: card moves said to the card's own mic. "back" only counts on its own, so an answer is never taken for it. */
+function fcHeardMove(text) {
+  var t = String(text || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!t || t.split(' ').length > 4) return 0;
+  if (/\b(next|next card)\b|அடுத்து|அடுத்தது|அடுத்த/.test(t)) return 1;
+  if (/\b(previous|prev|previous card)\b|முந்தைய|முந்தையது|முன்னைய|முந்தின/.test(t)) return -1;
+  if (/^(go )?back$|^பின்னால்$/.test(t)) return -1;
+  return 0;
+}
 function fcHeardFlip(text) {
   return FC_FLIP_WORDS.test(String(text || ''));
 }
@@ -8874,6 +8892,63 @@ function wakeParse(text) {
 function wakeWanted() {
   return /(?:^|[?&])wake=1(?:&|$)/.test(location.search || '');
 }
+function wakeForcedOff() {
+  return /(?:^|[?&])wake=0(?:&|$)/.test(location.search || '');
+}
+/* build w: hands-free is on by default, like Hey Google / Siri. It listens by itself when the microphone is
+   already allowed; otherwise the first tap anywhere lets it listen. A denial fails quietly, once. */
+function wakeMicReady() { return !!(wake.micOk || wake.gestured); }
+function wakeDeniedQuietly() {
+  if (wake.denied) return;
+  wake.denied = true;
+  wake.micOk = false;
+  wakeStopRec();
+  wakeReplyShow(state.lang === 'en' ? 'The microphone is off for this page. Tap the mic to talk.' : 'இந்தப் பக்கத்திற்கு ஒலிவாங்கி அணைக்கப்பட்டுள்ளது. பேச ஒலிவாங்கியைத் தட்டவும்.');
+  wakeLivePaint();
+}
+function wakePermCheck() {
+  if (wake.permAsked) return;
+  wake.permAsked = true;
+  var q = navigator.permissions && navigator.permissions.query;
+  if (!q) { wakeLivePaint(); return; }
+  try {
+    Promise.resolve(navigator.permissions.query({ name: 'microphone' })).then(function (st) {
+      wake.perm = st && st.state;
+      if (wake.perm === 'granted') { wake.micOk = true; wakeSync(); }
+      else if (wake.perm === 'denied') wakeDeniedQuietly();
+      if (st && st.addEventListener) st.addEventListener('change', function () {
+        wake.perm = st.state;
+        if (st.state === 'granted') { wake.denied = false; wake.micOk = true; wakeSync(); }
+        else if (st.state === 'denied') wakeDeniedQuietly();
+      });
+      wakeLivePaint();
+    }, function () { wakeLivePaint(); });
+  } catch (err) { wakeLivePaint(); }
+}
+function wakeGesture() {
+  if (wake.gestured) return;
+  wake.gestured = true;
+  if (wake.on && !wake.denied) wakeSchedule(50);
+  wakeLivePaint();
+}
+/* the small always-visible listening indicator (and the calm "tap once" hint before the first tap) */
+function wakeLivePaint() {
+  var el = document.getElementById('wake-live');
+  var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate';
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'wake-live';
+    el.className = 'wake-live';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  var mode = wake.denied ? 'off' : (wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap')));
+  var en = { on: 'Hands-free on', armed: 'Listening\u2026', idle: 'Hands-free on', tap: 'Tap once to let Guru listen', off: 'Hands-free paused' };
+  var ta = { on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', armed: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', idle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', tap: '\u0B95\u0BC1\u0BB0\u0BC1 \u0B95\u0BC7\u0B9F\u0BCD\u0B95 \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0BB1\u0BC8 \u0BA4\u0B9F\u0BCD\u0B9F\u0BB5\u0BC1\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0B9F\u0BC8\u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
+  el.dataset.mode = mode;
+  el.innerHTML = '<i class="wake-live-dot" aria-hidden="true"></i><span>' + esc((state.lang === 'en' ? en : ta)[mode]) + '</span>';
+}
 function wakeSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 function wakeTxt(key) {
   var en = { toggle: 'Hands-free', hint: 'Say \u201CHey Guru\u201D or \u201CHey Avvai\u201D', listening: 'Listening\u2026', on: 'Hands-free on', off: 'Hands-free off' };
@@ -8917,16 +8992,17 @@ function wakeHintPaint() {
   if (h) h.textContent = wake.armed ? wakeTxt('listening') : wakeTxt('hint');
   var b = document.getElementById('wake-toggle');
   if (b) b.classList.toggle('is-armed', !!(wake.on && wake.rec));
+  wakeLivePaint();
 }
 function wakeBusyElsewhere() {
   /* another recogniser owns the mic: tap-to-talk on this screen, the tutor, a game */
-  if (state.subjRec || state.pickRec || state.recRunning || state.holding || state.spellRec) return true;
+  if (state.subjRec || state.subjVoicePending || state.pickRec || state.recRunning || state.holding || state.spellRec) return true;
   if (state.tutorSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking)) return true;
   if (document.querySelector('.su-root')) return true;
   return false;
 }
 function wakeCanRun() {
-  return (wake.on || talk.open) && wakeSupported() && !!WAKE_VIEWS[state.view] && !state.loadError && !!state.content;
+  return (wake.on || talk.open) && (wakeMicReady() || talk.open) && !wake.denied && wakeSupported() && !!WAKE_VIEWS[state.view] && !state.loadError && !!state.content;
 }
 function wakeStopRec() {
   wake.gen++;
@@ -8968,7 +9044,8 @@ function wakeStart() {
   rec.onerror = function (e) {
     if (gen !== wake.gen) return;
     var err = e && e.error;
-    if (err === 'not-allowed' || err === 'service-not-allowed') { wake.on = false; wakeStopRec(); render(); return; }
+    if (err === 'not-allowed' || err === 'service-not-allowed') { wakeDeniedQuietly(); return; }
+    if (err === 'audio-capture') { wake.backoff = Math.min(8000, Math.max(wake.backoff, 1000) * 2); }
   };
   rec.onend = function () {
     if (gen !== wake.gen) return;
@@ -8982,46 +9059,118 @@ function wakeStart() {
   try { rec.start(); } catch (err) { wake.rec = null; wakeSchedule(1500); return; }
   wakeHintPaint();
 }
+/* build w: a wake phrase arms command-listening at once, on the interim result, with a soft cue, a visible armed
+   ring and a "Listening…" caption. No speech prompt first, no recogniser restart, and never the chat panel. */
+var WAKE_ARM_MS = 6000;
+function wakeCueShort() {
+  try {
+    var ctx = uiAudio();
+    if (!ctx || state.muted) return;
+    var t = ctx.currentTime;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(988, t); o.frequency.exponentialRampToValueAtTime(1318.5, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t + 0.2);
+  } catch (err) { /* no audio */ }
+}
+function wakeArmPaint() {
+  document.body.classList.toggle('wake-listening', !!wake.armed);
+  var h = document.getElementById('wake-hint');
+  if (h) h.classList.toggle('is-listening', !!wake.armed);
+}
+function wakeArm() {
+  wake.armed = true;
+  wake.armAt = Date.now();
+  wakeCueShort();
+  wakePulse();
+  wakeSay(wakeTxt('listening'), 'listen');
+  if (state.view !== 'subjects') wakeReplyShow(wakeTxt('listening'));
+  wakeHintPaint();
+  wakeArmPaint();
+  clearTimeout(wake.awaitTimer);
+  wake.awaitTimer = setTimeout(wakeArmTimeout, WAKE_ARM_MS);
+}
+/* no command within about 6 s: quietly back to wake-listening, with a gentle hint. Never stuck. */
+function wakeArmTimeout() {
+  if (!wake.armed) return;
+  wake.armed = false;
+  wakeHintPaint();
+  wakeArmPaint();
+  wakeReplyShow('');
+  wakeSpeakLine('I didn\u2019t hear a command. Say \u201CHey Guru\u201D when you need me.', '\u0B95\u0B9F\u0BCD\u0B9F\u0BB3\u0BC8 \u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8. \u0BA4\u0BC7\u0BB5\u0BC8\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BBE\u0BB2\u0BCD \u201C\u0BB9\u0BC7 \u0B95\u0BC1\u0BB0\u0BC1\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.');
+  if (state.view === 'subjects' || state.view === 'home') wakeIdle();
+}
+function wakeDisarm() {
+  wake.armed = false;
+  clearTimeout(wake.awaitTimer);
+  wakeHintPaint();
+  wakeArmPaint();
+}
+function wakeRowsRest(rows) {
+  var rest = null;
+  for (var k = 0; k < rows.length && rest === null; k++) for (var a = 0; a < rows[k].length && rest === null; a++) rest = wakeParse(rows[k][a]);
+  return rest;
+}
+/* one utterance while armed: words after the wake phrase (or the whole utterance) are the command */
+function wakeArmedHeard(rows, final) {
+  var first = rows.length ? rows[0][0] : '';
+  var rest = wakeRowsRest(rows);
+  var cmd = rest !== null ? rest : String(first || '').trim();
+  if (!final) {
+    if (cmd) { wakeSay('\u201C' + cmd + '\u201D', 'listen'); if (state.view !== 'subjects') wakeReplyShow('\u201C' + cmd + '\u201D'); }
+    return;
+  }
+  wakeDisarm();
+  if (cmd) wakeRunCommand(rows.map(function (r) { return wakeStripLead(r[0]); }));
+  else if (!wake.armed) { /* the final of the wake phrase itself: keep listening for the command */ }
+}
 function wakeHeard(rows, final) {
   var first = rows.length ? rows[0][0] : '';
-  if (talk.open && !wake.armed) {
-    var said = wakeStripLead(first);
+  /* build w: hands-free holds the mic on screens without their own recogniser, so the orb still reacts to words */
+  if (first && String(first).trim()) { try { orbWords(first); } catch (e) {} }
+  if (wake.armed) {
+    /* waiting for the command. The final result of the bare wake phrase itself just settles it. */
+    var r0 = wakeRowsRest(rows);
+    if (r0 !== null && !r0) { if (!final) return; return; }
+    wakeArmedHeard(rows, final);
+    return;
+  }
+  if (talk.open) {
+    /* the chat panel is open (opened only by its button): speech goes to it, but a wake never adds to it */
+    if (wakeRowsRest(rows) !== null) {
+      if (!final) { wakeArm(); return; }
+      var rest1 = wakeRowsRest(rows);
+      wake.armed = true; wake.armAt = Date.now();
+      clearTimeout(wake.awaitTimer);
+      wake.awaitTimer = setTimeout(wakeArmTimeout, WAKE_ARM_MS);
+      if (rest1) { wakeDisarm(); wakeRunCommand(rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; })); }
+      return;
+    }
+    var said = String(first || '').trim();
     if (!final) return;
     if (said) { if (/^(close|stop talking|bye bye)\b|மூடு/.test(said.toLowerCase()) && said.split(' ').length <= 3) { talkClose(); return; } talkTurn(said); }
     return;
   }
-  if (wake.armed) {
-    /* waiting for the command after a bare wake phrase */
-    if (!final) { if (first) wakeSay('\u201C' + first + '\u201D', 'listen'); return; }
-    var cmd = wakeStripLead(first);
-    wake.armed = false;
-    clearTimeout(wake.awaitTimer);
-    wakeHintPaint();
-    if (cmd) wakeRunCommand(rows.map(function (r) { return wakeStripLead(r[0]); }));
-    else wakeIdle();
-    return;
-  }
-  var rest = null, k;
-  for (k = 0; k < rows.length && rest === null; k++) {
-    for (var a = 0; a < rows[k].length && rest === null; a++) rest = wakeParse(rows[k][a]);
-  }
+  var rest = wakeRowsRest(rows);
   if (rest === null) return; /* not woken: ignore silently */
   var now = Date.now();
   if (now - wake.lastWake < 1500) return; /* debounce */
   wake.lastWake = now;
-  wakeChime();
-  wakePulse();
   if (rest) {
-    if (!final) { wakeSay('\u201C' + rest + '\u201D', 'listen'); return; }
+    if (!final) {
+      /* same breath: show the cue, run the command on the final result as before */
+      wakeCueShort(); wakePulse();
+      wakeSay('\u201C' + rest + '\u201D', 'listen');
+      return;
+    }
     wakeRunCommand(rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
     return;
   }
-  if (!final) return; /* wait for the phrase to settle before arming */
-  wake.armed = true;
-  wakeSay(wakeTxt('listening'), 'listen');
-  wakeHintPaint();
-  clearTimeout(wake.awaitTimer);
-  wake.awaitTimer = setTimeout(function () { if (wake.armed) { wake.armed = false; wakeIdle(); wakeHintPaint(); } }, 8000);
+  /* bare wake phrase: armed at once, interim or final */
+  wakeArm();
 }
 function wakeStripLead(text) {
   var p = wakeParse(text);
@@ -9057,9 +9206,10 @@ function wakeRunCommand(texts) {
   }
   wake.lastCmd = texts[0];
   wake.lastOk = done;
-  if (!done && window.AvvaiBrain && !cmd && (AvvaiBrain.intentOf(texts[0]) || (AvvaiBrain.level1.state === 'ready' && texts[0].split(' ').length >= 2))) {
-    /* build u: not a navigation command, so Avvai answers it as conversation */
-    talkOpen(texts[0]);
+  if (!done && window.AvvaiBrain && (AvvaiBrain.intentOf(texts[0]) || (AvvaiBrain.level1.state === 'ready' && texts[0].split(' ').length >= 2))) {
+    /* build w: not a navigation command, so Avvai answers it as conversation: a short spoken answer and a caption.
+       The chat panel is never opened by a wake; it opens only from its own button. */
+    wakeAnswerAloud(texts[0]);
     done = true;
   }
   if (!done) wakeUnknown();
@@ -9081,6 +9231,8 @@ function wakeCmdNorm(t) {
 function wakeCmdParse(text) {
   var t = wakeCmdNorm(text);
   if (!t) return null;
+  /* build w: on a flashcard, "flip" words flip the card */
+  if (/^(please )?(flip|turn|turn over|turn it over|show answer|show the answer|answer)( the card| it| over)?$|திருப்பு|பதில் காட்டு|^பதில்$/.test(t)) return { kind: 'flip' };
   var has = function (re) { return re.test(t); };
   if (has(/\b(stop|be quiet|quiet|silence|shut up|pause speaking)\b|நிறுத்து|அமைதி|போதும்|niruthu|niruttu|amaidhi|podhum/)) return { kind: 'stop' };
   if (has(/\b(slower|slow down|slowly|slow)\b|மெதுவாக|மெதுவா|medhuva|medhuvaa|medhaga/)) return { kind: 'slower' };
@@ -9166,6 +9318,32 @@ function wakeReplyPaint() {
   el.innerHTML = (!toggle ? wakeToggleHtml() : '') + (msg ? '<span class="avvai-reply-t">' + esc(msg) + '</span>' : '');
   el.hidden = !el.innerHTML;
 }
+/* build w: answer a question after a wake, aloud, with a caption. Never opens or adds to the chat panel. */
+function wakeAnswerAloud(text) {
+  var lang = /[\u0B80-\u0BFF]/.test(text) ? 'ta' : 'en';
+  var gen = (wake.ansGen = (wake.ansGen || 0) + 1);
+  var finished = false;
+  var say = function (reply) {
+    if (finished || gen !== wake.ansGen) return;
+    finished = true;
+    var r = reply || {};
+    wakeSpeakLine(r.en || 'Sorry, say it again.', r.ta || r.en || '');
+  };
+  var timer = setTimeout(function () {
+    var r = AvvaiBrain.replyFor('later', lang);
+    say(r);
+  }, 4000);
+  var run;
+  try { run = AvvaiBrain.respond(text, { lang: state.lang, passages: talkPassages() }); } catch (err) { run = Promise.reject(err); }
+  Promise.resolve(run).then(function (res) {
+    clearTimeout(timer);
+    say(res && res.reply);
+  }, function () {
+    clearTimeout(timer);
+    say(AvvaiBrain.replyFor('unsure', lang));
+  });
+}
+
 function wakeUnknown() {
   wakeSpeakLine('Sorry, say it again \u2014 like \u201Copen Civics\u201D.', '\u0BAE\u0BA9\u0BCD\u0BA9\u0BBF\u0B95\u0BCD\u0B95\u0BB5\u0BC1\u0BAE\u0BCD, \u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u2014 \u0B89\u0BA4\u0BBE\u0BB0\u0BA3\u0BAE\u0BBE\u0B95 \u201C\u0B95\u0BC1\u0B9F\u0BBF\u0BAE\u0BC8\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD \u0BA4\u0BBF\u0BB1\u201D.');
 }
@@ -9188,6 +9366,7 @@ function wakeNavExec(cmd) {
     case 'subjects':
       showSubjects(); return true;
     case 'back':
+      /* build w: on a study card, "back" is the previous card */
       if (v === 'subjects') return true;
       navBack(); return true;
     case 'subject':
@@ -9205,6 +9384,14 @@ function wakeNavExec(cmd) {
         var found = [];
         SUBJECTS.forEach(function (s) { var h = parseUnitVoice(cmd.text, subjectLessons(s.id)); if (h) found.push(h); });
         if (found.length === 1) return wakeOpenLesson(found[0]);
+      }
+      return false;
+    case 'flip':
+      if (v === 'tutor' && fcLive() && fcStage(state.tutor) === 'study') {
+        var fq = activeQuestion();
+        if (fq && !TVTExercise.isBrief(fq)) { fcLaunch(); return true; }
+        fcTurn(state.tutor.fc && state.tutor.fc.back ? false : true);
+        return true;
       }
       return false;
     case 'next':
@@ -9275,9 +9462,15 @@ function wakeTap(event) {
   if (talk.open) {
     try {
       var last = event.results[event.results.length - 1];
-      if (last && last.isFinal && last[0] && last[0].transcript) {
+      if (last && last[0] && last[0].transcript) {
         var key = event.results.length + '|' + last[0].transcript;
-        if (talk.lastTap !== key) { talk.lastTap = key; talkTurn(wakeStripLead(last[0].transcript)); }
+        var isWake = wakeParse(last[0].transcript) !== null;
+        if (talk.lastTap !== key) {
+          if (isWake || wake.armed) {
+            /* build w: a wake (or the command after it) never adds to the chat panel */
+            if (last.isFinal || isWake || wake.armed) { talk.lastTap = last.isFinal ? key : talk.lastTap; wakeHeard([[last[0].transcript]], !!last.isFinal); }
+          } else if (last.isFinal) { talk.lastTap = key; talkTurn(wakeStripLead(last[0].transcript)); }
+        }
       }
       return true;
     } catch (err) { return true; }
@@ -9302,12 +9495,8 @@ function wakeTap(event) {
       var g = groups[u];
       if (wake.armed && wakeTapState.armedUtt !== u) {
         /* the command after a bare wake phrase */
+        wakeArmedHeard(g.rows, g.final);
         wakeTapState.consumed[u] = true; consumedNow = true;
-        if (!g.final) { if (g.rows[0][0]) wakeReplyShow('\u201C' + g.rows[0][0] + '\u201D'); return; }
-        wake.armed = false; clearTimeout(wake.awaitTimer);
-        var cmd = wakeStripLead(g.rows[0][0]);
-        if (cmd) wakeRunCommand(g.rows.map(function (r) { return wakeStripLead(r[0]); })); else wakeIdle();
-        wakeHintPaint();
         return;
       }
       var rest = null;
@@ -9320,19 +9509,13 @@ function wakeTap(event) {
       var now = Date.now();
       if (now - wake.lastWake < 1500 && !rest) return;
       wake.lastWake = now;
-      wakeChime();
       if (rest) {
-        if (!g.final) { wakeReplyShow('\u201C' + rest + '\u201D'); return; }
+        if (!g.final) { wakeCueShort(); wakePulse(); wakeReplyShow('\u201C' + rest + '\u201D'); return; }
         wakeRunCommand(g.rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
         return;
       }
-      if (!g.final) return;
-      wake.armed = true;
-      wakeTapState.armedUtt = u;
-      wakeReplyShow(wakeTxt('listening'));
-      wakeHintPaint();
-      clearTimeout(wake.awaitTimer);
-      wake.awaitTimer = setTimeout(function () { if (wake.armed) { wake.armed = false; wakeIdle(); wakeHintPaint(); wakeReplyShow(''); } }, 8000);
+      /* build w: armed at once, on the interim result */
+      if (!wake.armed) { wakeTapState.armedUtt = u; wakeArm(); }
     });
     return consumedNow;
   } catch (err) { return false; }
@@ -9601,6 +9784,7 @@ document.addEventListener('submit', function (event) {
 function wakeSet(on) {
   wake.on = !!on;
   wake.armed = false;
+  if (wake.on) { wake.denied = false; wake.gestured = true; }
   if (!wake.on) wakeStopRec();
   try { localStorage.setItem('tvt-wake', wake.on ? '1' : '0'); } catch (err) { /* private mode */ }
   render();
@@ -9609,6 +9793,7 @@ function wakeSet(on) {
 
 function render() {
   if (state.view !== 'spell' && state.spellRec) spellStop();
+  if (state.view !== 'subjects') state.subjVoicePending = false;
   if (state.view !== 'subjects' && (state.subjRec || state.subjGen)) { if (state.subjRec) subjStopVoice(); }
   if (state.view !== 'home' && state.pickRec) stopVoicePick();
   if (state.holding || state.rec) stopListening();
@@ -9635,6 +9820,7 @@ function render() {
     afterRender();
     if (!wake.watch) wake.watch = setInterval(wakeSync, 500);
     wakeReplyPaint();
+    wakeLivePaint();
     brainAutoCheck();
   } catch (err) {
     root.textContent = 'Something went wrong. ' + (err && err.message ? err.message : '');
@@ -9937,7 +10123,14 @@ function boot() {
   }
   state.debug = /(?:^|[?&])debug=1(?:&|$)/.test(location.search);
   /* build t: hands-free wake is opt-in; ?wake=1 starts it on for the demo */
-  try { wake.on = wakeWanted() || localStorage.getItem('tvt-wake') === '1'; } catch (err) { wake.on = wakeWanted(); }
+  /* build w: on by default; the student's own "off" is remembered; ?wake=0 forces it off, ?wake=1 forces it on */
+  try {
+    var saved = localStorage.getItem('tvt-wake');
+    wake.on = wakeForcedOff() ? false : (wakeWanted() ? true : saved !== '0');
+  } catch (err) { wake.on = !wakeForcedOff(); }
+  document.addEventListener('pointerdown', wakeGesture, true);
+  document.addEventListener('keydown', wakeGesture, true);
+  wakePermCheck();
   state.showAll = state.debug || /(?:^|[?&])all=1(?:&|$)/.test(location.search);
   state.forceWhisper = /(?:^|[?&])whisper=1(?:&|$)/.test(location.search);
   if (!state.forceWhisper) {

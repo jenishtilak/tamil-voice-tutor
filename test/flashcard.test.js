@@ -364,3 +364,43 @@ test('phone: the card fits a 390x844 screen with no scroll, big buttons, and Tam
     } finally { await h.done(); }
   }
 });
+
+/* ---------- build w: flipping and moving between cards by voice, on the card's own mic ---------- */
+test('build w: voice flip words ("turn", "turn over", "show answer", "திருப்பு", "பதில்") turn the card to the answer, and never mark anything wrong', { skip, timeout: 240000 }, async () => {
+  for (const word of ['turn', 'turn over', 'show answer', 'திருப்பு', 'பதில்']) {
+    const h = await openCard({ brief: 1 });
+    try {
+      assert.ok(await h.waitFor(() => window.__srs.some((r) => r.running) && !state.tutorSpeaking, 15000), 'the mic is listening on the card');
+      const before = await h.page.evaluate(() => ({ i: state.tutor.index, results: state.tutor.results.length }));
+      await h.page.evaluate((w) => { const r = window.__srs.filter((x) => x.running).pop(); r.emit([{ t: w, f: false }]); }, word);
+      assert.ok(await h.waitFor(() => !!state.tutor.fc.back && !!document.querySelector('.fc-card.is-back'), 3000), 'saying "' + word + '" turns the card to the answer');
+      const after = await h.page.evaluate(() => ({ i: state.tutor.index, results: state.tutor.results.length, flash: state.hearFlash }));
+      assert.equal(after.i, before.i); assert.equal(after.results, before.results, 'nothing graded');
+      assert.notEqual(after.flash, 'hint', 'never marked wrong');
+      assert.deepEqual(h.errors, []);
+    } finally { await h.done(); }
+  }
+});
+
+test('build w: "next" / "அடுத்து" and "previous" / "back" / "முந்தைய" move between cards by voice', { skip, timeout: 180000 }, async () => {
+  const h = await openCard({ brief: 1 });
+  try {
+    const idx = () => h.page.evaluate(() => state.tutor.index);
+    const sayW = async (w) => { await h.waitFor(() => window.__srs.some((r) => r.running) && !state.tutorSpeaking, 15000); await h.page.evaluate((x) => { const r = window.__srs.filter((q) => q.running).pop(); r.emit([{ t: x, f: true }]); }, w); await sleep(900); };
+    const start = await idx();
+    await sayW('next');
+    assert.ok(await idx() > start, 'next moves on: ' + start + ' -> ' + (await idx()));
+    const mid = await idx();
+    await sayW('previous');
+    assert.ok(await idx() < mid, 'previous goes back');
+    await sayW('அடுத்து');
+    assert.ok(await idx() > start, 'அடுத்து moves on');
+    await sayW('முந்தைய');
+    assert.equal(await idx(), start, 'முந்தைய goes back');
+    await sayW('next');
+    await sayW('back');
+    assert.equal(await idx(), start, '"back" goes to the previous card');
+    assert.equal(await h.page.evaluate(() => state.view), 'tutor');
+    assert.deepEqual(h.errors, []);
+  } finally { await h.done(); }
+});

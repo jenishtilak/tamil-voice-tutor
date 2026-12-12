@@ -130,3 +130,49 @@ test('voice navigation: quiz and game from the lesson page, bare wake then comma
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });
+
+/* ---------- build w: flip and card moves after "Hey Guru" ---------- */
+test('build w: after "Hey Guru", flip words turn the study card and next/previous/back move between cards', { skip, timeout: 240000 }, async () => {
+  const s = await launch(1280, 800, '?wake=1');
+  try {
+    const { page } = s;
+    await ready(s);
+    await page.evaluate(() => { state.lang = 'en'; chooseClass('c9'); state.view = 'home'; render(); chooseLesson('c9-ss-l4'); startLesson(); });
+    await s.waitFor(() => state.view === 'tutor' && state.tutor && state.tutor.phase === 'ask', 40000);
+    await page.evaluate(() => {
+      const qs = tutorLesson(state.tutor, locateLesson(state.tutor.lessonId).lesson).questions;
+      const b = qs.map((q, i) => (q.type === 'brief' ? i : -1)).filter((i) => i >= 0);
+      state.tutor.index = b[1]; state.tutor.results = Array.from({ length: b[1] }, () => ({ stars: 3, matchedIds: [], missedIds: [] }));
+      state.tutor.phase = 'ask'; state.busy = false; state.gradedThisTurn = false; askCurrentQuestion();
+    });
+    assert.ok(await s.waitFor(() => !!document.getElementById('fc'), 8000), 'study card');
+    const hey = async (cmd) => {
+      let ok = false;
+      for (let n = 0; n < 40 && !ok; n++) { ok = await page.evaluate(() => { window.__r = (window.__srs || []).filter((r) => r.running).pop() || null; return !!window.__r; }); if (!ok) await sleep(250); }
+      await sleep(1700);
+      await page.evaluate(() => { wake.lastWake = 0; });
+      await page.evaluate((c) => { const r = (window.__srs || []).filter((x) => x.running).pop() || window.__r; r.emit([{ t: 'hey guru ' + c, f: true }]); }, cmd);
+      await sleep(1200);
+    };
+    const idx = () => page.evaluate(() => state.tutor.index);
+    for (const w of ['flip', 'turn over', 'show answer']) {
+      await page.evaluate(() => { if (state.tutor.fc && state.tutor.fc.back) fcTurn(false); });
+      await sleep(500);
+      await hey(w);
+      assert.equal(await page.evaluate(() => !!(state.tutor.fc && state.tutor.fc.back)), true, '"hey guru ' + w + '" turns the card');
+    }
+    await hey('திருப்பு');
+    assert.equal(await page.evaluate(() => state.view), 'tutor');
+    const start = await idx();
+    await hey('next');
+    assert.ok(await idx() > start, 'hey guru next: ' + start + ' -> ' + (await idx()));
+    await hey('previous');
+    assert.equal(await idx(), start, 'hey guru previous');
+    await hey('next card');
+    // "back" after "Hey Guru" keeps its navigation meaning (back chain to the lesson page); "previous" moves to the previous card.
+    await hey('back');
+    assert.equal(await page.evaluate(() => state.view), 'lesson', 'hey guru back leaves the cards for the lesson page');
+    assert.equal(await page.evaluate(() => !!document.getElementById('avvai-talk')), false, 'no chat panel');
+    assert.deepEqual(s.errors, []);
+  } finally { await s.close(); }
+});

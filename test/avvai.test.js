@@ -141,7 +141,7 @@ const type = async (s, t, ms) => { await s.page.evaluate((x) => { document.getEl
 const lastLine = (s) => s.page.evaluate(() => { const l = document.querySelectorAll('#avvai-talk .talk-line.is-avvai'); return l.length ? l[l.length - 1].textContent : ''; });
 
 test('Talk to Avvai: Level 0 answers at once, hands-free stays OFF, one recogniser only, closes cleanly', { skip, timeout: 300000 }, async () => {
-  const s = await boot('?brain=0');
+  const s = await boot('?brain=0&wake=0');
   try {
     const { page } = s;
     assert.equal(await page.evaluate(() => document.getElementById('wake-toggle').getAttribute('aria-pressed')), 'false');
@@ -166,7 +166,7 @@ test('Talk to Avvai: Level 0 answers at once, hands-free stays OFF, one recognis
 });
 
 test('Talk to Avvai: Tamil script gets a Tamil reply and Tamil speech; English gets English', { skip, timeout: 300000 }, async () => {
-  const s = await boot('?brain=0');
+  const s = await boot('?brain=0&wake=0');
   try {
     const { page } = s;
     await openTalk(s);
@@ -184,7 +184,7 @@ test('Talk to Avvai: Tamil script gets a Tamil reply and Tamil speech; English g
 });
 
 test('offers work end to end: "quiz me" then the button starts a quiz; "open civics" then "yes" opens Civics', { skip, timeout: 300000 }, async () => {
-  const s = await boot('?brain=0');
+  const s = await boot('?brain=0&wake=0');
   try {
     const { page } = s;
     await openTalk(s);
@@ -205,7 +205,7 @@ test('offers work end to end: "quiz me" then the button starts a quiz; "open civ
 });
 
 test('Level 1 (mock) loads lazily after the core is ready; threshold answers and honest fallback; timeout never sticks', { skip, timeout: 300000 }, async () => {
-  const s = await boot('?brain=1', { pre: 'window.__brainDelay = 300;' });
+  const s = await boot('?brain=1&wake=0', { pre: 'window.__brainDelay = 300;' });
   try {
     const { page } = s;
     assert.ok(await s.waitFor(() => AvvaiBrain.level1.state === 'ready' && !!AvvaiBrain.level1.vecs, 15000), 'Level 1 ready in the background');
@@ -231,7 +231,7 @@ test('Level 1 (mock) loads lazily after the core is ready; threshold answers and
 });
 
 test('?brain=0 never loads the model, even when it would otherwise start; Level 0 still answers', { skip, timeout: 300000 }, async () => {
-  const s = await boot('?brain=0', { pre: 'window.__brainDelay = 100;' });
+  const s = await boot('?brain=0&wake=0', { pre: 'window.__brainDelay = 100;' });
   try {
     await sleep(3500);
     assert.equal(await s.page.evaluate(() => window.__mockLoads || 0), 0);
@@ -245,7 +245,7 @@ test('?brain=0 never loads the model, even when it would otherwise start; Level 
 
 for (const [w, h] of [[1280, 800], [390, 844]]) {
   test('the sheet never covers the Talk button or the subject tiles at ' + w + 'x' + h + ' (light and dark)', { skip, timeout: 300000 }, async () => {
-    for (const q of ['?brain=0', '?brain=0&dark=1']) {
+    for (const q of ['?brain=0&wake=0', '?brain=0&wake=0&dark=1']) {
       const s = await boot(q, { w, h });
       try {
         const { page } = s;

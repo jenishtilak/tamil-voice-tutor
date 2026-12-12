@@ -4316,3 +4316,32 @@ body.talk-open { align-items: flex-start; }
 body.talk-open .app-shell, body.talk-open .app-shell.fit-screen { max-height: calc(100dvh - var(--talk-h, 0px) - 16px); min-height: 0; overflow-y: auto; }
 body.talk-open .app-shell > .ux { min-height: 0; height: auto; overflow: visible; }
 @media (max-width: 480px) { .avvai-talk { width: 100vw; max-height: min(44vh, 376px); } }
+
+/* ===== build w: armed ring right after a wake phrase ===== */
+body.wake-listening .ux-orb .ux-ring { border-color: #0F6E7A; border-width: 3px; box-shadow: 0 0 0 8px rgba(15, 110, 122, 0.22); animation: wake-armed-pulse 1.2s ease-in-out infinite; }
+html[data-theme="dark"] body.wake-listening .ux-orb .ux-ring { border-color: #7fd6e0; box-shadow: 0 0 0 8px rgba(127, 214, 224, 0.24); }
+body.wake-listening .wake-hint.is-listening { color: #0F6E7A; }
+html[data-theme="dark"] body.wake-listening .wake-hint.is-listening { color: #7fd6e0; }
+body.wake-listening .wake-toggle.is-on { box-shadow: 0 0 0 4px rgba(15, 110, 122, 0.35); }
+@keyframes wake-armed-pulse { 0%, 100% { box-shadow: 0 0 0 6px rgba(15, 110, 122, 0.28); } 50% { box-shadow: 0 0 0 14px rgba(15, 110, 122, 0.06); } }
+@media (prefers-reduced-motion: reduce) { body.wake-listening .ux-orb .ux-ring { animation: none; } }
+
+/* ===== build w: always-visible hands-free indicator ===== */
+.wake-live { position: fixed; left: 16px; bottom: 16px; z-index: 55; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; color: #1A1F22; border: 1px solid #D9D3C5; font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.10); pointer-events: none; }
+html[data-theme="dark"] .wake-live { background: #23282c; color: #f3f5f6; border-color: #3a4046; }
+.wake-live-dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa3a8; }
+.wake-live[data-mode="on"] .wake-live-dot, .wake-live[data-mode="idle"] .wake-live-dot { background: #1E8E5A; }
+.wake-live[data-mode="armed"] .wake-live-dot { background: #0F6E7A; box-shadow: 0 0 0 4px rgba(15,110,122,.25); }
+.wake-live[data-mode="tap"] .wake-live-dot { background: #B8860B; }
+body.talk-open .wake-live { display: none; }
+@media (max-width: 480px) { .wake-live { left: 8px; bottom: 8px; font-size: 12px; } }
+
+/* ===== build w: hands-free is on by default, so its hint sits in the top bar on every screen.
+   Keep Back and the brand at their natural width; the hint gives way (ellipsis) instead of pushing them under the right side. ===== */
+.ux-top-l { flex: 0 0 auto; }
+.ux-top-r { min-width: 0; flex: 0 1 auto; }
+/* the long hint is dropped from the top bar on wider screens (the bottom-left indicator carries the state); it stays on its own line on phones */
+/* on phones the always-on hint would push the language switch onto its own row and over the lesson text */
+@media (min-width: 481px) { .ux-top-r .wake-hint { display: none; } }
+@media (max-width: 480px) { .ux-top-r:has(.wake-toggle.is-on) .wake-hint { display: none; } }
+.ux-top-r .wake-toggle { flex: none; white-space: nowrap; }
