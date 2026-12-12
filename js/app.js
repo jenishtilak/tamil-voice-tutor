@@ -1328,7 +1328,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212x';
+    tag.src = 'js/whisper.js?v=vivamain-20261212y';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -4153,6 +4153,7 @@ function chooseSection(section) {
 }
 
 function chooseLesson(id) {
+  state.headHit = null;
   var found = locateLesson(id);
   if (!found) return;
   if (!classVisible(found.cls)) return;
@@ -4356,7 +4357,7 @@ function spellWord() { var sp = state.spell; return sp ? sp.words[sp.i] : ''; }
 function spellHtml() {
   var sp = state.spell;
   var lang = state.lang === 'en' ? 'en' : 'ta';
-  var bar = '<header class="bar"><button type="button" class="icon-btn" data-action="spell-back" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
+  var bar = '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="spell-back" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title">' + esc(spTxt('title')) + '</h1>' + langSwitchHtml() + '</header>';
   if (sp.over) {
     var helped = sp.words.filter(function (w) { return sp.helped[w]; });
@@ -4592,6 +4593,7 @@ function lessonPageHtml() {
   var lpart = lesson.part || state.part || '';
   return '<section class="ux ux-lesson" id="ux-lesson"' + (lpart ? ' data-accent="' + esc(String(lpart).toLowerCase()) + '"' : '') + '>' +
     uxTopbar({ action: 'lesson-back', label: back, cls: '' }) +
+    subjSwitchHtml() +
     '<div class="ux-body"><header class="ux-hero ux-lhead">' +
     '<p class="ux-kicker ux-crumb">' + esc(subjectLine) + (unit ? ' \u00B7 ' + esc(unit) : '') + '</p>' +
     '<h1 class="ux-h1" id="lp-title" tabindex="-1">' + esc(title) + '</h1>' +
@@ -4715,10 +4717,9 @@ function navStopAll() {
   if (typeof spellStop === 'function') spellStop();
   subjStopVoice();
 }
-/* show the screen at `to`, a level above the one on show */
-function navShow(to) {
-  var from = navLevel();
-  if (from === 'game' && to === 'question') { fcBackToDeck(); return; }
+/* build y: leave whatever is running on the screen at level `from` (tutor, flashcards, shooter, spell, quiz, blaster,
+   recap, read-aloud, mic) so nothing is left half-alive. Answers are saved as they are given. */
+function navTearDown(from) {
   navStopAll();
   if (NAV_RANK[from] >= 3) {
     if (state.tutor && state.tutor.lessonId) state.lessonId = state.tutor.lessonId;
@@ -4733,7 +4734,23 @@ function navShow(to) {
     state.blaster = null;
     state.quiz = null;
   }
+  if (state.view === 'tutor' || state.view === 'recap' || state.view === 'spell') { state.tutor = null; state.spell = null; state.busy = false; }
   state.sheet = null;
+}
+/* build y: the voice route out of any screen: close chat, tear down, then go */
+function wakeJump(go) {
+  if (talk.open) { try { talkClose(); } catch (err) { /* none */ } }
+  navTearDown(navLevel());
+  wakeHeadChoice.ids = null;
+  go();
+  return true;
+}
+var wakeHeadChoice = { ids: null, at: 0 };
+/* show the screen at `to`, a level above the one on show */
+function navShow(to) {
+  var from = navLevel();
+  if (from === 'game' && to === 'question') { fcBackToDeck(); return; }
+  navTearDown(from);
   if (to === 'section' || to === 'question' || to === 'game') {
     if (navLessonHasPage()) { state.view = 'lesson'; render(); focusLessonTitle(); return; }
     showLessons();
@@ -5125,6 +5142,25 @@ function voiceChipHtml() {
 }
 
 /* slim top bar: Back (optional), the voice mark, then the chip and the language switch on the right */
+/* build y: the ways out to another subject, always on screen. barSubjectsHtml is the compact button in every
+   deep bar; subjSwitchHtml is the chip row under the top bar of the lesson list and the lesson page. */
+function barSubjectsHtml() {
+  return '<button type="button" class="bar-subj" data-action="to-subjects-hard" aria-label="' + esc(subjTxt('all')) + '">' + pico('globe') + '<span>' + esc(subjTxt('all')) + '</span></button>';
+}
+function subjSwitchHtml() {
+  var cur = homePart();
+  var chips = SUBJECTS.filter(function (s) { return subjectLessons(s.id).length > 0; }).map(function (s) {
+    return '<button type="button" class="ux-chip' + (s.id === cur ? ' is-on' : '') + '" data-action="switch-subject" data-part="' + esc(s.id) + '"' + (s.id === cur ? ' aria-current="true"' : '') + '>' + pico(s.pi) + '<span>' + esc(subjName(s)) + '</span></button>';
+  }).join('');
+  return '<nav class="ux-switch" aria-label="' + esc(subjTxt('switch')) + '"><button type="button" class="ux-chip ux-chip-all" data-action="to-subjects-hard">' + icon('back') + '<span>' + esc(subjTxt('all')) + '</span></button>' + chips + '</nav>';
+}
+function toSubjectsHard() {
+  if (talk.open) { try { talkClose(); } catch (err) { /* none */ } }
+  stopVoicePick();
+  navTearDown(navLevel());
+  showSubjects();
+}
+
 function uxTopbar(back) {
   var left = '';
   if (back) {
@@ -5515,8 +5551,8 @@ var SUBJECTS = [
   { id: 'Economics', icon: 'coins', pi: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
 ];
 var SUBJ_TXT = {
-  en: { ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
-  ta: { ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
+  en: { all: 'Subjects', switch: 'Switch subject', ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
+  ta: { all: 'பாடங்கள்', switch: 'பாடத்தை மாற்று', ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
 };
 function subjTxt(key) { return SUBJ_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
 function subjName(s) { return state.lang === 'en' ? s.en : s.ta; }
@@ -5809,6 +5845,7 @@ function showProgress() {
 }
 
 function showSubjects() {
+  state.headHit = null;
   state.view = 'subjects';
   state.sheet = null;
   state.subjSay = '';
@@ -5927,6 +5964,7 @@ function subjListen(tries) {
 }
 
 function chooseSubject(part) {
+  state.headHit = null;
   var list = subjectLessons(part);
   if (!list.length) return;
   subjStopVoice();
@@ -5963,7 +6001,7 @@ function unitRowHtml(lesson, sub, on) {
     var c = 2 * Math.PI * r;
     ring = '<svg class="ux-prog" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="' + r + '" class="ux-prog-t"/><circle cx="14" cy="14" r="' + r + '" class="ux-prog-f" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + (c * (1 - pct / 100)).toFixed(1) + '"/></svg>';
   }
-  return '<li><button type="button" class="ux-unit' + (on ? ' is-on' : '') + '" data-subject="' + esc(sub ? sub.id : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+  return '<li><button type="button" class="ux-unit' + (on ? ' is-on' : '') + ((state.headHit || []).indexOf(lesson.id) >= 0 ? ' is-hit' : '') + '" data-subject="' + esc(sub ? sub.id : '') + '" data-action="choose-lesson" data-id="' + esc(lesson.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
     num + '<span class="ux-unit-t"><strong>' + esc(u.title) + '</strong><small>' + esc(meta) + '</small></span>' + ring +
     pill + '<span class="ux-go" aria-hidden="true">' + icon('chevron') + '</span></button></li>';
 }
@@ -6014,6 +6052,7 @@ function homeHtml() {
       '<h1 class="ux-h1" id="hero-hello" tabindex="-1">' + esc(homeTxt('hello')) + '</h1>';
   return '<section class="ux ux-home" id="ux-home"' + (part ? ' data-accent="' + esc(part.toLowerCase()) + '"' : '') + '>' +
     uxTopbar({ action: 'to-subjects', label: part ? (state.lang === 'en' ? 'Subjects' : '\u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD') : uxTxt('back'), cls: '' }) +
+    (part ? subjSwitchHtml() : '') +
     '<div class="ux-body"><div class="ux-hero">' + hero +
     uxOrbHtml('pick-mic', 'voice-pick', homeTxt('sayAria'), 'pick-say', uxSayLine()) +
     '</div><div class="ux-main">' +
@@ -6090,7 +6129,7 @@ function tutorHtml() {
     : '';
   var tloc = locateLesson(session.lessonId);
   var tpart = tloc && tloc.lesson && tloc.lesson.part ? String(tloc.lesson.part).toLowerCase() : (state.part || '');
-  return '<section class="lesson' + (fcStudy ? ' is-study' : '') + '"' + (tpart ? ' data-accent="' + esc(tpart) + '"' : '') + '><header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' +
+  return '<section class="lesson' + (fcStudy ? ' is-study' : '') + '"' + (tpart ? ' data-accent="' + esc(tpart) + '"' : '') + '><header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('back')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title teal">' + esc(ui('tutor')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="progress-row"><p class="step">' + esc(qOfText(session.index + 1, total)) + '</p>' +
     '<div class="q-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + total + '" aria-valuenow="' + (session.index + 1) + '"><i style="width:' + Math.round(100 * (session.index + 1) / Math.max(1, total)) + '%"></i></div>' +
@@ -6152,7 +6191,7 @@ function recapHtml() {
     }).join('');
   }
   return '<section class="hud-screen is-happy">' +
-    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title">' + esc(ui('recap')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
     '<div class="score-card">' +
@@ -6189,7 +6228,7 @@ function quizHtml() {
     return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + icon(ok ? 'tick' : 'x') + '</span>';
   }).join('');
   return '<section class="hud-screen is-happy">' +
-    '<header class="bar"><button type="button" class="icon-btn" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+    '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title">' + esc(ui('quiz')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="gauge-row"><div class="hud-gauge"><b id="quiz-time"' + (quiz.timeLeft <= 15 ? ' class="urgent"' : '') + '>' + esc(fmt(quiz.timeLeft)) + '</b><span>' + esc(ui('time')) + '</span></div>' +
     '<div class="hud-gauge"><b>' + icon('flame') + quiz.streak + '</b><span>' + esc(ui('streak')) + '</span></div>' +
@@ -6211,7 +6250,7 @@ function quizEndHtml() {
   var quiz = state.quiz;
   var high = quiz.isNew ? '<p class="high">' + icon('trophy') + ' ' + esc(ui('newHigh')) + '</p>' : '';
   return '<section class="hud-screen is-happy">' +
-    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title">' + esc(quiz.stopped ? ui('quizStopped') : ui('timesUp')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="hero-badge" aria-hidden="true">' + faceMarkup() + '</div>' +
     '<div class="score-card"><p class="end-score">' + quiz.score + '</p>' +
@@ -8511,7 +8550,7 @@ function blasterHtml() {
       '<span class="bl-star-text"><b>' + esc(main) + '</b>' + (sub && sub !== main ? '<small>' + esc(sub) + '</small>' : '') + '</span></button>';
   }).join('');
   return '<section class="lesson blaster-screen">' +
-    '<header class="bar"><button type="button" class="icon-btn" data-action="blaster-quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' +
+    '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="blaster-quit" aria-label="' + esc(ui('endGame')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title gold">' + esc(ui('blaster')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="progress-row"><p class="step">' + esc(ui('blasterRound') + ' ' + (game.cursor + 1) + ' / ' + game.order.length) + '</p>' +
     '<div class="dots" aria-hidden="true">' + dots + '</div>' +
@@ -8541,7 +8580,7 @@ function blasterEndHtml() {
     return '<span class="result-tag' + (ok ? ' is-on' : '') + '">' + (index + 1) + ' ' + (ok ? icon('star') : '·') + '</span>';
   }).join('');
   return '<section class="hud-screen is-happy blaster-end">' +
-    '<header class="bar"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' +
+    '<header class="bar"><span class="bar-l"><button type="button" class="icon-btn" data-action="home" aria-label="' + esc(ui('home')) + '">' + icon('back') + '</button>' + barSubjectsHtml() + '</span>' +
     '<h1 class="bar-title gold">' + esc(ui('blasterDone')) + '</h1>' + langSwitchHtml() + '</header>' +
     '<div class="bl-end-sky" aria-hidden="true">' + icon('star') + icon('sparkles') + icon('star') + icon('sparkles') + icon('star') + '</div>' +
     '<div class="score-card"><p class="end-score" id="bl-end-score">' + sum.score + '</p>' +
@@ -9184,6 +9223,7 @@ function wakeRunCommand(texts) {
   texts = texts.filter(function (t) { return t && t.trim(); });
   if (!texts.length) { wakeIdle(); return; }
   /* build t addition: voice navigation works from any screen */
+  if (wakeHeadChoice.ids && wakeHeadChoiceTry(texts)) { wake.lastCmd = texts[0]; wake.lastOk = true; wakeReplyPaint(); wakeHintPaint(); return; }
   var cmd = null, c;
   for (c = 0; c < texts.length && !cmd; c++) cmd = wakeCmdParse(texts[c]);
   var done = false;
@@ -9250,7 +9290,15 @@ function wakeCmdParse(text) {
   var startWord = /\b(start|begin|practi[cs]e|study)\b|தொடங்கு|ஆரம்பி|பயிற்சி|thodangu|aarambi|payirchi/.test(t);
   if (startWord && !/\b(unit|lesson|chapter)\b/.test(t)) return { kind: 'start' };
   var unitWord = /\b(unit|lesson|chapter|alagu|paadam|padam)\b|அலகு|பாடம்/.test(t);
-  if (subs.length === 1 && !unitWord) return { kind: 'subject', id: subs[0] };
+  if (subs.length === 1 && !unitWord) {
+    /* build y: "Geography Lithosphere": a subject plus other words is a heading inside that subject */
+    var restToks = t.replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(function (tk) {
+      if (tk.length < 4 || /^(open|show|take|please|class|subject|subjects|lesson|lessons|unit|units|chapter|start|study|learn|about|want|guru|avvai|hey|with|from|into|that|this)$/.test(tk)) return false;
+      return !SUBJECTS.some(function (s) { return s.words.some(function (w) { return w === tk || (tk.length >= 5 && w.length >= 5 && w.indexOf(tk.slice(0, 5)) === 0); }); });
+    });
+    if (restToks.length) return { kind: 'unit', subject: subs[0], text: t };
+    return { kind: 'subject', id: subs[0] };
+  }
   if (unitWord || /\d/.test(t) || subs.length === 0) {
     return { kind: 'unit', subject: subs.length === 1 ? subs[0] : '', text: t };
   }
@@ -9275,6 +9323,129 @@ function wakeNavPart() {
   if (loc && loc.lesson && loc.lesson.part) return loc.lesson.part;
   return homePart();
 }
+/* build y: find a lesson heading by voice in any open subject: fuzzy whole words, stems, one-letter slips, both languages */
+var HEAD_STOP = /^(open|show|take|please|the|and|for|with|into|from|class|subject|subjects|lesson|lessons|unit|units|chapter|chapters|number|start|study|learn|about|want|guru|avvai|hey|that|this|you|can|let|lets|play|read|tell|go|goto|ku|po|thirandhu|thiru|\u0BA4\u0BBF\u0BB1|\u0BAA\u0BCB|\u0B95\u0BCD\u0B95\u0BC1)$/;
+function headToks(str) {
+  return String(str || '').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+}
+function headTokScore(q, w) {
+  if (q === w) return 1;
+  if (q.length >= 4 && w.length >= 4 && (w.indexOf(q) === 0 || q.indexOf(w) === 0)) return 0.9;
+  if (/[^\x00-\x7f]/.test(q) && q.length >= 4 && w.length >= 4 && w.slice(0, 4) === q.slice(0, 4)) return 0.8;
+  if (q.length >= 6 && w.length >= 6 && subjEdit1(q, w)) return 0.85;
+  return 0;
+}
+function headNumberOf(text) {
+  var raw = String(text || '').toLowerCase().replace(/[.,!?"'\u201C\u201D]/g, ' ').replace(/\s+/g, ' ').trim();
+  var m = raw.match(/(?:unit|lesson|chapter|number|no|\u0B85\u0BB2\u0B95\u0BC1|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD)\s*(\d{1,2}|[a-z\u0B80-\u0BFF]+)/);
+  var n = 0;
+  if (m) n = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : (NUM_WORDS[m[1]] || 0);
+  if (!n) { var d = raw.match(/^\D*(\d{1,2})\D*$/); if (d) n = parseInt(d[1], 10); }
+  return n;
+}
+/* generic words never pick a lesson on their own (unless that is all that was said) */
+var HEAD_GENERIC = /^(india|indian|tamil|nadu|world|state|states|early|age|ages|modern|ancient|forms?|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF\u0BBE|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF|\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD|\u0BA8\u0BBE\u0B9F\u0BC1|\u0B89\u0BB2\u0B95\u0BAE\u0BCD|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD|\u0B85\u0BB2\u0B95\u0BC1)$/;
+var HEAD_QUESTION = /^(what|whats|why|how|who|when|where|which|tell|explain|define|describe|is|are|do|does|can|could|would|should)\b|\?$/;
+/* -> { ids: [best, ...close seconds], many: bool (more than three fit), part } ; ids is empty when nothing fits */
+function wakeFindHeading(text, subj) {
+  var parts = subj ? [subj] : subjOpenIds();
+  var pool = [];
+  parts.forEach(function (pt) { subjectLessons(pt).forEach(function (l) { if (pool.indexOf(l) < 0) pool.push(l); }); });
+  var num = headNumberOf(text);
+  if (num && subj) {
+    var sorted = unitsSorted(pool);
+    var byNum = sorted.filter(function (l) { return unitInfo(l).n === num; })[0] || (sorted.some(function (l) { return unitInfo(l).n; }) ? null : sorted[num - 1]);
+    if (byNum) return { ids: [byNum.id], num: true };
+  }
+  var lowered = String(text || '').toLowerCase().trim();
+  if (!subj && HEAD_QUESTION.test(lowered) && !/\b(unit|lesson|chapter)\b/.test(lowered)) return { ids: [] };
+  var q = headToks(text).filter(function (tk) {
+    if (HEAD_STOP.test(tk) || /^\d+$/.test(tk)) return false;
+    if (NUM_WORDS[tk]) return false;
+    if (tk.length < 3) return false;
+    return !SUBJECTS.some(function (s) { return s.words.some(function (w) { return w === tk; }); });
+  });
+  var distinct = q.filter(function (tk) { return !HEAD_GENERIC.test(tk); });
+  if (distinct.length) q = distinct;
+  if (!q.length) return { ids: [] };
+  var scored = [];
+  pool.forEach(function (l) {
+    var best = null;
+    [l.title && l.title.en, l.title && l.title.ta].forEach(function (raw) {
+      if (!raw) return;
+      var u = unitInfo({ title: { en: raw, ta: raw } });
+      var tt = headToks(u.title).filter(function (w) { return w.length >= 3 && !HEAD_STOP.test(w) && !/^\d+$/.test(w); });
+      if (!tt.length) return;
+      var m = 0, tcov = 0;
+      q.forEach(function (qt) { var b = 0; tt.forEach(function (w) { b = Math.max(b, headTokScore(qt, w)); }); if (b >= 0.8 && (qt.length >= 4 || /[^\x00-\x7f]/.test(qt))) m += b; });
+      tt.forEach(function (w) { var b = 0; q.forEach(function (qt) { b = Math.max(b, headTokScore(qt, w)); }); tcov += b >= 0.8 ? b : 0; });
+      if (!m) return;
+      var sc = (m / q.length) * 0.7 + (tcov / tt.length) * 0.3;
+      if (!best || sc > best) best = sc;
+    });
+    if (best) scored.push({ id: l.id, sc: best, part: l.part });
+  });
+  if (!scored.length) return { ids: [] };
+  scored.sort(function (a, b) { return b.sc - a.sc; });
+  var top = scored[0].sc;
+  var near = scored.filter(function (x) { return x.sc >= top - 0.1; });
+  if (near.length > 3) return { ids: near.map(function (x) { return x.id; }), many: true, part: near[0].part, word: q[0] };
+  return { ids: near.map(function (x) { return x.id; }) };
+}
+function wakeHeadName(id) {
+  var loc = locateLesson(id);
+  if (!loc) return '';
+  var u = unitInfo(loc.lesson);
+  var sub = SUBJECTS.filter(function (s) { return s.id === loc.lesson.part; })[0];
+  return (sub ? subjName(sub) + ' \u00B7 ' : '') + (u.n ? (state.lang === 'en' ? 'Unit ' : '\u0B85\u0BB2\u0B95\u0BC1 ') + u.n + ': ' : '') + u.title;
+}
+/* "Did you mean X or Y?": speak it, then listen for the answer without needing the wake phrase again */
+function wakeAskHeading(ids) {
+  wakeHeadChoice = { ids: ids.slice(0, 3), at: Date.now() };
+  var names = ids.map(wakeHeadName);
+  var en = 'Did you mean ' + names.join(', or ') + '?';
+  var ta = '\u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB5\u0BA4\u0BC1 ' + names.join(' \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 ') + ' \u0B86?';
+  wakeSpeakLine(en, ta, function () { if (wakeHeadChoice.ids && Date.now() - wakeHeadChoice.at < 30000) wakeArm(); });
+  return true;
+}
+function wakeHeadChoiceTry(texts) {
+  var ch = wakeHeadChoice;
+  if (!ch.ids || Date.now() - ch.at > 30000) { wakeHeadChoice = { ids: null, at: 0 }; return false; }
+  for (var i = 0; i < texts.length; i++) {
+    var tt = String(texts[i] || '').toLowerCase();
+    var pick = -1;
+    if (/\b(first|1st|one|1)\b|\u0BAE\u0BC1\u0BA4\u0BB2\u0BCD|\u0B92\u0BA9\u0BCD\u0BB1\u0BC1/.test(tt)) pick = 0;
+    else if (/\b(second|2nd|two|2)\b|\u0B87\u0BB0\u0BA3\u0BCD\u0B9F\u0BBE\u0BB5\u0BA4\u0BC1|\u0B87\u0BB0\u0BA3\u0BCD\u0B9F\u0BC1/.test(tt) && ch.ids.length > 1) pick = 1;
+    else if (/\b(third|3rd|three|3)\b|\u0BAE\u0BC2\u0BA9\u0BCD\u0BB1\u0BBE\u0BB5\u0BA4\u0BC1|\u0BAE\u0BC2\u0BA9\u0BCD\u0BB1\u0BC1/.test(tt) && ch.ids.length > 2) pick = 2;
+    if (pick < 0) {
+      var pool = ch.ids.map(function (id) { return locateLesson(id).lesson; });
+      var best = -1, bs = 0, tie = false;
+      pool.forEach(function (l, k) {
+        var u = unitInfo(l).title.toLowerCase();
+        var toks = headToks(u).filter(function (w) { return w.length >= 4 && !HEAD_STOP.test(w); });
+        var sc = 0;
+        headToks(tt).forEach(function (qt) { if (toks.some(function (w) { return headTokScore(qt, w) >= 0.85; })) sc++; });
+        if (sc > bs) { bs = sc; best = k; tie = false; } else if (sc === bs && sc > 0) tie = true;
+      });
+      if (best >= 0 && !tie) pick = best;
+    }
+    if (pick >= 0) {
+      var id = ch.ids[pick];
+      wakeHeadChoice = { ids: null, at: 0 };
+      return wakeJump(function () { wakeOpenLesson(id); });
+    }
+  }
+  wakeHeadChoice = { ids: null, at: 0 };
+  return false;
+}
+function wakeSoonReply(subjId) {
+  var sub = SUBJECTS.filter(function (s) { return s.id === subjId; })[0];
+  var open = SUBJECTS.filter(function (s) { return subjectLessons(s.id).length > 0; });
+  var nm = function (x, ta) { return ta ? x.ta : x.en; };
+  wakeSpeakLine((sub ? sub.en : 'That subject') + ' is coming soon. You can open ' + open.slice(0, 3).map(function (x) { return x.en; }).join(', ') + '.',
+    (sub ? sub.ta : '') + ' \u0B95\u0BC1\u0BB1\u0BC1\u0B95\u0BBF\u0BAF \u0B95\u0BBE\u0BB2\u0BA4\u0BCD\u0BA4\u0BBF\u0BB2\u0BCD \u0BB5\u0BB0\u0BC1\u0B95\u0BBF\u0BA9\u0BCD\u0BB1\u0BA4\u0BC1. ' + open.slice(0, 3).map(function (x) { return nm(x, true); }).join(', ') + ' \u0BA4\u0BBF\u0BB1\u0B95\u0BCD\u0B95\u0BB2\u0BBE\u0BAE\u0BCD.');
+  return true;
+}
 function wakeOpenLesson(id) {
   var loc = locateLesson(id);
   if (!loc) return false;
@@ -9290,14 +9461,14 @@ function wakeClick(sel) {
   el.click();
   return true;
 }
-function wakeSpeakLine(en, ta) {
+function wakeSpeakLine(en, ta, after) {
   wakeReply.text = state.lang === 'en' ? en : ta;
   wakeReplyPaint();
   clearTimeout(wakeReply.timer);
   wakeReply.timer = setTimeout(function () { wakeReply.text = ''; wakeReplyPaint(); }, 6000);
   wakeStopRec();
   state.tutorSpeaking = true;
-  var done = function () { state.tutorSpeaking = false; wakeSchedule(400); };
+  var done = function () { state.tutorSpeaking = false; wakeSchedule(400); if (after) { try { after(); } catch (err) { /* none */ } } };
   var p;
   try { p = TVTSpeech.speak({ ta: ta, en: en, lang: state.lang, rate: state.lang === 'ta' ? 0.9 : 0.95 }); } catch (err) { p = null; }
   if (p && p.then) p.then(done, done); else done();
@@ -9315,7 +9486,11 @@ function wakeReplyPaint() {
   }
   var toggle = document.getElementById('wake-toggle');
   var msg = wakeReply.text || '';
-  el.innerHTML = (!toggle ? wakeToggleHtml() : '') + (msg ? '<span class="avvai-reply-t">' + esc(msg) + '</span>' : '');
+  var choice = '';
+  if (wakeHeadChoice.ids && Date.now() - wakeHeadChoice.at < 30000) {
+    choice = wakeHeadChoice.ids.map(function (hid) { return '<button type="button" class="avvai-choice" data-action="head-choice" data-id="' + esc(hid) + '">' + esc(wakeHeadName(hid)) + '</button>'; }).join('');
+  }
+  el.innerHTML = (!toggle ? wakeToggleHtml() : '') + (msg ? '<span class="avvai-reply-t">' + esc(msg) + '</span>' : '') + choice;
   el.hidden = !el.innerHTML;
 }
 /* build w: answer a question after a wake, aloud, with a caption. Never opens or adds to the chat panel. */
@@ -9362,28 +9537,44 @@ function wakeNavExec(cmd) {
       setLang(cmd.lang);
       return true;
     case 'progress':
-      showProgress(); return true;
+      return wakeJump(showProgress);
     case 'subjects':
-      showSubjects(); return true;
+      return wakeJump(showSubjects);
     case 'back':
       /* build w: on a study card, "back" is the previous card */
       if (v === 'subjects') return true;
       navBack(); return true;
     case 'subject':
-      if (!subjectLessons(cmd.id).length) return false;
-      chooseSubject(cmd.id); return true;
+      if (!subjectLessons(cmd.id).length) return wakeSoonReply(cmd.id);
+      return wakeJump(function () { chooseSubject(cmd.id); });
     case 'unit':
+      /* build y: a heading by title, in any open subject, from any screen; two close ones get a gentle question */
+      var hf = wakeFindHeading(cmd.text, cmd.subject);
+      if (hf.ids.length === 1) return wakeJump(function () { wakeOpenLesson(hf.ids[0]); });
+      if (hf.many) {
+        /* more than three fit: the subject's lesson list, with the matching lessons highlighted */
+        return wakeJump(function () {
+          chooseSubject(hf.part);
+          state.headHit = hf.ids.filter(function (hid) { var lc = locateLesson(hid); return lc && lc.lesson.part === hf.part; });
+          render();
+          setTimeout(function () { var h = document.querySelector('.ux-unit.is-hit'); if (h && h.scrollIntoView) { try { h.scrollIntoView({ block: 'center' }); } catch (err) { /* old */ } } }, 50);
+          wakeSpeakLine('Several lessons fit \u201C' + hf.word + '\u201D. I have highlighted them.', '\u0BAA\u0BCA\u0BB0\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BBE\u0BA9 \u0BAA\u0BBE\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BC8 \u0B95\u0BC1\u0BB1\u0BBF\u0BA4\u0BCD\u0BA4\u0BC1\u0BB3\u0BCD\u0BB3\u0BC7\u0BA9\u0BCD.');
+        });
+      }
+      if (hf.ids.length > 1) return wakeAskHeading(hf.ids);
+      if (cmd.subject && !subjectLessons(cmd.subject).length) return wakeSoonReply(cmd.subject);
+      if (!cmd.subject && HEAD_QUESTION.test(String(cmd.text || '').toLowerCase().trim()) && !/\b(unit|lesson|chapter)\b/.test(cmd.text)) return false; /* a question is Avvai's to answer */
       part = cmd.subject || wakeNavPart();
       if (part) {
         lessons = subjectLessons(part);
         id = parseUnitVoice(cmd.text, lessons);
-        if (id) return wakeOpenLesson(id);
-        if (cmd.subject) { chooseSubject(cmd.subject); return true; }
+        if (id) return wakeJump(function () { wakeOpenLesson(id); });
+        if (cmd.subject) return wakeJump(function () { chooseSubject(cmd.subject); });
       } else {
         /* no subject in view: search every subject's units by title words */
         var found = [];
         SUBJECTS.forEach(function (s) { var h = parseUnitVoice(cmd.text, subjectLessons(s.id)); if (h) found.push(h); });
-        if (found.length === 1) return wakeOpenLesson(found[0]);
+        if (found.length === 1) return wakeJump(function () { wakeOpenLesson(found[0]); });
       }
       return false;
     case 'flip':
@@ -9772,6 +9963,18 @@ document.addEventListener('click', function (event) {
   if (o && o.kind === 'fact') { talkTurn('tell me a fact'); return; }
   talkRunOffer(o);
 });
+/* build y: a tap on one of the "Did you mean" answers */
+document.addEventListener('click', function (event) {
+  var t = event.target.closest && event.target.closest('#avvai-reply [data-action="head-choice"]');
+  if (!t) return;
+  event.preventDefault();
+  var hid = t.getAttribute('data-id');
+  wakeDisarm();
+  wakeReply.text = '';
+  wakeHeadChoice = { ids: null, at: 0 };
+  wakeJump(function () { wakeOpenLesson(hid); });
+  wakeReplyPaint();
+});
 document.addEventListener('submit', function (event) {
   if (!event.target || event.target.id !== 'talk-form') return;
   event.preventDefault();
@@ -9936,6 +10139,8 @@ function onClick(event) {
   if (action === 'open-progress') { showProgress(); return; }
   if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
   if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }
+  if (action === 'to-subjects-hard') { toSubjectsHard(); return; }
+  if (action === 'switch-subject') { var sp = el.getAttribute('data-part'); if (sp === homePart() && state.view === 'home') return; if (talk.open) { try { talkClose(); } catch (err) { /* none */ } } stopVoicePick(); navTearDown(navLevel()); chooseSubject(sp); return; }
   if (action === 'continue') { continueLesson(el.getAttribute('data-id')); return; }
   if (action === 'start-section') { startSection(el.getAttribute('data-section')); return; }
   if (action === 'lesson-back') { lessonBack(); return; }
