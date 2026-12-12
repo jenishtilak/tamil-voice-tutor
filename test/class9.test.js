@@ -42,7 +42,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       assert.equal(info.view, 'subjects');
       assert.deepEqual(info.classes, ['c9']);
       assert.equal(info.other, false, 'no Other classes chip');
-      assert.ok(info.cards >= 6, 'subject cards ' + info.cards);
+      assert.equal(info.cards, 4, 'only the 4 Social Science subjects by default: ' + info.cards);
       assert.ok(info.credit.some((u) => /phosphor-MIT/.test(u)) && info.credit.some((u) => /lucide-ISC/.test(u)) && info.credit.some((u) => /marvie/.test(u)) && info.credit.some((u) => /1553387914458677624/.test(u)), 'all credits linked ' + info.credit.join());
       assert.match(info.creditText, /CC BY 4\.0/);
       assert.equal(info.creditsOnMain, false, 'credits are not in the hero');
@@ -69,6 +69,7 @@ test('?all=1 brings back the other classes, the Other classes chip and the thin 
     assert.ok(info.classes > 1, 'other classes visible');
     assert.equal(info.other, true);
     assert.equal(info.geo, 9, 'every Geography lesson shows with ?all=1');
+    assert.ok(await page.evaluate(() => subjectLessons('Biology').length > 0 && !!document.querySelector('.subj-card[data-part="Biology"]')), 'Science and English parts show with ?all=1');
   } finally { await s.close(); }
 });
 
@@ -78,7 +79,7 @@ test('Hey Guru for a subject or class we do not have gets a gentle spoken reply 
     const { page } = s;
     await s.gate();
     await page.evaluate(() => { window.__said = []; });
-    for (const [phrase, re] of [['hey guru open maths', /do not have that subject yet/], ['hey guru class 8', /only have Class 9/]]) {
+    for (const [phrase, re] of [['hey guru open maths', /do not have that subject yet/], ['hey guru class 8', /only have Class 9/], ['hey guru biology', /do not have that subject yet/], ['hey guru science', /do not have that subject yet/], ['hey guru open english', /do not have that subject yet/]]) {
       await page.evaluate((p) => { wake.lastWake = 0; wakeTapState = { rec: null, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; wakeHeard([[p]], true); }, phrase);
       assert.ok(await s.waitFor((r) => (window.__said || []).some((x) => new RegExp(r).test(x.text || x)), 5000, re.source), phrase + ' -> reply');
       assert.equal(await page.evaluate(() => state.view), 'subjects', 'stays on Subjects');

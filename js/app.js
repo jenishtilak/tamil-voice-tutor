@@ -416,13 +416,14 @@ var playableCache = {};
 /* build z: ONE place decides which lessons are shown. A lesson with no questions is never shown. A StudyBuddy lesson
    with fewer answerable questions than minAnswerable ("thin") is hidden by default; ?all=1 shows it. Hand-made lessons
    (no sbAnswerable count) always show. */
-var LESSON_VISIBILITY = { minAnswerable: 8 };
+var LESSON_VISIBILITY = { minAnswerable: 8, parts: ['History', 'Geography', 'Civics', 'Economics'] }; /* build ab: only the 4 Social Science parts by default; ?all=1 shows every part */
 /* optional per-subject "featured first": part -> [lesson ids] pinned to the top of that subject's list, in this order */
 var FEATURED_FIRST = {};
 function lessonVisible(lesson) {
   if (!lesson || !(lesson.questions || []).length) return false;
   if (showAllClasses()) return true;
   if (typeof lesson.sbAnswerable === 'number' && lesson.sbAnswerable < LESSON_VISIBILITY.minAnswerable) return false;
+  if (LESSON_VISIBILITY.parts && lesson.part && LESSON_VISIBILITY.parts.indexOf(lesson.part) < 0) return false;
   return true;
 }
 function classVisible(cls) {
@@ -1341,7 +1342,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212aa';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ab';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -5175,8 +5176,19 @@ function subjSwitchHtml() {
   var chips = SUBJECTS.filter(function (s) { return subjectLessons(s.id).length > 0; }).map(function (s) {
     return '<button type="button" class="ux-chip' + (s.id === cur ? ' is-on' : '') + '" data-action="switch-subject" data-part="' + esc(s.id) + '"' + (s.id === cur ? ' aria-current="true"' : '') + '>' + pico(s.pi) + '<span>' + esc(subjName(s)) + '</span></button>';
   }).join('');
-  return '<nav class="ux-switch" aria-label="' + esc(subjTxt('switch')) + '"><button type="button" class="ux-chip ux-chip-all" data-action="to-subjects-hard">' + icon('back') + '<span>' + esc(subjTxt('all')) + '</span></button>' + chips + '</nav>';
+  /* build ab: no Subjects chip here, Back is the one route to Subjects; a fade + arrow hints the row scrolls sideways */
+  return '<div class="ux-switch-wrap"><nav class="ux-switch" aria-label="' + esc(subjTxt('switch')) + '">' + chips + '</nav><span class="ux-switch-more" aria-hidden="true">' + icon('back') + '</span></div>';
 }
+function switchHintPaint() {
+  var navs = document.querySelectorAll('.ux-switch');
+  for (var i = 0; i < navs.length; i++) {
+    var n = navs[i];
+    var more = n.scrollWidth - n.clientWidth - n.scrollLeft > 4;
+    if (n.parentElement) n.parentElement.classList.toggle('is-more', more);
+  }
+}
+document.addEventListener('scroll', function (e) { if (e.target && e.target.classList && e.target.classList.contains('ux-switch')) switchHintPaint(); }, true);
+window.addEventListener('resize', function () { switchHintPaint(); });
 function toSubjectsHard() {
   if (talk.open) { try { talkClose(); } catch (err) { /* none */ } }
   stopVoicePick();
@@ -5587,8 +5599,8 @@ var SUBJECTS = [
 ];
 var SUBJ_GROUPS = { Physics: 'Science', Chemistry: 'Science', Biology: 'Science', Prose: 'English', Poem: 'English', Grammar: 'English', History: 'Social Science', Geography: 'Social Science', Civics: 'Social Science', Economics: 'Social Science' };
 var SUBJ_TXT = {
-  en: { all: 'Subjects', switch: 'Switch subject', ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say a subject, like History or Physics.', again: 'Sorry, I did not catch that. Say a subject, like Geography or Biology, or tap a card.', hidden: 'I do not have that subject yet. You can say History, Geography, Civics, Economics, Physics, Chemistry, Biology, Prose, Poem or Grammar.', hiddenClass: 'I only have Class 9 for now. Say a subject, like History or Physics.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
-  ta: { all: 'பாடங்கள்', switch: 'பாடத்தை மாற்று', ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. புவியியல் அல்லது உயிரியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', hidden: 'அந்தப் பாடம் இன்னும் என்னிடம் இல்லை. வரலாறு, புவியியல், குடிமையியல், பொருளியல், இயற்பியல், வேதியியல், உயிரியல், உரைநடை, செய்யுள் அல்லது இலக்கணம் என்று சொல்லுங்கள்.', hiddenClass: 'இப்போது என்னிடம் வகுப்பு 9 மட்டுமே உள்ளது. வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
+  en: { all: 'Subjects', switch: 'Switch subject', ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say a subject, like History or Physics.', again: 'Sorry, I did not catch that. Say a subject, like Geography or Biology, or tap a card.', hidden: 'I do not have that subject yet. You can say History, Geography, Civics or Economics.', hiddenClass: 'I only have Class 9 for now. Say a subject, like History or Physics.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
+  ta: { all: 'பாடங்கள்', switch: 'பாடத்தை மாற்று', ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. புவியியல் அல்லது உயிரியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', hidden: 'அந்தப் பாடம் இன்னும் என்னிடம் இல்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', hiddenClass: 'இப்போது என்னிடம் வகுப்பு 9 மட்டுமே உள்ளது. வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
 };
 function subjTxt(key) { return SUBJ_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
 function subjName(s) { return state.lang === 'en' ? s.en : s.ta; }
@@ -5655,7 +5667,15 @@ function matchSubjects(text, allowed) {
 var SUBJ_HIDDEN_RE = /\b(maths?|mathematics|arithmetic|algebra|geometry|hindi|computer|computers|evs|environmental studies|tamil subject|class\s*(1|2|3|4|5|6|7|8|10|one|two|three|four|five|six|seven|eight|ten)|grade\s*(1|2|3|4|5|6|7|8|10)|standard\s*(1|2|3|4|5|6|7|8|10))\b|\u0B95\u0BA3\u0BBF\u0BA4\u0BAE\u0BCD|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF/;
 function subjHiddenAsk(text) {
   var raw = String(text || '').toLowerCase();
-  if (!SUBJ_HIDDEN_RE.test(raw)) return '';
+  if (!SUBJ_HIDDEN_RE.test(raw)) {
+    /* build ab: a part we carry but do not show by default (Science, English parts) gets the same gentle reply */
+    /* bare "English" stays the language switch; "open English" / "English subject" is the subject */
+    if (/\b(english|inglish)\b|\u0B86\u0B99\u0BCD\u0B95\u0BBF\u0BB2\u0BAE\u0BCD/.test(raw) && !/\b(open|subject|study|lesson|prose|poem|grammar)\b|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD/.test(raw)) return '';
+    var hid = matchSubjects(raw).filter(function (id) { return subjectLessons(id).length === 0; });
+    var open = matchSubjects(raw).filter(function (id) { return subjectLessons(id).length > 0; });
+    if (hid.length && !open.length) return subjTxt('hidden');
+    return '';
+  }
   return /\b(class|grade|standard)\b/.test(raw) ? subjTxt('hiddenClass') : subjTxt('hidden');
 }
 
@@ -9053,6 +9073,7 @@ function wakeLiveMode() { return wake.denied ? 'off' : (wake.needTap ? 'tap' : w
 function wakeLivePaint() {
   var el = document.getElementById('wake-live');
   var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate' && (!document.querySelector('.ux-voice') || wakeLiveMode() === 'tap'); /* build ab: the big mic stage already says it; the pill only shows where there is none, except the one-tap call to action */
+  try { document.body.classList.toggle('has-pill', !!show); } catch (err) { /* no body yet */ }
   if (!show) { if (el) el.remove(); return; }
   if (!el) {
     el = document.createElement('div');
@@ -10179,6 +10200,7 @@ function render() {
     if (!wake.watch) wake.watch = setInterval(wakeSync, 500);
     wakeReplyPaint();
     wakeLivePaint();
+    switchHintPaint();
     brainAutoCheck();
   } catch (err) {
     root.textContent = 'Something went wrong. ' + (err && err.message ? err.message : '');

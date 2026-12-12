@@ -4502,3 +4502,73 @@ html[data-theme="dark"] body.wake-listening .ux-orb .ux-ring { box-shadow: 0 0 0
 .subj-credits summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; text-decoration: underline; }
 .subj-credits p { margin: 8px 0 0; line-height: 1.5; }
 .subj-credits a { color: inherit; text-decoration: underline; }
+
+/* ===== build ab: spacing tokens (8px grid). 4px (--s-half) only for icon-to-label gaps inside a control.
+   Card padding 16 phone / 24 laptop; gap between cards 16; between sections 32; list row padding 16;
+   chip padding 8x16; icon-to-text 8; heading to its sub-text 8; sub-text to content 24. ===== */
+:root { --s-half: 4px; --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px; --s6: 48px; --card-pad: var(--s2); --edge: var(--s2); --r-chip: 999px; --r-row: 16px; --r-card-t: 24px; }
+@media (min-width: 900px) { :root { --card-pad: var(--s3); --edge: var(--s4); } }
+html body .bar { gap: var(--s1); }
+html body .built-with, html body .gate .built-with { margin-top: var(--s1); }
+html body .icon-btn, html body .ux-mic, html body .fc-eye, html body .fc-nav { padding: 0; }
+html body .lang.lang-mini { padding: var(--s-half); gap: var(--s-half); }
+html body .wake-toggle { gap: var(--s1); padding: 0 var(--s2); }
+@media (max-width: 480px) { html body .wake-toggle { padding: 0 var(--s1); } }
+/* subjects */
+html body .subj-grid { gap: var(--s2) !important; }
+html body .subj-card { padding: var(--card-pad) !important; gap: var(--s1) !important; }
+html body .subj-text, html body .ux-unit-t, html body .pg-entry-t { gap: var(--s1) !important; }
+html body .subj-prog { gap: var(--s1) !important; }
+html body .subj-pct { padding: 0 var(--s1) !important; }
+html body .ux-main { gap: var(--s2) !important; }
+html body .ux-top-l, html body .ux-top-r { gap: var(--s1); }
+/* lesson list rows */
+html body .ux-units { gap: var(--s1) !important; }
+html body .ux-unit, html body .ux-unit.is-on { padding: var(--s1) var(--s2) !important; gap: var(--s2) !important; border-radius: var(--r-row) !important; }
+html body .ux-pill, html body .ux-pill.is-zero { padding: 0 var(--s1); gap: var(--s-half); }
+html body .ux-cta { padding: var(--s1) var(--s1) var(--s1) !important; }
+html body .ux-btn { gap: var(--s1); }
+/* progress */
+html body .ux-hero.pg-head { gap: var(--s1); }
+html body .pg-entry.pg-entry-hero, html body .pg-entry.pg-entry-main { padding-top: var(--s1); padding-bottom: var(--s1); }
+html body .pg-empty { padding: var(--s3); gap: var(--s2); }
+html body .pg-spark, html body .fv-bars { gap: var(--s-half); }
+/* flashcards */
+html body .fc-card, html body .fc .fc-face, html body .fc.fc-t-mcq.is-front { gap: var(--s2) !important; }
+html body .fc-top { gap: var(--s2); }
+html body .fc-voice { gap: var(--s1); padding: 0 var(--s1); }
+html body .fc-btn.fc-primary.fc-flip { padding-left: var(--s3); padding-right: var(--s3); }
+/* chips */
+html body .ux-chip { padding: 0 var(--s2) 0 var(--s1); }
+
+/* build ab: sideways chip row hint */
+.ux-switch-wrap { position: relative; min-width: 0; flex: none; }
+.ux-switch-wrap.is-more .ux-switch { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+.ux-switch-more { position: absolute; right: 0; top: 50%; transform: translateY(-50%) scaleX(-1); display: none; width: 24px; height: 24px; color: var(--ux-ink-2, #4A5258); pointer-events: none; }
+.ux-switch-more svg { width: 24px; height: 24px; }
+.ux-switch-wrap.is-more .ux-switch-more { display: block; }
+html body .lang.lang-mini button { padding-left: var(--s2); padding-right: var(--s2); }
+@media (max-width: 480px) { html body .lang.lang-mini button { padding-left: var(--s1); padding-right: var(--s1); } }
+
+/* build ab: edges come from the shell; the top bar and body add none of their own */
+html body .ux-top, html body .ux-body { padding-left: var(--s1) !important; padding-right: var(--s1) !important; } /* 8px so focus rings and card shadows are never clipped */
+html body .subj-prog { margin-top: var(--s1) !important; }
+/* build ab: on phones the hands-free pill gets its own strip, so it never sits on a card or a bottom button */
+@media (max-width: 480px) { body.has-pill .app-shell { padding-bottom: var(--s6) !important; box-sizing: border-box; } }
+html body .ux-switch { padding: var(--s1) 0 !important; }
+/* build ab: the phone top bar is ONE row in every language: when there is a Back button the brand mark steps
+   aside, the Back label truncates, and the controls never wrap */
+@media (max-width: 480px) {
+  html body .ux-top { flex-wrap: nowrap !important; gap: var(--s1); align-items: center; }
+  html body .ux-top-l { min-width: 0; flex: 1 1 auto !important; }
+  html body .ux-top-l:has(.ux-back) .ux-brand { display: none; }
+  html body .ux-top-r, html body .ux-top-r:has(.wake-toggle.is-on) { flex: none !important; flex-wrap: nowrap !important; }
+  html body .ux-top .ux-back { min-width: 0; max-width: 100%; }
+  html body .ux-top .ux-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  html body .ux-top .wake-hint { display: none; }
+}
+html body .fc.fc-t-mcq.is-front, html body .fc { padding-top: var(--s1); padding-bottom: var(--s1); }
+html body .fc-a { padding-right: var(--s1); }
+html body .fc-card .fc-a { padding-right: var(--s1) !important; padding-left: var(--s1) !important; }
+html body .fc-blank { margin-left: var(--s1) !important; margin-right: var(--s1) !important; }
+html body .fc.fc-t-mcq.is-front { padding-top: var(--s1) !important; padding-bottom: var(--s1) !important; }

@@ -34,7 +34,7 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
         title: document.getElementById('subj-title').textContent,
         scroll: document.scrollingElement.scrollHeight - innerHeight
       }));
-      assert.deepEqual(info.cards.map((c) => c.part), ['History', 'Geography', 'Civics', 'Economics', 'Physics', 'Chemistry', 'Biology', 'Prose', 'Poem', 'Grammar']);
+      assert.deepEqual(info.cards.map((c) => c.part), ['History', 'Geography', 'Civics', 'Economics']);
       assert.ok(info.cards.every((c) => !c.dis && c.svg));
       assert.equal(info.title, lang === 'en' ? 'Which subject do you want to study?' : 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?');
       const rows = new Set(info.cards.map((c) => c.top)).size;

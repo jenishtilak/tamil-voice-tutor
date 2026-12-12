@@ -23,7 +23,7 @@ test('Subjects cards and section rows use the duotone icons; contrast of the ico
     const { page } = s;
     await s.gate();
     const subj = await page.evaluate(() => [...document.querySelectorAll('.subj-card')].map((c) => !!c.querySelector('.subj-ico svg.pi') && c.querySelectorAll('.subj-ico svg.pi [opacity]').length > 0));
-    assert.ok(subj.length >= 6 && subj.every(Boolean), 'every subject card has a duotone icon: ' + subj.length);
+    assert.ok(subj.length === 4 && subj.every(Boolean), 'every subject card has a duotone icon: ' + subj.length);
     assert.match(await page.evaluate(() => document.querySelector('.subj-credits').textContent), /Phosphor Icons \(MIT\)/);
     await page.evaluate(() => { state.part = 'History'; chooseClass('c9'); state.view = 'home'; render(); chooseLesson('c9-ss-l4'); });
     await s.waitFor(() => state.view === 'lesson', 8000);

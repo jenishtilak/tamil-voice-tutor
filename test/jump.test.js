@@ -175,7 +175,11 @@ for (const [w, h, size] of [[1280, 800, 'laptop'], [390, 844, 'phone']]) {
         assert.equal(await page.evaluate(() => state.part + ' ' + state.view), 'Economics home');
         /* a lesson, then Subjects */
         await page.evaluate(() => { chooseLesson('c9-ss-sb-e3'); openLessonPage(); }); await sleep(500);
-        await realClick('.ux-switch .ux-chip-all');
+        /* build ab: no Subjects chip; Back is the one route (lesson -> list -> Subjects) */
+        assert.equal(await page.evaluate(() => !!document.querySelector('.ux-chip-all')), false, 'no duplicate Subjects chip');
+        await realClick('.ux-top .ux-back'); await sleep(300);
+        assert.equal(await page.evaluate(() => state.view), 'home');
+        await realClick('.ux-top .ux-back'); await sleep(300);
         assert.equal(await page.evaluate(() => state.view), 'subjects');
         /* the tutor, flashcards, quiz, blaster, spell: the bar button */
         for (const name of ['tutor', 'flashcards', 'quiz', 'blaster', 'spell']) {
