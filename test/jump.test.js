@@ -1,5 +1,5 @@
 'use strict';
-/* Build y: "Hey Guru" works from every screen and jumps to any subject or lesson heading; the screen it leaves is
+/* Build y: "Hey Teacher" works from every screen and jumps to any subject or lesson heading; the screen it leaves is
    torn down cleanly; a tap on Subjects (or a subject chip) always gets out. EN and TA, phone and laptop. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -66,7 +66,7 @@ const torn = (page) => page.evaluate(() => ({ view: state.view, part: state.part
 
 for (const [w, h, size] of [[1280, 800, 'laptop'], [390, 844, 'phone']]) {
   for (const lang of ['en', 'ta']) {
-    test('Hey Guru from every screen (' + size + ', ' + lang + '): wakes, jumps to a subject and to a heading, nothing left running', { skip, timeout: 700000 }, async () => {
+    test('Hey Teacher from every screen (' + size + ', ' + lang + '): wakes, jumps to a subject and to a heading, nothing left running', { skip, timeout: 700000 }, async () => {
       const s = await launch(w, h, '?brain=0');
       try {
         const { page } = s;
@@ -77,8 +77,8 @@ for (const [w, h, size] of [[1280, 800, 'laptop'], [390, 844, 'phone']]) {
         await sleep(1200);
         await page.evaluate((l) => { state.lang = l; render(); }, lang);
         await page.mouse.click(w / 2, 20); await sleep(1200);
-        const geo = lang === 'en' ? 'hey guru open geography' : 'ஹே குரு புவியியல்';
-        const atm = lang === 'en' ? 'hey guru atmosphere' : 'ஹே குரு atmosphere';
+        const geo = lang === 'en' ? 'hey teacher open geography' : 'ஹே குரு புவியியல்';
+        const atm = lang === 'en' ? 'hey teacher atmosphere' : 'ஹே குரு atmosphere';
         const names = Object.keys(SCREENS);
         for (const name of names) {
           await enter(page, s, name);
@@ -86,13 +86,13 @@ for (const [w, h, size] of [[1280, 800, 'laptop'], [390, 844, 'phone']]) {
           let armed = false;
           for (let n = 0; n < 12 && !armed; n++) {
             await s.waitFor(() => (window.__srs || []).some((r) => r.running), 10000);
-            await page.evaluate(() => { wake.lastWake = 0; const rs = (window.__srs || []).filter((r) => r.running); (rs.filter((r) => r.continuous).pop() || rs.pop()).emit([{ t: 'hey guru', f: false }]); });
+            await page.evaluate(() => { wake.lastWake = 0; const rs = (window.__srs || []).filter((r) => r.running); (rs.filter((r) => r.continuous).pop() || rs.pop()).emit([{ t: 'hey teacher', f: false }]); });
             await sleep(600);
             armed = await page.evaluate(() => wake.armed);
             if (!armed) await sleep(600);
           }
-          assert.equal(armed, true, name + ': hey guru arms');
-          await page.evaluate(() => { (window.__srs || []).filter((r) => r.running).forEach((r) => r.emit([{ t: 'hey guru', f: true }])); wakeDisarm(); });
+          assert.equal(armed, true, name + ': hey teacher arms');
+          await page.evaluate(() => { (window.__srs || []).filter((r) => r.running).forEach((r) => r.emit([{ t: 'hey teacher', f: true }])); wakeDisarm(); });
           await sleep(300);
           /* 2. a subject by voice */
           await say(page, geo);
@@ -124,7 +124,7 @@ test('heading voice: two close titles get "Did you mean", the answer opens one; 
     await sleep(1200);
     await page.mouse.click(640, 20); await sleep(1200);
     await page.evaluate(() => { window.__said = []; });
-    await say(page, 'hey guru industrial revolution');
+    await say(page, 'hey teacher industrial revolution');
     let said = await page.evaluate(() => (window.__said || []).map((x) => x.text || x.en || String(x)).join(' | ') + ' || ' + (wakeReply.text || ''));
     assert.match(said, /Did you mean/i, 'asks: ' + said);
     assert.ok(await page.evaluate(() => !!wakeHeadChoice.ids && wakeHeadChoice.ids.length >= 2));
@@ -134,13 +134,13 @@ test('heading voice: two close titles get "Did you mean", the answer opens one; 
     const r = await page.evaluate(() => ({ v: state.view, l: state.lessonId }));
     assert.ok(/c9-ss/.test(r.l) && r.v !== 'subjects', 'opened one: ' + JSON.stringify(r));
     /* a heading with a subject and a number */
-    await say(page, 'hey guru geography chapter 2');
+    await say(page, 'hey teacher geography chapter 2');
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-sb-g2');
     /* a sub-title inside the subject */
-    await say(page, 'hey guru open civics human rights');
+    await say(page, 'hey teacher open civics human rights');
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-sb-c3');
     /* a closed subject: soft reply, nothing breaks */
-    await say(page, 'hey guru open maths');
+    await say(page, 'hey teacher open maths');
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-sb-c3', 'stays where it was');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
@@ -207,15 +207,15 @@ test('one distinctive word opens its lesson; shared words ask; Tamil words work;
     await page.mouse.click(640, 20); await sleep(1200);
     const lesson = () => page.evaluate(() => state.view + ' ' + state.lessonId);
     /* one unique word */
-    await say(page, 'hey guru biosphere');
+    await say(page, 'hey teacher biosphere');
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-sb-g5', 'unique word: ' + await lesson());
     /* a near spelling from the recogniser */
     await page.evaluate(() => showSubjects()); await sleep(500);
-    await say(page, 'hey guru hydrospere');
+    await say(page, 'hey teacher hydrospere');
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-sb-g4', 'near spelling');
     /* a word that two lessons share: asks, tap answers */
     await page.evaluate(() => showSubjects()); await sleep(500);
-    await say(page, 'hey guru lithosphere');
+    await say(page, 'hey teacher lithosphere');
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'asks first');
     assert.deepEqual(await page.evaluate(() => wakeHeadChoice.ids), ['c9-ss-sb-g1', 'c9-ss-sb-g2']);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.avvai-choice').length), 2, 'two tap buttons');
@@ -228,26 +228,26 @@ test('one distinctive word opens its lesson; shared words ask; Tamil words work;
     assert.equal(await page.evaluate(() => state.lessonId), 'c9-ss-l2', 'Tamil title word');
     /* only stopwords: nothing opens, nothing breaks */
     await page.evaluate(() => showSubjects()); await sleep(500);
-    await say(page, 'hey guru the of and');
+    await say(page, 'hey teacher the of and');
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'stopwords open nothing');
     assert.equal(await page.evaluate(() => wake.on), true, 'hands-free stays on');
     /* a question is Avvai's, not a heading */
-    await say(page, 'hey guru what is democracy');
+    await say(page, 'hey teacher what is democracy');
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'a question does not jump');
     /* command words win over lesson words */
     await page.evaluate(() => { chooseSubject('Civics'); state.lessonId = 'c9-ss-sb-c2'; render(); }); await sleep(500);
     const before = await page.evaluate(() => state.lessonId);
-    await say(page, 'hey guru next');
+    await say(page, 'hey teacher next');
     assert.notEqual(await page.evaluate(() => state.lessonId), before, '"next" moves down the list');
-    await say(page, 'hey guru back');
+    await say(page, 'hey teacher back');
     assert.equal(await page.evaluate(() => state.view), 'subjects', '"back" goes up');
     await page.evaluate(() => { chooseSubject('Civics'); }); await sleep(400);
-    await say(page, 'hey guru progress');
+    await say(page, 'hey teacher progress');
     assert.equal(await page.evaluate(() => state.view), 'progress', '"progress" wins');
-    await say(page, 'hey guru tamil');
+    await say(page, 'hey teacher tamil');
     assert.equal(await page.evaluate(() => state.lang), 'ta', '"tamil" is the language, not Tamil Nadu');
     /* a subject name wins over a lesson word */
-    await say(page, 'hey guru geography');
+    await say(page, 'hey teacher geography');
     assert.equal(await page.evaluate(() => state.view + ' ' + state.part), 'home Geography');
     /* a generic word that many lessons share: the subject list is highlighted, not guessed */
     await page.evaluate(() => { state.lang = 'en'; showSubjects(); }); await sleep(500);

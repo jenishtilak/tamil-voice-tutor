@@ -51,7 +51,7 @@ for (const [w, h, size, lang] of [[1280, 800, 'laptop', 'en'], [390, 844, 'phone
         await sleep(1800);
       };
       await listening('subjects');
-      const hey = lang === 'en' ? 'hey guru ' : 'ஹே குரு ';
+      const hey = lang === 'en' ? 'hey teacher ' : 'ஹே குரு ';
       await say(hey + (lang === 'en' ? 'open history' : 'வரலாறு'));
       assert.equal(await page.evaluate(() => state.view + ' ' + state.part), 'home History');
       await listening('lesson list');
@@ -163,7 +163,7 @@ test('a phone that wants a tap before it will start listening again is not stuck
     assert.equal(await page.evaluate(() => !!document.querySelector('[data-action="blaster"], [data-action="quiz"]')), false, 'no game buttons');
     await page.evaluate(() => { wake.lastWake = 0; wakeTapState = { rec: null, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; });
     assert.ok(await s.waitFor(() => (window.__srs || []).some((r) => r.running), 15000));
-    await page.evaluate(() => { const rs = window.__srs.filter((r) => r.running); (rs.filter((r) => r.continuous).pop() || rs.pop()).emit([{ t: 'hey guru play shooter', f: true }]); });
+    await page.evaluate(() => { const rs = window.__srs.filter((r) => r.running); (rs.filter((r) => r.continuous).pop() || rs.pop()).emit([{ t: 'hey teacher play shooter', f: true }]); });
     assert.ok(await s.waitFor(() => state.view === 'blaster', 10000), 'play shooter opens the blaster');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
@@ -222,7 +222,7 @@ test('Android Chrome: one tap, then listening never stops across utterances, sil
       await sleep(2200);
     };
     await live('subjects');
-    await say('hey guru open history');
+    await say('hey teacher open history');
     assert.equal(await page.evaluate(() => state.view + ' ' + state.part), 'home History');
     await live('lesson list');
     /* three silent sessions in a row end with no-speech; each restarts by itself */
@@ -230,10 +230,10 @@ test('Android Chrome: one tap, then listening never stops across utterances, sil
     await sleep(9500);
     await live('after silence');
     assert.ok((await page.evaluate(() => window.__beeps)) > b0 + 1, 'silent sessions restarted from their end events');
-    await say('hey guru unit 1');
+    await say('hey teacher unit 1');
     assert.equal(await page.evaluate(() => state.view), 'lesson');
     await live('lesson page');
-    await say('hey guru start practice');
+    await say('hey teacher start practice');
     assert.equal(await page.evaluate(() => state.view), 'tutor');
     await live('question 1');
     await sleep(8000);
@@ -243,7 +243,7 @@ test('Android Chrome: one tap, then listening never stops across utterances, sil
     await sleep(1200);
     await page.evaluate(() => { wake.hiddenAt = Date.now() - 20000; Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
     await live('tab back', 15000);
-    await say('hey guru subjects');
+    await say('hey teacher subjects');
     assert.equal(await page.evaluate(() => state.view), 'subjects');
     await live('back on subjects');
     assert.equal(await page.evaluate(() => window.__clicks), 0, 'zero taps after the first');

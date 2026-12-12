@@ -4572,3 +4572,54 @@ html body .fc-a { padding-right: var(--s1); }
 html body .fc-card .fc-a { padding-right: var(--s1) !important; padding-left: var(--s1) !important; }
 html body .fc-blank { margin-left: var(--s1) !important; margin-right: var(--s1) !important; }
 html body .fc.fc-t-mcq.is-front { padding-top: var(--s1) !important; padding-bottom: var(--s1) !important; }
+
+/* ===== build ac: mic colours follow the real state (body[data-mic]); AA-checked in light and dark ===== */
+:root { --mic-idle: #5B6770; --mic-idle-ink: #3F4850; --mic-on: #187A4D; --mic-on-ink: #FFFFFF; --mic-wake: #187A4D; --mic-speak: #9A6212; --mic-speak-ink: #FFFFFF; }
+html[data-theme="dark"] { --mic-idle: #9AA5AD; --mic-idle-ink: #D5DBE0; --mic-on: #2FA36B; --mic-on-ink: #0B1A12; --mic-wake: #4CC08A; --mic-speak: #E0A33A; --mic-speak-ink: #1A1206; }
+.avvai-name::before { content: none !important; }
+body[data-mic] .ux-mic, body[data-mic] .sp-mic { transition: background-color .25s ease, border-color .25s ease, color .25s ease; }
+body[data-mic="idle"] .ux-mic, body[data-mic="idle"] .sp-mic { background: transparent !important; color: var(--mic-idle-ink) !important; box-shadow: inset 0 0 0 2px var(--mic-idle) !important; }
+body[data-mic="wake"] .ux-mic, body[data-mic="wake"] .sp-mic { background: rgba(24, 122, 77, .08) !important; color: var(--mic-wake) !important; box-shadow: inset 0 0 0 3px var(--mic-wake) !important; }
+body[data-mic="listen"] .ux-mic, body[data-mic="listen"] .sp-mic { background: var(--mic-on) !important; color: var(--mic-on-ink) !important; box-shadow: 0 0 0 4px rgba(24, 122, 77, .25) !important; }
+body[data-mic="speaking"] .ux-mic, body[data-mic="speaking"] .sp-mic { background: var(--mic-speak) !important; color: var(--mic-speak-ink) !important; box-shadow: none !important; }
+body[data-mic="idle"] .ux-ring, body[data-mic="speaking"] .ux-ring { animation: none !important; opacity: 0 !important; }
+body[data-mic="listen"] .ux-ring { border-color: var(--mic-on) !important; }
+body[data-mic="wake"] .ux-ring { animation: none !important; opacity: .5 !important; border-color: var(--mic-wake) !important; transform: none !important; }
+body[data-mic="idle"] .ux-wave i, body[data-mic="speaking"] .ux-wave i { background: var(--mic-idle) !important; opacity: .45; }
+body[data-mic="listen"] .ux-wave i { background: var(--mic-on) !important; opacity: 1; }
+body[data-mic="speaking"] .ux-wave i { background: var(--mic-speak) !important; }
+body[data-mic] .avvai-name { font-weight: 800; }
+body[data-mic="listen"] .avvai-name { color: var(--mic-on); }
+html:not([data-theme="dark"]) body[data-mic="speaking"] .avvai-name { color: #7A4D0E; }
+html[data-theme="dark"] body[data-mic="speaking"] .avvai-name { color: var(--mic-speak); }
+html[data-theme="dark"] body[data-mic="listen"] .avvai-name { color: #4CC08A; }
+/* top-bar toggle and floating pill */
+body[data-mic="idle"] .wake-toggle.is-on { background: transparent !important; color: var(--mic-idle-ink) !important; box-shadow: inset 0 0 0 2px var(--mic-idle) !important; }
+body[data-mic="wake"] .wake-toggle.is-on { background: transparent !important; color: var(--mic-wake) !important; box-shadow: inset 0 0 0 2px var(--mic-wake) !important; }
+body[data-mic="listen"] .wake-toggle.is-on { background: var(--mic-on) !important; color: var(--mic-on-ink) !important; box-shadow: none !important; }
+body[data-mic="speaking"] .wake-toggle.is-on { background: var(--mic-speak) !important; color: var(--mic-speak-ink) !important; box-shadow: none !important; }
+.wake-live[data-mic="idle"] .wake-live-dot { background: var(--mic-idle) !important; box-shadow: none !important; }
+.wake-live[data-mic="wake"] .wake-live-dot { background: transparent !important; box-shadow: inset 0 0 0 2px var(--mic-wake) !important; }
+.wake-live[data-mic="listen"] { border-color: var(--mic-on) !important; }
+.wake-live[data-mic="listen"] .wake-live-dot { background: var(--mic-on) !important; box-shadow: 0 0 0 4px rgba(24, 122, 77, .25) !important; }
+.wake-live[data-mic="speaking"] { border-color: var(--mic-speak) !important; }
+.wake-live[data-mic="speaking"] .wake-live-dot { background: var(--mic-speak) !important; box-shadow: none !important; }
+@media (prefers-reduced-motion: reduce) { body[data-mic] .ux-ring { animation: none !important; } }
+.wake-toggle .wake-dot { background: currentColor !important; box-shadow: none !important; }
+
+/* build ac: compact mic + status under the top bar on screens without the big mic stage (8px grid) */
+.mic-strip { display: flex; align-items: center; gap: var(--s1); min-height: 48px; padding: var(--s1) 0; margin: 0; flex: none; }
+.mic-strip-btn { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.mic-strip-btn svg { width: 20px; height: 20px; }
+.mic-strip-t { font-size: 0.875rem; font-weight: 800; color: var(--ux-ink, #1A1F22); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme="dark"] .mic-strip-t { color: #f3f5f6; }
+body[data-mic="idle"] .mic-strip-btn { background: transparent; color: var(--mic-idle-ink); box-shadow: inset 0 0 0 2px var(--mic-idle); }
+body[data-mic="wake"] .mic-strip-btn { background: rgba(24, 122, 77, .08); color: var(--mic-wake); box-shadow: inset 0 0 0 3px var(--mic-wake); }
+body[data-mic="listen"] .mic-strip-btn { background: var(--mic-on); color: var(--mic-on-ink); box-shadow: 0 0 0 4px rgba(24, 122, 77, .25); }
+body[data-mic="speaking"] .mic-strip-btn { background: var(--mic-speak); color: var(--mic-speak-ink); box-shadow: none; }
+body[data-mic="listen"] .mic-strip-t { color: var(--mic-on); }
+html[data-theme="dark"] body[data-mic="listen"] .mic-strip-t { color: #4CC08A; }
+html:not([data-theme="dark"]) body[data-mic="speaking"] .mic-strip-t { color: #7A4D0E; }
+html[data-theme="dark"] body[data-mic="speaking"] .mic-strip-t { color: var(--mic-speak); }
+@media (prefers-reduced-motion: no-preference) { body[data-mic="listen"] .mic-strip-btn { animation: micStripPulse 1.6s ease-in-out infinite; } }
+@keyframes micStripPulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(24, 122, 77, .25); } 50% { box-shadow: 0 0 0 8px rgba(24, 122, 77, .12); } }

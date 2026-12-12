@@ -47,7 +47,7 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       assert.match(info.creditText, /CC BY 4\.0/);
       assert.equal(info.creditsOnMain, false, 'credits are not in the hero');
       assert.equal(info.pill, false, 'no hands-free pill where the big mic is');
-      assert.deepEqual(info.names, ['Tap or say \u201CHey Guru\u201D|Avvai is listening\u2026']);
+      assert.deepEqual(info.names, ['Tap or say \u201CHey Teacher\u201D|Avvai is listening\u2026']);
       /* Tamil keeps the app's own words */
       await page.evaluate(() => { state.lang = 'ta'; render(); });
       const ta = await page.evaluate(() => [...document.querySelectorAll('.avvai-name')].map((n) => n.dataset.live));
@@ -73,13 +73,13 @@ test('?all=1 brings back the other classes, the Other classes chip and the thin 
   } finally { await s.close(); }
 });
 
-test('Hey Guru for a subject or class we do not have gets a gentle spoken reply and nothing breaks', { skip, timeout: 300000 }, async () => {
+test('Hey Teacher for a subject or class we do not have gets a gentle spoken reply and nothing breaks', { skip, timeout: 300000 }, async () => {
   const s = await launch(1280, 800);
   try {
     const { page } = s;
     await s.gate();
     await page.evaluate(() => { window.__said = []; });
-    for (const [phrase, re] of [['hey guru open maths', /do not have that subject yet/], ['hey guru class 8', /only have Class 9/], ['hey guru biology', /do not have that subject yet/], ['hey guru science', /do not have that subject yet/], ['hey guru open english', /do not have that subject yet/]]) {
+    for (const [phrase, re] of [['hey teacher open maths', /do not have that subject yet/], ['hey teacher class 8', /only have Class 9/], ['hey teacher biology', /do not have that subject yet/], ['hey teacher science', /do not have that subject yet/], ['hey teacher open english', /do not have that subject yet/]]) {
       await page.evaluate((p) => { wake.lastWake = 0; wakeTapState = { rec: null, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; wakeHeard([[p]], true); }, phrase);
       assert.ok(await s.waitFor((r) => (window.__said || []).some((x) => new RegExp(r).test(x.text || x)), 5000, re.source), phrase + ' -> reply');
       assert.equal(await page.evaluate(() => state.view), 'subjects', 'stays on Subjects');

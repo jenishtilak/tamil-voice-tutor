@@ -71,7 +71,7 @@ Build r makes a light, projector-first theme the default (warm off-white base, w
 
 ## Wake phrase (build t)
 
-The tutor is called **Avvai**. The name comes from Avvaiyar, the Tamil poet who wrote the Aathichudi. Hands-free listening is off by default: turn on the "Hands-free" toggle, or add `?wake=1` to the URL for a demo. Say "Hey Guru", "Hey Avvai" or "Hey Tutor" (or "ஹே குரு", "வணக்கம் அவ்வை"), then a command such as "open Civics".
+The tutor is called **Avvai**. The name comes from Avvaiyar, the Tamil poet who wrote the Aathichudi. Hands-free listening is on by default (`?wake=0` turns it off). Say "Hey Teacher" (or just "Teacher" at the start, "Hi/OK Teacher", "Hey Avvai", or in Tamil "ஹே டீச்சர்", "வணக்கம் அவ்வை"), then a command such as "open Civics". The old "Hey Guru" still works as a silent alias (Chrome often hears it as "Hey group", which also works). "Teacher" in the middle of an answer never wakes it.
 
 ## Talk to Avvai (build u)
 

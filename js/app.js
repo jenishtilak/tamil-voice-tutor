@@ -1342,7 +1342,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212ab';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ac';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -5207,10 +5207,69 @@ function uxTopbar(back) {
 
 /* the hero mic: an orb with a level ring and a small live waveform; the transcript line sits under it */
 /* build ab: one clear status line under the mic (name + state). Tamil reuses the app's own words: the Avvai name,
-   "listening" and the Hey Guru hint. */
+   "listening" and the Hey Teacher hint. */
 function avvaiStatus(kind) {
   if (state.lang === 'ta') return kind === 'live' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8 \u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026' : wakeTxt('hint');
-  return kind === 'live' ? 'Avvai is listening\u2026' : 'Tap or say \u201CHey Guru\u201D';
+  return kind === 'live' ? 'Avvai is listening\u2026' : 'Tap or say \u201CHey Teacher\u201D';
+}
+/* build ac: ONE mic state for every mic, the hands-free pill and the top-bar toggle, read from the REAL recogniser
+   flags (set in onstart / cleared in onend and onerror), never from intent: a dead recogniser is never green.
+   idle = grey outline, no pulse | wake = soft green outline (waiting for "Hey Teacher") | listen = solid green,
+   rings pulse, bars move | speaking = amber, the teacher is talking. Colour is never alone: the label changes too. */
+function micState() {
+  var speaking = !!(state.tutorSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking));
+  if (speaking) return 'speaking';
+  var screenRec = !!(state.recRunning || state.pickRec || state.subjRec || state.spellRec || state.holding);
+  var wakeUp = !!(wake.rec && wake.recUp && wake.on && !wake.denied && !wake.needTap);
+  if (screenRec || (wakeUp && wake.armed)) return 'listen';
+  if (wakeUp) return 'wake';
+  return 'idle';
+}
+function micStateLabel(st) {
+  var ta = state.lang === 'ta';
+  if (st === 'idle' && wake.needTap) return ta ? '\u0B92\u0BB0\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.' : 'Tap once to let Teacher listen';
+  if (st === 'speaking') return ta ? '\u0B86\u0B9A\u0BBF\u0BB0\u0BBF\u0BAF\u0BB0\u0BCD \u0BAA\u0BC7\u0B9A\u0BC1\u0B95\u0BBF\u0BB1\u0BBE\u0BB0\u0BCD\u2026' : 'Teacher is speaking\u2026';
+  if (st === 'listen') return ta ? '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026' : 'Listening\u2026';
+  if (st === 'wake') return ta ? wakeTxt('hint') : 'Listening for \u201CHey Teacher\u201D';
+  return ta ? wakeTxt('hint') : 'Tap or say \u201CHey Teacher\u201D';
+}
+var micStateLast = '';
+/* build ac: screens without the big mic stage get a compact mic + status line right under the top bar */
+function micStripEnsure() {
+  var app = document.getElementById('app');
+  if (!app || !state.content || state.view === 'gate' || !wakeSupported()) return;
+  var stage = app.querySelector('.ux-voice');
+  var strip = document.getElementById('mic-strip');
+  if (stage) { if (strip) strip.remove(); return; }
+  var head = app.querySelector('.ux-top, .bar');
+  if (!head) return;
+  if (strip && strip.previousElementSibling === head) return;
+  if (strip) strip.remove();
+  strip = document.createElement('div');
+  strip.id = 'mic-strip';
+  strip.className = 'mic-strip';
+  strip.innerHTML = '<button type="button" class="mic-strip-btn" data-action="mic-strip" aria-label="' + esc(state.lang === 'en' ? 'Microphone' : '\u0B92\u0BB2\u0BBF\u0BB5\u0BBE\u0B99\u0BCD\u0B95\u0BBF') + '">' + icon('mic') + '</button><span class="mic-strip-t" role="status" aria-live="polite">' + esc(micStateLabel(micState())) + '</span>';
+  head.insertAdjacentElement('afterend', strip);
+}
+document.addEventListener('click', function (e) {
+  var b = e.target && e.target.closest && e.target.closest('[data-action="mic-strip"]');
+  if (!b) return;
+  if (!wake.on) { wake.on = true; try { localStorage.setItem('tvt-wake', '1'); } catch (err) { /* private mode */ } }
+  if (wake.needTap) { wakeGesture(); return; }
+  if (wake.rec && wake.recUp && !wake.armed) wakeArm(); else if (wake.armed) wakeDisarm(); else wakeSchedule(50);
+  setTimeout(micStatePaint, 50);
+});
+function micStatePaint() {
+  var st = micState();
+  var key = st + '|' + state.lang;
+  if (document.body.dataset.mic !== st) document.body.dataset.mic = st;
+  micStripEnsure();
+  var names = document.querySelectorAll('.avvai-name, .mic-strip-t');
+  var label = micStateLabel(st);
+  for (var i = 0; i < names.length; i++) if (names[i].textContent !== label) names[i].textContent = label;
+  var pill = document.getElementById('wake-live');
+  if (pill) { pill.dataset.mic = st; var sp = pill.querySelector('span'); if (sp && (st === 'speaking' || st === 'listen') && sp.textContent !== label) sp.textContent = label; }
+  micStateLast = key;
 }
 function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
   var bars = '';
@@ -5218,7 +5277,7 @@ function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
   return '<div class="ux-voice"><div class="ux-orb" data-orb><span class="ux-ring r1" aria-hidden="true"></span><span class="ux-ring r2" aria-hidden="true"></span>' +
     '<button type="button" id="' + micId + '" class="ux-mic" data-action="' + action + '" aria-label="' + esc(ariaLabel) + '">' + icon('mic') + '</button></div>' +
     '<div class="ux-wave" aria-hidden="true">' + bars + '</div>' +
-    '<div class="ux-text"><p class="avvai-name" aria-hidden="true" data-idle="' + esc(avvaiStatus('idle')) + '" data-live="' + esc(avvaiStatus('live')) + '"></p>' +
+    '<div class="ux-text"><p class="avvai-name" role="status" aria-live="polite" data-idle="' + esc(avvaiStatus('idle')) + '" data-live="' + esc(avvaiStatus('live')) + '">' + esc(micStateLabel(micState())) + '</p>' +
     '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div></div>';
 }
 
@@ -8978,14 +9037,16 @@ function viewHtml() {
 
 
 /* ==========================================================================
-   Build t: hands-free wake phrase ("Hey Guru" / "Hey Avvai" / "Hey Tutor"). Opt-in only (toggle or ?wake=1).
+   Build t: hands-free wake phrase ("Hey Teacher" / "Hey Avvai" / "Hey Tutor"). Opt-in only (toggle or ?wake=1).
    One recogniser at a time: wake listening runs only on Subjects and the lesson list, and only while the
    screen's own tap-to-talk recogniser is not running. It never opens a microphone stream of its own.
    ========================================================================== */
 var WAKE_VIEWS = { subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
 var wake = { on: false, rec: null, gen: 0, timer: 0, backoff: 400, armed: false, awaiting: false, awaitTimer: 0, lastWake: 0, paused: false };
-var WAKE_GREET = /^(hey|hi|hay|he|hello|ey|aye|ஹே|ஹாய்|ஹெ|ஏய்|வணக்கம்|vanakkam|vanakam|vanakam|vanakkam|wanakkam)$/i;
-var WAKE_NAME_AFTER_GREETING = /^(avvai|avai|avvaiyar|avaiyar|ovvai|owai|awai|avvay|a\s?why|a\s?way|ஔவை|ஔவையார்|அவ்வை|அவ்வையார்|அவை|guru|guro|gooroo|குரு|tutor|tuter|tooter|டியூட்டர்|ட்யூட்டர்|டூட்டர்|teacher|டீச்சர்|டீசர்)$/i;
+var WAKE_GREET = /^(hey|hi|hay|he|hello|ey|aye|ok|okay|ஹே|ஹாய்|ஹெ|ஏய்|வணக்கம்|vanakkam|vanakam|vanakam|vanakkam|wanakkam)$/i;
+var WAKE_NAME_AFTER_GREETING = /^(avvai|avai|avvaiyar|avaiyar|ovvai|owai|awai|avvay|a\s?why|a\s?way|ஔவை|ஔவையார்|அவ்வை|அவ்வையார்|அவை|guru|guro|gooroo|gurú|group|groo|குரு|tutor|tuter|tooter|டியூட்டர்|ட்யூட்டர்|டூட்டர்|teacher|teachers|techer|teecher|teach|டீச்சர்|டீசர்)$/i;
+/* build ac: the wake phrase is "Hey Teacher" (Chrome hears "Guru" as "group"); "teacher" alone wakes only as the FIRST word */
+var WAKE_BARE = /^(teacher|teachers|techer|teecher|டீச்சர்|டீசர்)$/i;
 var WAKE_FILLER = /^(oh|o|uh|um|the|a|hey|ஓ|அ)$/i;
 
 function wakeNorm(text) {
@@ -8994,6 +9055,7 @@ function wakeNorm(text) {
 /* returns null when there is no wake phrase, otherwise the words after it (may be '') */
 function wakeParse(text) {
   var words = wakeNorm(text).split(' ').filter(Boolean);
+  if (words.length && WAKE_BARE.test(words[0])) return words.slice(1).join(' ');
   for (var i = 0; i < words.length && i < 3; i++) {
     if (!WAKE_GREET.test(words[i])) { if (i === 0) continue; break; }
     var j = i + 1;
@@ -9072,7 +9134,7 @@ function wakeGesture() {
 function wakeLiveMode() { return wake.denied ? 'off' : (wake.needTap ? 'tap' : wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap'))); }
 function wakeLivePaint() {
   var el = document.getElementById('wake-live');
-  var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate' && (!document.querySelector('.ux-voice') || wakeLiveMode() === 'tap'); /* build ab: the big mic stage already says it; the pill only shows where there is none, except the one-tap call to action */
+  var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate' && !document.getElementById('mic-strip') && (!document.querySelector('.ux-voice') || wakeLiveMode() === 'tap'); /* build ab: the big mic stage already says it; the pill only shows where there is none, except the one-tap call to action */
   try { document.body.classList.toggle('has-pill', !!show); } catch (err) { /* no body yet */ }
   if (!show) { if (el) el.remove(); return; }
   if (!el) {
@@ -9083,15 +9145,15 @@ function wakeLivePaint() {
     document.body.appendChild(el);
   }
   var mode = wakeLiveMode();
-  var en = { on: 'Hands-free on', armed: 'Listening\u2026', idle: 'Hands-free on', tap: 'Tap once to let Guru listen', off: 'Hands-free paused' };
-  var ta = { on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', armed: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', idle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', tap: '\u0B95\u0BC1\u0BB0\u0BC1 \u0B95\u0BC7\u0B9F\u0BCD\u0B95 \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0BB1\u0BC8 \u0BA4\u0B9F\u0BCD\u0B9F\u0BB5\u0BC1\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0B9F\u0BC8\u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
+  var en = { on: 'Hands-free on', armed: 'Listening\u2026', idle: 'Hands-free on', tap: 'Tap once to let Teacher listen', off: 'Hands-free paused' };
+  var ta = { on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', armed: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', idle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', tap: '\u0B9F\u0BC0\u0B9A\u0BCD\u0B9A\u0BB0\u0BCD \u0B95\u0BC7\u0B9F\u0BCD\u0B95 \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0BB1\u0BC8 \u0BA4\u0B9F\u0BCD\u0B9F\u0BB5\u0BC1\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0B9F\u0BC8\u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
   el.dataset.mode = mode;
   el.innerHTML = '<i class="wake-live-dot" aria-hidden="true"></i><span>' + esc((state.lang === 'en' ? en : ta)[mode]) + '</span>';
 }
 function wakeSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 function wakeTxt(key) {
-  var en = { toggle: 'Hands-free', hint: 'Say \u201CHey Guru\u201D or \u201CHey Avvai\u201D', listening: 'Listening\u2026', on: 'Hands-free on', off: 'Hands-free off' };
-  var ta = { toggle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', hint: '\u201C\u0BB9\u0BC7 \u0B95\u0BC1\u0BB0\u0BC1\u201D \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u201C\u0BB9\u0BC7 \u0B85\u0BB5\u0BCD\u0BB5\u0BC8\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', listening: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0BAF\u0B95\u0BCD\u0B95\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
+  var en = { toggle: 'Hands-free', hint: 'Say \u201CHey Teacher\u201D or \u201CHey Avvai\u201D', listening: 'Listening\u2026', on: 'Hands-free on', off: 'Hands-free off' };
+  var ta = { toggle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', hint: '\u201C\u0BB9\u0BC7 \u0B9F\u0BC0\u0B9A\u0BCD\u0B9A\u0BB0\u0BCD\u201D \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 \u201C\u0BB9\u0BC7 \u0B85\u0BB5\u0BCD\u0BB5\u0BC8\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD', listening: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0BAF\u0B95\u0BCD\u0B95\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
   return (state.lang === 'en' ? en : ta)[key];
 }
 function wakeToggleHtml() {
@@ -9187,7 +9249,7 @@ function wakeSync() {
 }
 /* build aa: the student never taps the mic. On the screens that have no mic of their own (lesson list, lesson page,
    progress, recaps, end screens), arriving on the screen opens a short command window: say "start practice" or
-   "unit 2" straight away, no wake phrase. Silence just closes it quietly; "Hey Guru" always works. */
+   "unit 2" straight away, no wake phrase. Silence just closes it quietly; "Hey Teacher" always works. */
 var WAKE_AUTO_VIEWS = { home: 1, lesson: 1, progress: 1, recap: 1, quizend: 1, blasterend: 1 };
 var WAKE_AUTO_MS = 10000;
 function wakeScreenKey() { return state.view + '|' + (state.lessonId || '') + '|' + (state.part || '') + '|' + (state.section || ''); }
@@ -9239,7 +9301,7 @@ function wakeStart() {
     if (err === 'not-allowed' || err === 'service-not-allowed') {
       /* build aa: on a phone this can mean "no tap yet" rather than "permission refused". If listening worked before, or
          the permission reads granted, wait for the next tap anywhere and restart then, instead of giving up for good. */
-      if (wake.everUp || wake.perm === 'granted') { wake.needTap = true; wakeStopRec(); wakeReplyShow(state.lang === 'en' ? 'Tap once to let Guru listen.' : '\u0B92\u0BB0\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.'); wakeLivePaint(); return; }
+      if (wake.everUp || wake.perm === 'granted') { wake.needTap = true; wakeStopRec(); wakeReplyShow(state.lang === 'en' ? 'Tap once to let Teacher listen.' : '\u0B92\u0BB0\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1 \u0BA4\u0B9F\u0BCD\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.'); wakeLivePaint(); return; }
       wakeDeniedQuietly(); return;
     }
     if (err === 'audio-capture') { wake.backoff = Math.min(8000, Math.max(wake.backoff, 1000) * 2); }
@@ -9300,7 +9362,7 @@ function wakeArmTimeout() {
   wakeHintPaint();
   wakeArmPaint();
   wakeReplyShow('');
-  wakeSpeakLine('I didn\u2019t hear a command. Say \u201CHey Guru\u201D when you need me.', '\u0B95\u0B9F\u0BCD\u0B9F\u0BB3\u0BC8 \u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8. \u0BA4\u0BC7\u0BB5\u0BC8\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BBE\u0BB2\u0BCD \u201C\u0BB9\u0BC7 \u0B95\u0BC1\u0BB0\u0BC1\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.');
+  wakeSpeakLine('I didn\u2019t hear a command. Say \u201CHey Teacher\u201D when you need me.', '\u0B95\u0B9F\u0BCD\u0B9F\u0BB3\u0BC8 \u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BB5\u0BBF\u0BB2\u0BCD\u0BB2\u0BC8. \u0BA4\u0BC7\u0BB5\u0BC8\u0BAA\u0BCD\u0BAA\u0B9F\u0BCD\u0B9F\u0BBE\u0BB2\u0BCD \u201C\u0BB9\u0BC7 \u0B9F\u0BC0\u0B9A\u0BCD\u0B9A\u0BB0\u0BCD\u201D \u0B8E\u0BA9\u0BCD\u0BB1\u0BC1 \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.');
   if (state.view === 'subjects' || state.view === 'home') wakeIdle();
 }
 function wakeDisarm() {
@@ -10201,6 +10263,7 @@ function render() {
     wakeReplyPaint();
     wakeLivePaint();
     switchHintPaint();
+    micStatePaint();
     brainAutoCheck();
   } catch (err) {
     root.textContent = 'Something went wrong. ' + (err && err.message ? err.message : '');
@@ -10390,6 +10453,7 @@ function playAgain() {
 }
 
 function bind() {
+  setInterval(micStatePaint, 200);
   var root = document.getElementById('app');
   root.onclick = onClick;
   document.addEventListener('click', function (event) {

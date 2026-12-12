@@ -54,40 +54,40 @@ test('voice navigation: subjects, units, sections, practice, cards, back chain, 
   try {
     const { page } = s;
     await ready(s);
-    let w = await wakeSay(page, 'hey guru open civics');
+    let w = await wakeSay(page, 'hey teacher open civics');
     assert.equal(w.v + ' ' + w.part, 'home Civics');
     w = await wakeSay(page, 'hey avvai open unit 3');
     assert.equal(w.v + ' ' + w.lesson, 'lesson c9-ss-sb-c3');
-    w = await wakeSay(page, 'hey guru next');
+    w = await wakeSay(page, 'hey teacher next');
     assert.equal(w.v, 'lesson'); assert.notEqual(w.sec, 'all', 'next moves to the next section');
     w = await wakeSay(page, 'hey avvai முந்தையது');
     assert.equal(w.sec, 'all', 'previous section (Tamil)');
-    w = await wakeSay(page, 'hey guru start practice');
+    w = await wakeSay(page, 'hey teacher start practice');
     assert.equal(w.v, 'tutor');
     w = await wakeSay(page, 'hey avvai next');
     assert.equal(w.i, 1, 'next card in the lesson');
-    w = await wakeSay(page, 'hey guru அடுத்தது');
+    w = await wakeSay(page, 'hey teacher அடுத்தது');
     assert.equal(w.i, 2, 'next card (Tamil)');
     w = await wakeSay(page, 'hey avvai previous');
     assert.equal(w.i, 1, 'previous card');
-    w = await wakeSay(page, 'hey guru read again');
+    w = await wakeSay(page, 'hey teacher read again');
     assert.equal(w.ok, true); assert.equal(w.v, 'tutor');
     w = await wakeSay(page, 'hey avvai slower');
     assert.equal(w.ok, true);
-    w = await wakeSay(page, 'hey guru தமிழ்');
+    w = await wakeSay(page, 'hey teacher தமிழ்');
     assert.equal(w.lang, 'ta');
     w = await wakeSay(page, 'hey avvai blah blah');
     assert.equal(w.ok, false); assert.equal(w.v, 'tutor'); assert.equal(w.on, true, 'hands-free stays on');
     assert.match(w.reply, /மீண்டும்|Sorry/);
-    w = await wakeSay(page, 'hey guru english');
+    w = await wakeSay(page, 'hey teacher english');
     assert.equal(w.lang, 'en');
     w = await wakeSay(page, 'hey avvai back');
     assert.equal(w.v, 'lesson', 'back from the cards goes to the lesson page');
-    w = await wakeSay(page, 'hey guru back');
+    w = await wakeSay(page, 'hey teacher back');
     assert.equal(w.v, 'home', 'back from the lesson page goes to the lesson list');
     w = await wakeSay(page, 'hey avvai my progress');
     assert.equal(w.v, 'progress');
-    w = await wakeSay(page, 'hey guru back');
+    w = await wakeSay(page, 'hey teacher back');
     assert.notEqual(w.v, 'progress');
     w = await wakeSay(page, 'ஹே அவ்வை புவியியல் திற');
     assert.equal(w.part, 'Geography', 'Tamil wake + Tamil subject');
@@ -103,18 +103,18 @@ test('voice navigation: quiz and game from the lesson page, bare wake then comma
     await ready(s);
     let w = await wakeSay(page, 'hey avvai open history');
     assert.equal(w.part, 'History');
-    w = await wakeSay(page, 'hey guru unit 1');
+    w = await wakeSay(page, 'hey teacher unit 1');
     assert.equal(w.v + ' ' + w.lesson, 'lesson c9-ss-l4');
     w = await wakeSay(page, 'hey avvai start the quiz');
     assert.equal(w.v, 'quiz');
-    w = await wakeSay(page, 'hey guru read again');
+    w = await wakeSay(page, 'hey teacher read again');
     assert.equal(w.ok, true); assert.equal(w.v, 'quiz');
     w = await wakeSay(page, 'hey avvai stop');
     assert.equal(w.ok, true);
-    w = await wakeSay(page, 'hey guru back');
+    w = await wakeSay(page, 'hey teacher back');
     assert.notEqual(w.v, 'quiz');
     if (w.v !== 'lesson') { w = await wakeSay(page, 'hey avvai unit 1'); }
-    w = await wakeSay(page, 'hey guru play a game');
+    w = await wakeSay(page, 'hey teacher play a game');
     assert.equal(w.v, 'blaster');
     // bare wake, then the command as the next utterance
     await page.evaluate(() => { window.__wakeRec = (window.__srs || []).filter((r) => r.running && r.continuous).pop(); window.__wakeRec.emit([{ t: 'hey avvai', f: true }]); });
@@ -123,7 +123,7 @@ test('voice navigation: quiz and game from the lesson page, bare wake then comma
     await sleep(2600);
     w = await where(page);
     assert.equal(w.v, 'subjects', 'bare wake then "subjects"');
-    w = await wakeSay(page, 'hey guru purple monkey');
+    w = await wakeSay(page, 'hey teacher purple monkey');
     assert.equal(w.ok, false); assert.equal(w.v, 'subjects'); assert.equal(w.on, true);
     assert.match(w.reply, /say it again/);
     assert.equal(w.recs, 1);
@@ -131,8 +131,8 @@ test('voice navigation: quiz and game from the lesson page, bare wake then comma
   } finally { await s.close(); }
 });
 
-/* ---------- build w: flip and card moves after "Hey Guru" ---------- */
-test('build w: after "Hey Guru", flip words turn the study card and next/previous/back move between cards', { skip, timeout: 240000 }, async () => {
+/* ---------- build w: flip and card moves after "Hey Teacher" ---------- */
+test('build w: after "Hey Teacher", flip words turn the study card and next/previous/back move between cards', { skip, timeout: 240000 }, async () => {
   const s = await launch(1280, 800, '?wake=1');
   try {
     const { page } = s;
@@ -151,7 +151,7 @@ test('build w: after "Hey Guru", flip words turn the study card and next/previou
       for (let n = 0; n < 40 && !ok; n++) { ok = await page.evaluate(() => { window.__r = (window.__srs || []).filter((r) => r.running).pop() || null; return !!window.__r; }); if (!ok) await sleep(250); }
       await sleep(1700);
       await page.evaluate(() => { wake.lastWake = 0; });
-      await page.evaluate((c) => { const r = (window.__srs || []).filter((x) => x.running).pop() || window.__r; r.emit([{ t: 'hey guru ' + c, f: true }]); }, cmd);
+      await page.evaluate((c) => { const r = (window.__srs || []).filter((x) => x.running).pop() || window.__r; r.emit([{ t: 'hey teacher ' + c, f: true }]); }, cmd);
       await sleep(1200);
     };
     const idx = () => page.evaluate(() => state.tutor.index);
@@ -159,19 +159,19 @@ test('build w: after "Hey Guru", flip words turn the study card and next/previou
       await page.evaluate(() => { if (state.tutor.fc && state.tutor.fc.back) fcTurn(false); });
       await sleep(500);
       await hey(w);
-      assert.equal(await page.evaluate(() => !!(state.tutor.fc && state.tutor.fc.back)), true, '"hey guru ' + w + '" turns the card');
+      assert.equal(await page.evaluate(() => !!(state.tutor.fc && state.tutor.fc.back)), true, '"hey teacher ' + w + '" turns the card');
     }
     await hey('திருப்பு');
     assert.equal(await page.evaluate(() => state.view), 'tutor');
     const start = await idx();
     await hey('next');
-    assert.ok(await idx() > start, 'hey guru next: ' + start + ' -> ' + (await idx()));
+    assert.ok(await idx() > start, 'hey teacher next: ' + start + ' -> ' + (await idx()));
     await hey('previous');
-    assert.equal(await idx(), start, 'hey guru previous');
+    assert.equal(await idx(), start, 'hey teacher previous');
     await hey('next card');
-    // "back" after "Hey Guru" keeps its navigation meaning (back chain to the lesson page); "previous" moves to the previous card.
+    // "back" after "Hey Teacher" keeps its navigation meaning (back chain to the lesson page); "previous" moves to the previous card.
     await hey('back');
-    assert.equal(await page.evaluate(() => state.view), 'lesson', 'hey guru back leaves the cards for the lesson page');
+    assert.equal(await page.evaluate(() => state.view), 'lesson', 'hey teacher back leaves the cards for the lesson page');
     assert.equal(await page.evaluate(() => !!document.getElementById('avvai-talk')), false, 'no chat panel');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }

@@ -22,6 +22,18 @@ test('wakeParse: every phrase family wakes, including Tamil script and ASR spell
   assert.equal(p('hey avvai'), '');
 });
 
+test('build ac: "Hey Teacher" is the wake phrase; Tamil script, ASR variants and the old "Guru"/"group" aliases still wake; "teacher" mid-answer never does', () => {
+  const p = loadParse();
+  const yes = ['hey teacher', 'hi teacher', 'ok teacher', 'okay teacher', 'teacher', 'teacher open civics', 'Hey Teacher, open History', 'ஹே டீச்சர்', 'ஹாய் டீச்சர்', 'டீச்சர்', 'டீச்சர் புவியியல்',
+    'hey techer', 'hey teachers', 'hey teach', 'techer open civics', 'hey guru', 'hey group', 'hey gurú', 'ஹே குரு', 'hey group open civics'];
+  yes.forEach((t) => assert.notEqual(p(t), null, 'should wake: ' + t));
+  assert.equal(p('teacher open civics'), 'open civics');
+  assert.equal(p('ஹே டீச்சர் புவியியல்'), 'புவியியல்');
+  assert.equal(p('hey group open civics'), 'open civics');
+  const no = ['my teacher said the answer is democracy', 'the teacher', 'a good teacher helps students', 'answer is teacher', 'எங்கள் டீச்சர் சொன்னார்', 'group', 'a group of people', 'the group discussion'];
+  no.forEach((t) => assert.equal(p(t), null, 'should not wake: ' + t));
+});
+
 test('wakeParse: chat, bare names and "அவை" in a sentence never wake', () => {
   const p = loadParse();
   const no = ['guru', 'avvai', 'அவை', 'the guru said so', 'my teacher is Guru Prasad', 'guru prasad is my friend', 'I like guru movies',
@@ -87,7 +99,7 @@ test('build w: permission already granted starts listening with no tap; otherwis
     assert.equal(await page.evaluate(() => !!document.getElementById('wake-live')), false, 'build ab: no pill where the big mic stage already shows the state');
     await page.evaluate(() => { showProgress(); });
     await sleep(600);
-    assert.ok(await page.evaluate(() => !!document.getElementById('wake-live')), 'listening indicator visible on a screen without the mic stage');
+    assert.ok(await page.evaluate(() => !!document.getElementById('wake-live') || !!document.getElementById('mic-strip')), 'listening indicator visible on a screen without the mic stage');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
   const s2 = await launch(1280, 800);
@@ -99,7 +111,7 @@ test('build w: permission already granted starts listening with no tap; otherwis
     await page.reload({ waitUntil: 'load' });
     await s2.gate(); await sleep(1500);
     assert.equal(await page.evaluate(() => (window.__srs || []).some((r) => r.continuous)), false, 'not granted yet: no listening before a tap');
-    assert.match(await page.evaluate(() => (document.getElementById('wake-live') || {}).textContent || ''), /Tap once to let Guru listen/);
+    assert.match(await page.evaluate(() => (document.getElementById('wake-live') || {}).textContent || ''), /Tap once to let Teacher listen/);
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'the UI is not blocked');
     await page.mouse.click(640, 30); await sleep(1200);
     assert.ok(await s2.waitFor(() => (window.__srs || []).some((r) => r.running), 12000), 'the first tap starts listening (after the tap-to-talk it also starts has finished)');
@@ -310,7 +322,7 @@ test('build w: no command within about 6 s drops back to wake-listening with a g
     assert.equal(await page.evaluate(() => wake.armed), false, 'dropped back after about 6 s');
     assert.equal(await page.evaluate(() => document.body.classList.contains('wake-listening')), false, 'armed ring gone');
     const hint = await page.evaluate(() => (document.getElementById('subj-say') || {}).textContent + ' ' + ((document.getElementById('avvai-reply') || {}).textContent || ''));
-    assert.match(hint, /Hey Guru|ஹே குரு|command|கட்டளை/, 'gentle hint: ' + hint);
+    assert.match(hint, /Hey Teacher|ஹே டீச்சர்|command|கட்டளை/, 'gentle hint: ' + hint);
     await sleep(3000); await mark(page);
     assert.ok(await armed(s), 'wake listening again');
     await page.evaluate(() => { wake.lastWake = 0; });
