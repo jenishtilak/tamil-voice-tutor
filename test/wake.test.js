@@ -84,7 +84,10 @@ test('build w: permission already granted starts listening with no tap; otherwis
     await page.reload({ waitUntil: 'load' });
     await s.gate(); await sleep(1500);
     assert.equal(await page.evaluate(() => (window.__srs || []).some((r) => r.running && r.continuous)), true, 'granted: listening without a tap');
-    assert.ok(await page.evaluate(() => !!document.getElementById('wake-live')), 'listening indicator visible');
+    assert.equal(await page.evaluate(() => !!document.getElementById('wake-live')), false, 'build ab: no pill where the big mic stage already shows the state');
+    await page.evaluate(() => { showProgress(); });
+    await sleep(600);
+    assert.ok(await page.evaluate(() => !!document.getElementById('wake-live')), 'listening indicator visible on a screen without the mic stage');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
   const s2 = await launch(1280, 800);

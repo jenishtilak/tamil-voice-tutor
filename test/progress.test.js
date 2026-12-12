@@ -27,7 +27,7 @@ function seedFn() {
       { at: d(1), lessonId: 'c9-ss-l4', answered: 25, correct: 17, total: 25, stars: 44 },
       { at: d(1, 2), lessonId: 'c9-ss-sb-h2', answered: 12, correct: 9, total: 19, stars: 21 },
       { at: d(3), lessonId: 'c9-ss-sb-g1', answered: 30, correct: 24, total: 35, stars: 66 },
-      { at: d(4), lessonId: 'c9-ss-sb-e4', answered: 5, correct: 4, total: 5, stars: 11 },
+      { at: d(4), lessonId: 'c9-ss-sb-e3', answered: 5, correct: 4, total: 5, stars: 11 },
       { at: d(5), lessonId: 'c9-ss-sb-c2', answered: 9, correct: 6, total: 9, stars: 17 }];
     const lessons = {};
     A.forEach((a) => { lessons[a.lessonId] = { lastCorrect: a.correct, lastTotal: a.total, lastStars: a.stars, bestCorrect: a.correct, at: a.at }; });
@@ -94,12 +94,12 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
       assert.equal(info.days[6], 25, 'today');
       assert.equal(info.days[5], 37, 'yesterday');
       assert.equal(info.days.reduce((a, b) => a + b, 0), 106 - 0, 'every logged answer lands in exactly one of the 7 days');
-      assert.equal(info.subj.History.pct, '17');
-      assert.equal(info.subj.Geography.pct, '11');
+      assert.equal(info.subj.History.pct, '20');
+      assert.equal(info.subj.Geography.pct, '14');
       assert.equal(info.subj.Civics.pct, '33');
-      assert.equal(info.subj.Economics.pct, '20');
-      assert.match(info.subj.History.sub, /2 of 12/);
-      const fills = Object.values(info.subj).map((x) => x.fill);
+      assert.equal(info.subj.Economics.pct, '33');
+      assert.match(info.subj.History.sub, /2 of 10/);
+      const fills = ['History', 'Geography', 'Civics', 'Economics'].map((k) => info.subj[k].fill);
       assert.equal(new Set(fills).size, 4, 'four subject colours');
       assert.equal(info.subj.History.fill, 'rgb(224, 161, 0)');
       assert.equal(info.subj.Geography.fill, 'rgb(15, 138, 107)');

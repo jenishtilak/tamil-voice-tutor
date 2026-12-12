@@ -38,7 +38,7 @@ async function run(width, height) {
     await page.setViewport({ width, height });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?all=1', { waitUntil: 'load' });
     const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(200); } return false; };
     await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
     await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return false; } }, 180000);

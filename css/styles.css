@@ -3712,10 +3712,22 @@ body::before { display: none !important; }
 
 /* accent mapping */
 .ux { --acc: var(--q-coral); --acc-ink: var(--q-ink-dark); }
-.ux[data-accent="history"], .subj-card[data-accent="history"] { --acc: var(--q-yellow); }
-.ux[data-accent="geography"], .subj-card[data-accent="geography"] { --acc: var(--q-mint); }
-.ux[data-accent="civics"], .subj-card[data-accent="civics"] { --acc: var(--q-coral); }
-.ux[data-accent="economics"], .subj-card[data-accent="economics"] { --acc: var(--q-orange); }
+.ux[data-accent="history"], .subj-card[data-accent="history"],
+.ux[data-accent="physics"],
+.ux[data-accent="poem"],
+.subj-card[data-accent="physics"],
+.subj-card[data-accent="poem"] { --acc: var(--q-yellow); }
+.ux[data-accent="geography"], .subj-card[data-accent="geography"],
+.ux[data-accent="biology"],
+.ux[data-accent="grammar"],
+.subj-card[data-accent="biology"],
+.subj-card[data-accent="grammar"] { --acc: var(--q-mint); }
+.ux[data-accent="civics"], .subj-card[data-accent="civics"],
+.ux[data-accent="chemistry"],
+.subj-card[data-accent="chemistry"] { --acc: var(--q-coral); }
+.ux[data-accent="economics"], .subj-card[data-accent="economics"],
+.ux[data-accent="prose"],
+.subj-card[data-accent="prose"] { --acc: var(--q-orange); }
 
 .ux {
   --ux-bg: var(--q-shell); --ux-row: var(--q-card); --ux-row-2: var(--q-card-2); --ux-line: var(--q-line);
@@ -3958,10 +3970,16 @@ body::before { display: none !important; }
 .pg-chip { padding: 4px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--q-ink-2); font-size: 0.8125rem; font-weight: 800; }
 .pg-subjects, .pg-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .pg-subj { --acc: var(--q-coral); display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(70px, 38%) 46px; align-items: center; gap: 12px; }
-.pg-subj[data-accent="history"] { --acc: var(--q-yellow); }
-.pg-subj[data-accent="geography"] { --acc: var(--q-mint); }
-.pg-subj[data-accent="civics"] { --acc: var(--q-coral); }
-.pg-subj[data-accent="economics"] { --acc: var(--q-orange); }
+.pg-subj[data-accent="history"],
+.pg-subj[data-accent="physics"],
+.pg-subj[data-accent="poem"] { --acc: var(--q-yellow); }
+.pg-subj[data-accent="geography"],
+.pg-subj[data-accent="biology"],
+.pg-subj[data-accent="grammar"] { --acc: var(--q-mint); }
+.pg-subj[data-accent="civics"],
+.pg-subj[data-accent="chemistry"] { --acc: var(--q-coral); }
+.pg-subj[data-accent="economics"],
+.pg-subj[data-accent="prose"] { --acc: var(--q-orange); }
 .pg-ico { width: 44px; height: 44px; border-radius: 14px; background: var(--acc); display: grid; place-items: center; }
 .pg-ico svg.pi { width: 28px; height: 28px; color: var(--q-ink-dark); }
 .pg-subj-t { display: flex; flex-direction: column; min-width: 0; }
@@ -3980,10 +3998,16 @@ body::before { display: none !important; }
 .pg-day { font-size: 0.75rem; font-weight: 800; color: var(--q-ink-2); }
 .pg-col.is-today .pg-day { color: var(--q-yellow); }
 .pg-item { --acc: var(--q-coral); display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.04); }
-.pg-item[data-accent="history"] { --acc: var(--q-yellow); }
-.pg-item[data-accent="geography"] { --acc: var(--q-mint); }
-.pg-item[data-accent="civics"] { --acc: var(--q-coral); }
-.pg-item[data-accent="economics"] { --acc: var(--q-orange); }
+.pg-item[data-accent="history"],
+.pg-item[data-accent="physics"],
+.pg-item[data-accent="poem"] { --acc: var(--q-yellow); }
+.pg-item[data-accent="geography"],
+.pg-item[data-accent="biology"],
+.pg-item[data-accent="grammar"] { --acc: var(--q-mint); }
+.pg-item[data-accent="civics"],
+.pg-item[data-accent="chemistry"] { --acc: var(--q-coral); }
+.pg-item[data-accent="economics"],
+.pg-item[data-accent="prose"] { --acc: var(--q-orange); }
 .pg-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--acc); }
 .pg-dot[data-tile="orange"] { background: var(--q-orange); }
 .pg-item-t { display: flex; flex-direction: column; min-width: 0; }
@@ -4051,10 +4075,16 @@ body::before { display: none !important; }
 .pg-spark i:nth-child(3n+1) { background: var(--q-yellow); }
 .pg-spark i:nth-child(3n+2) { background: var(--q-orange); }
 
-.lesson[data-accent="history"] { --acc: var(--q-yellow); }
-.lesson[data-accent="geography"] { --acc: var(--q-mint); }
-.lesson[data-accent="civics"] { --acc: var(--q-coral); }
-.lesson[data-accent="economics"] { --acc: var(--q-orange); }
+.lesson[data-accent="history"],
+.lesson[data-accent="physics"],
+.lesson[data-accent="poem"] { --acc: var(--q-yellow); }
+.lesson[data-accent="geography"],
+.lesson[data-accent="biology"],
+.lesson[data-accent="grammar"] { --acc: var(--q-mint); }
+.lesson[data-accent="civics"],
+.lesson[data-accent="chemistry"] { --acc: var(--q-coral); }
+.lesson[data-accent="economics"],
+.lesson[data-accent="prose"] { --acc: var(--q-orange); }
 .lesson { --acc: var(--q-coral); }
 .lesson .mic-wrap .mic { background: var(--acc) !important; color: var(--q-ink-dark) !important; box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 24%, transparent), 0 8px 24px rgba(0, 0, 0, 0.4) !important; }
 .lesson .mic-wrap .mic svg { color: var(--q-ink-dark); }
@@ -4104,16 +4134,52 @@ body::before { display: none !important; }
 html:not([data-theme="dark"]) .app-shell { box-shadow: 0 18px 50px rgba(26, 31, 34, 0.10) !important; }
 /* accent -> ink on that accent, and a deep shade of it for text on white */
 .ux, .lesson, .subj-card { --acc-ink: var(--q-on-coral); --acc-deep: var(--q-coral-deep); }
-.ux[data-accent="history"], .subj-card[data-accent="history"], .lesson[data-accent="history"], .pg-subj[data-accent="history"], .pg-item[data-accent="history"] { --acc-ink: var(--q-on-yellow); --acc-deep: var(--q-yellow-deep); }
-.ux[data-accent="geography"], .subj-card[data-accent="geography"], .lesson[data-accent="geography"], .pg-subj[data-accent="geography"], .pg-item[data-accent="geography"] { --acc-ink: var(--q-on-mint); --acc-deep: var(--q-mint-deep); }
-.ux[data-accent="civics"], .subj-card[data-accent="civics"], .lesson[data-accent="civics"], .pg-subj[data-accent="civics"], .pg-item[data-accent="civics"] { --acc-ink: var(--q-on-coral); --acc-deep: var(--q-coral-deep); }
-.ux[data-accent="economics"], .subj-card[data-accent="economics"], .lesson[data-accent="economics"], .pg-subj[data-accent="economics"], .pg-item[data-accent="economics"] { --acc-ink: var(--q-on-orange); --acc-deep: var(--q-orange-deep); }
+.ux[data-accent="history"], .subj-card[data-accent="history"], .lesson[data-accent="history"], .pg-subj[data-accent="history"], .pg-item[data-accent="history"],
+.ux[data-accent="physics"],
+.ux[data-accent="poem"],
+.subj-card[data-accent="physics"],
+.subj-card[data-accent="poem"],
+.lesson[data-accent="physics"],
+.lesson[data-accent="poem"],
+.pg-subj[data-accent="physics"],
+.pg-subj[data-accent="poem"],
+.pg-item[data-accent="physics"],
+.pg-item[data-accent="poem"] { --acc-ink: var(--q-on-yellow); --acc-deep: var(--q-yellow-deep); }
+.ux[data-accent="geography"], .subj-card[data-accent="geography"], .lesson[data-accent="geography"], .pg-subj[data-accent="geography"], .pg-item[data-accent="geography"],
+.ux[data-accent="biology"],
+.ux[data-accent="grammar"],
+.subj-card[data-accent="biology"],
+.subj-card[data-accent="grammar"],
+.lesson[data-accent="biology"],
+.lesson[data-accent="grammar"],
+.pg-subj[data-accent="biology"],
+.pg-subj[data-accent="grammar"],
+.pg-item[data-accent="biology"],
+.pg-item[data-accent="grammar"] { --acc-ink: var(--q-on-mint); --acc-deep: var(--q-mint-deep); }
+.ux[data-accent="civics"], .subj-card[data-accent="civics"], .lesson[data-accent="civics"], .pg-subj[data-accent="civics"], .pg-item[data-accent="civics"],
+.ux[data-accent="chemistry"],
+.subj-card[data-accent="chemistry"],
+.lesson[data-accent="chemistry"],
+.pg-subj[data-accent="chemistry"],
+.pg-item[data-accent="chemistry"] { --acc-ink: var(--q-on-coral); --acc-deep: var(--q-coral-deep); }
+.ux[data-accent="economics"], .subj-card[data-accent="economics"], .lesson[data-accent="economics"], .pg-subj[data-accent="economics"], .pg-item[data-accent="economics"],
+.ux[data-accent="prose"],
+.subj-card[data-accent="prose"],
+.lesson[data-accent="prose"],
+.pg-subj[data-accent="prose"],
+.pg-item[data-accent="prose"] { --acc-ink: var(--q-on-orange); --acc-deep: var(--q-orange-deep); }
 /* Subjects and Progress: one brand accent */
 .ux-subjects, .ux-progress { --acc: var(--q-brand); --acc-ink: var(--q-on-brand); --acc-deep: var(--q-brand-deep); }
-.ux-subjects .subj-card[data-accent="history"] { --acc: var(--q-yellow); }
-.ux-subjects .subj-card[data-accent="geography"] { --acc: var(--q-fill-mint); }
-.ux-subjects .subj-card[data-accent="civics"] { --acc: var(--q-fill-coral); }
-.ux-subjects .subj-card[data-accent="economics"] { --acc: var(--q-orange); }
+.ux-subjects .subj-card[data-accent="history"],
+.ux-subjects .subj-card[data-accent="physics"],
+.ux-subjects .subj-card[data-accent="poem"] { --acc: var(--q-yellow); }
+.ux-subjects .subj-card[data-accent="geography"],
+.ux-subjects .subj-card[data-accent="biology"],
+.ux-subjects .subj-card[data-accent="grammar"] { --acc: var(--q-fill-mint); }
+.ux-subjects .subj-card[data-accent="civics"],
+.ux-subjects .subj-card[data-accent="chemistry"] { --acc: var(--q-fill-coral); }
+.ux-subjects .subj-card[data-accent="economics"],
+.ux-subjects .subj-card[data-accent="prose"] { --acc: var(--q-orange); }
 
 html:not([data-theme="dark"]) .ux-mic,
 html:not([data-theme="dark"]) .ux-btn,
@@ -4128,20 +4194,35 @@ html:not([data-theme="dark"]) .ux-subjects .subj-name,
 html:not([data-theme="dark"]) .ux-subjects .subj-ico,
 html:not([data-theme="dark"]) .ux-subjects .subj-ico svg.pi { color: var(--acc-ink); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-ico,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-ico { background: rgba(26, 31, 34, 0.12); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-ico,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="physics"] .subj-ico,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="poem"] .subj-ico,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-ico { background: rgba(26, 31, 34, 0.12); }
 html:not([data-theme="dark"]) .ux-subjects .subj-count,
 html:not([data-theme="dark"]) .ux-subjects .subj-meta { color: var(--acc-ink); opacity: 0.92; }
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-count,
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="history"] .subj-meta,
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-count,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta { color: rgba(26, 31, 34, 0.82); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="physics"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="poem"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="physics"] .subj-meta,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="poem"] .subj-meta,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-meta { color: rgba(26, 31, 34, 0.82); }
 html:not([data-theme="dark"]) .ux-subjects .subj-bar { background: rgba(26, 31, 34, 0.18); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-bar,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-bar { background: rgba(255, 255, 255, 0.32); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-bar,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="biology"] .subj-bar,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="grammar"] .subj-bar,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="chemistry"] .subj-bar { background: rgba(255, 255, 255, 0.32); }
 html:not([data-theme="dark"]) .ux-subjects .subj-bar i { background: var(--acc-ink); }
 html:not([data-theme="dark"]) .ux-subjects .subj-pct { background: rgba(26, 31, 34, 0.14); color: var(--acc-ink); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-pct,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(255, 255, 255, 0.22); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="biology"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="grammar"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="chemistry"] .subj-pct { background: rgba(255, 255, 255, 0.22); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card.is-soon { color: var(--q-ink-2); border-color: var(--q-dash); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card.is-soon .subj-name { color: var(--q-ink-2); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card { box-shadow: 0 8px 20px rgba(26, 31, 34, 0.12); }
@@ -4192,8 +4273,16 @@ html:not([data-theme="dark"]) .lesson .opt-msg:not(.is-good) { color: #B23F38 !i
 .opt-card.wrong .opt-no { background: #1A1F22; color: #FFFFFF; }
 html[data-theme="dark"] .opt-card.wrong .opt-no { background: #1a1f22; color: #f3f5f6; }
 /* light theme: accents that carry white ink use the deeper shade of the same hue, so white passes 4.5:1 */
-html:not([data-theme="dark"]) .ux[data-accent="geography"], html:not([data-theme="dark"]) .lesson[data-accent="geography"] { --acc: var(--q-fill-mint); }
-html:not([data-theme="dark"]) .ux[data-accent="civics"], html:not([data-theme="dark"]) .lesson[data-accent="civics"] { --acc: var(--q-fill-coral); }
+html:not([data-theme="dark"]) .ux[data-accent="geography"], html:not([data-theme="dark"]) .lesson[data-accent="geography"],
+so white passes 4.5:1 */
+html:not([data-theme="dark"]) .ux[data-accent="biology"],
+so white passes 4.5:1 */
+html:not([data-theme="dark"]) .ux[data-accent="grammar"],
+html:not([data-theme="dark"]) .lesson[data-accent="biology"],
+html:not([data-theme="dark"]) .lesson[data-accent="grammar"] { --acc: var(--q-fill-mint); }
+html:not([data-theme="dark"]) .ux[data-accent="civics"], html:not([data-theme="dark"]) .lesson[data-accent="civics"],
+html:not([data-theme="dark"]) .ux[data-accent="chemistry"],
+html:not([data-theme="dark"]) .lesson[data-accent="chemistry"] { --acc: var(--q-fill-coral); }
 html:not([data-theme="dark"]) .ux-subjects, html:not([data-theme="dark"]) .ux-progress { --acc: var(--q-brand); }
 /* build r: on phones the My progress entry sits right under the subject tiles and is fully visible */
 @media (max-width: 899px) {
@@ -4219,27 +4308,47 @@ html:not([data-theme="dark"]) .fc-opts li { background: #F1ECE1; color: #1A1F22;
 html:not([data-theme="dark"]) .fc-opts b { background: #E4DFD3; color: #1A1F22; }
 /* subject tiles: percent chip and small labels reach 4.5:1 on every tile */
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="geography"] .subj-pct,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(0, 0, 0, 0.28); color: #FFFFFF; }
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: rgba(26, 31, 34, 0.2); }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="civics"] .subj-pct,
+/* subject tiles: percent chip and small labels reach 4.5:1 on every tile */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="biology"] .subj-pct,
+/* subject tiles: percent chip and small labels reach 4.5:1 on every tile */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="grammar"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="chemistry"] .subj-pct { background: rgba(0, 0, 0, 0.28); color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-pct { background: rgba(26, 31, 34, 0.2); }
 html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-count,
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta { color: #1A1F22; opacity: 1; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-meta,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-count,
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-meta { color: #1A1F22; opacity: 1; }
 /* brand buttons: deeper coral is not used here; brand is teal. Make sure white ink sits on the deep brand fill */
 html:not([data-theme="dark"]) .ux-progress .ux-btn, html:not([data-theme="dark"]) .ux-home .ux-btn { background: var(--q-brand); color: #FFFFFF; }
 /* build s contrast fixes, continued */
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: rgba(26, 31, 34, 0.28); color: #1A1F22; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct,
+continued */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-pct { background: rgba(26, 31, 34, 0.28); color: #1A1F22; }
 html:not([data-theme="dark"]) .ux-home .hud-round.is-on { background: var(--acc); }
 html:not([data-theme="dark"]) .ux-home[data-accent="civics"] .hud-round.is-on,
-html:not([data-theme="dark"]) .ux-home:not([data-accent]) .hud-round.is-on { background: #B23F38; color: #FFFFFF; }
-html:not([data-theme="dark"]) .ux-home[data-accent="geography"] .hud-round.is-on { background: #0C6E56; color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-home:not([data-accent]) .hud-round.is-on,
+html:not([data-theme="dark"]) .ux-home[data-accent="chemistry"] .hud-round.is-on { background: #B23F38; color: #FFFFFF; }
+html:not([data-theme="dark"]) .ux-home[data-accent="geography"] .hud-round.is-on,
+html:not([data-theme="dark"]) .ux-home[data-accent="biology"] .hud-round.is-on,
+html:not([data-theme="dark"]) .ux-home[data-accent="grammar"] .hud-round.is-on { background: #0C6E56; color: #FFFFFF; }
 /* dark theme: small labels on the coral Civics tile, and coral kicker text on charcoal */
 html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-count,
-html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-meta { color: #1a1f22; }
-html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: rgba(26, 31, 34, 0.24); }
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-meta,
+and coral kicker text on charcoal */
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="chemistry"] .subj-count,
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="chemistry"] .subj-meta { color: #1a1f22; }
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct,
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="chemistry"] .subj-pct { background: rgba(26, 31, 34, 0.24); }
 html[data-theme="dark"] .ux-kicker { color: #ff7a85; }
 html[data-theme="dark"] .ux-subjects .ux-kicker { color: var(--q-yellow); }
 /* percent chip: solid chip so the number is always AA */
-html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct { background: #FFFFFF; color: #1A1F22; }
-html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct { background: #1a1f22; color: #f3f5f6; }
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="economics"] .subj-pct,
+/* percent chip: solid chip so the number is always AA */
+html:not([data-theme="dark"]) .ux-subjects .subj-card[data-accent="prose"] .subj-pct { background: #FFFFFF; color: #1A1F22; }
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="civics"] .subj-pct,
+html[data-theme="dark"] .ux-subjects .subj-card[data-accent="chemistry"] .subj-pct { background: #1a1f22; color: #f3f5f6; }
 /* build s: toast and the Tamil-voice chip were dark-theme colours (light text on a light chip, dark text on a dark toast) */
 .toast { background: #1A1F22 !important; color: #F6F3EC !important; border-color: #1A1F22 !important; }
 html:not([data-theme="dark"]) .ux-chip { background: #FBF1D6; border-color: #C9A23A; color: #5C4400; }
@@ -4383,3 +4492,13 @@ html[data-theme="dark"] body.wake-listening .ux-orb .ux-ring { box-shadow: 0 0 0
 
 .ux-unit.is-hit { box-shadow: 0 0 0 3px var(--ux-turmeric, #e0a21a); }
 .avvai-choice { pointer-events: auto; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ux-line, #cfc4b4); background: var(--ux-row, #fff); color: var(--ux-ink, #222); font-weight: 800; font-size: 0.875rem; cursor: pointer; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* build ab: status line under the mic, from data attributes (idle vs live), 8px grid */
+.avvai-name::before { content: attr(data-idle); }
+.ux-voice:has(.ux-orb.is-live) .avvai-name::before, .ux-voice:has(.ux-orb.is-woken) .avvai-name::before, body.wake-listening .ux-voice .avvai-name::before { content: attr(data-live); }
+.avvai-name { letter-spacing: 0; font-size: 14px; min-height: 24px; }
+/* build ab: credits footer */
+.subj-credits { margin: 0; text-align: left; font-size: 0.8125rem; color: var(--ux-ink-2, #4A5258); }
+.subj-credits summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; text-decoration: underline; }
+.subj-credits p { margin: 8px 0 0; line-height: 1.5; }
+.subj-credits a { color: inherit; text-decoration: underline; }

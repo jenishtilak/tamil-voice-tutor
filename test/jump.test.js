@@ -247,7 +247,7 @@ test('one distinctive word opens its lesson; shared words ask; Tamil words work;
     assert.equal(await page.evaluate(() => state.view + ' ' + state.part), 'home Geography');
     /* a generic word that many lessons share: the subject list is highlighted, not guessed */
     await page.evaluate(() => { state.lang = 'en'; showSubjects(); }); await sleep(500);
-    const r = await page.evaluate(() => { const hf = wakeFindHeading('tamil', ''); wakeNavExec({ kind: 'unit', text: 'tamil', subject: '' }); return { many: !!hf.many, n: hf.ids.length, view: state.view, hit: document.querySelectorAll('.ux-unit.is-hit').length }; });
+    const r = await page.evaluate(() => { LESSON_VISIBILITY.minAnswerable = 0; /* build aa: with thin lessons hidden no generic word is shared by 4+ visible lessons, so show them all for this check */ const hf = wakeFindHeading('tamil', ''); wakeNavExec({ kind: 'unit', text: 'tamil', subject: '' }); LESSON_VISIBILITY.minAnswerable = 8; return { many: !!hf.many, n: hf.ids.length, view: state.view, hit: document.querySelectorAll('.ux-unit.is-hit').length }; });
     assert.ok(r.many && r.n > 3 && r.view === 'home' && r.hit >= 1, 'many matches highlight: ' + JSON.stringify(r));
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }

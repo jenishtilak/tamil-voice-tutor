@@ -24,8 +24,8 @@ function eachQuestion(fn) {
 test('lesson bank matches the hackathon brief', function () {
   const c9 = content.classes.find(function (cls) { return cls.id === 'c9'; });
   assert.ok(c9);
-  assert.equal(c9.subjects.length, 1);
-  /* the 4 original lessons, then the real StudyBuddy Social Science lessons, each tagged with its part */
+  /* build aa: Social Science, Science and English, each lesson tagged with its part */
+  assert.deepEqual(c9.subjects.map(function (s) { return s.id; }), ['ss', 'sci', 'en']);
   const sb = c9.subjects[0].lessons.slice(4);
   assert.ok(sb.length >= 20, 'imported lessons ' + sb.length);
   sb.forEach(function (lesson) {
@@ -33,6 +33,7 @@ test('lesson bank matches the hackathon brief', function () {
     assert.ok(['History', 'Geography', 'Civics', 'Economics'].includes(lesson.part), lesson.id);
     assert.ok(lesson.questions.length > 0, lesson.id);
   });
+  c9.subjects.slice(1).forEach(function (sub) { sub.lessons.forEach(function (lesson) { assert.ok(lesson.part && lesson.questions.length > 0, lesson.id); }); });
   assert.ok(!JSON.stringify(content).includes('adminSecret'));
   c9.subjects[0].lessons.slice(0, 3).forEach(function (lesson) {
     assert.equal(lesson.questions.length, 5, lesson.id);

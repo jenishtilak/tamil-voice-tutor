@@ -10,7 +10,7 @@ const app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
 test('wakeCmdParse: every command family in English, Tamil script and Tanglish', () => {
   const a = app.indexOf('function wakeCmdNorm');
   const b = app.indexOf('function wakeNavLessonId');
-  const pre = 'function matchProgress(t){return /progress|முன்னேற்ற/.test(t);} var SUBJECTS=[' +
+  const pre = 'function subjHiddenAsk(){return "";} function matchProgress(t){return /progress|முன்னேற்ற/.test(t);} var SUBJECTS=[' +
     "{id:'History',words:['history','வரலாறு','varalaru']},{id:'Geography',words:['geography','புவியியல்']},{id:'Civics',words:['civics','குடிமையியல்','kudimaiyiyal']},{id:'Economics',words:['economics','பொருளியல்']}];" +
     'function matchSubjects(t){return SUBJECTS.filter(s=>s.words.some(w=>t.indexOf(w)>=0)).map(s=>s.id);}';
   const p = new Function(pre + app.slice(a, b) + '; return wakeCmdParse;')();

@@ -413,9 +413,22 @@ function showAllClasses() {
 
 /* Classes 1-10 are on by default; a class whose content fails the check stays hidden. */
 var playableCache = {};
+/* build z: ONE place decides which lessons are shown. A lesson with no questions is never shown. A StudyBuddy lesson
+   with fewer answerable questions than minAnswerable ("thin") is hidden by default; ?all=1 shows it. Hand-made lessons
+   (no sbAnswerable count) always show. */
+var LESSON_VISIBILITY = { minAnswerable: 8 };
+/* optional per-subject "featured first": part -> [lesson ids] pinned to the top of that subject's list, in this order */
+var FEATURED_FIRST = {};
+function lessonVisible(lesson) {
+  if (!lesson || !(lesson.questions || []).length) return false;
+  if (showAllClasses()) return true;
+  if (typeof lesson.sbAnswerable === 'number' && lesson.sbAnswerable < LESSON_VISIBILITY.minAnswerable) return false;
+  return true;
+}
 function classVisible(cls) {
   if (!cls) return false;
   if (showAllClasses()) return true;
+  if (cls.id !== 'c9') return false; /* build x: Class 9 only; the other classes stay in the data and return with ?all=1 */
   if (!(cls.id in playableCache)) {
     var problems = TVTCoach.classProblems(cls);
     playableCache[cls.id] = problems.length === 0;
@@ -1328,7 +1341,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212z';
+    tag.src = 'js/whisper.js?v=vivamain-20261212aa';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2304,9 +2317,12 @@ function buildChoices(lesson, question) {
   var seen = {};
   seen[right.toLowerCase()] = true;
   var pool = [];
-  (lesson.questions || []).forEach(function (other) {
+  /* build aa: a very short lesson (only with ?all=1) borrows wrong choices from the other lessons of the same part */
+  var bank = (lesson.questions || []);
+  if (bank.length < 3 && lesson.part) subjectLessons(lesson.part).forEach(function (l) { if (l.id !== lesson.id) bank = bank.concat(l.questions || []); });
+  bank.forEach(function (other) {
     if (other.id === question.id) return;
-    if ((other.type || '') !== (question.type || '')) return;
+    if (bank.length === (lesson.questions || []).length && (other.type || '') !== (question.type || '')) return;
     var text = answerText(other);
     if (!text || seen[text.toLowerCase()]) return;
     var wrong = true;
@@ -5129,7 +5145,14 @@ function unitsSorted(lessons) {
   var rest = [];
   lessons.forEach(function (l) { (unitInfo(l).n ? units : rest).push(l); });
   units.sort(function (a, b) { return unitInfo(a).n - unitInfo(b).n; });
-  return units.concat(rest);
+  var ordered = units.concat(rest);
+  var feat = lessons.length && lessons[0] && FEATURED_FIRST[lessons[0].part];
+  if (feat && feat.length) {
+    var pinned = [];
+    feat.forEach(function (fid) { ordered.forEach(function (l) { if (l.id === fid) pinned.push(l); }); });
+    ordered = pinned.concat(ordered.filter(function (l) { return pinned.indexOf(l) < 0; }));
+  }
+  return ordered;
 }
 
 /* the voice-chip: a small dismissible pill, never a full-width banner */
@@ -5171,13 +5194,19 @@ function uxTopbar(back) {
 }
 
 /* the hero mic: an orb with a level ring and a small live waveform; the transcript line sits under it */
+/* build ab: one clear status line under the mic (name + state). Tamil reuses the app's own words: the Avvai name,
+   "listening" and the Hey Guru hint. */
+function avvaiStatus(kind) {
+  if (state.lang === 'ta') return kind === 'live' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8 \u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026' : wakeTxt('hint');
+  return kind === 'live' ? 'Avvai is listening\u2026' : 'Tap or say \u201CHey Guru\u201D';
+}
 function uxOrbHtml(micId, action, ariaLabel, sayId, sayText) {
   var bars = '';
   for (var i = 0; i < 11; i++) bars += '<i></i>';
   return '<div class="ux-voice"><div class="ux-orb" data-orb><span class="ux-ring r1" aria-hidden="true"></span><span class="ux-ring r2" aria-hidden="true"></span>' +
     '<button type="button" id="' + micId + '" class="ux-mic" data-action="' + action + '" aria-label="' + esc(ariaLabel) + '">' + icon('mic') + '</button></div>' +
     '<div class="ux-wave" aria-hidden="true">' + bars + '</div>' +
-    '<div class="ux-text"><p class="avvai-name" aria-hidden="true">' + (state.lang === 'ta' ? '\u0B94\u0BB5\u0BCD\u0BB5\u0BC8' : 'Avvai') + '</p>' +
+    '<div class="ux-text"><p class="avvai-name" aria-hidden="true" data-idle="' + esc(avvaiStatus('idle')) + '" data-live="' + esc(avvaiStatus('live')) + '"></p>' +
     '<p class="ux-say" id="' + sayId + '" role="status" aria-live="polite">' + esc(sayText) + '</p></div></div>';
 }
 
@@ -5548,11 +5577,18 @@ var SUBJECTS = [
   { id: 'History', icon: 'landmark', pi: 'scroll', en: 'History', ta: 'வரலாறு', words: ['history', 'histry', 'histories', 'historical', 'வரலாறு', 'வரலாற்று', 'வரலாற', 'varalaru', 'varalaaru'] },
   { id: 'Geography', icon: 'globe', pi: 'globe', en: 'Geography', ta: 'புவியியல்', words: ['geography', 'geo', 'jography', 'geografy', 'புவியியல்', 'புவியியல', 'புவி', 'puviyiyal', 'puvi'] },
   { id: 'Civics', icon: 'scale', pi: 'scales', en: 'Civics', ta: 'குடிமையியல்', words: ['civics', 'civic', 'civil', 'civics.', 'sivics', 'civix', 'குடிமையியல்', 'குடிமையியல', 'குடிமை', 'குடிமக்கள்', 'kudimaiyiyal'] },
-  { id: 'Economics', icon: 'coins', pi: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] }
+  { id: 'Economics', icon: 'coins', pi: 'coins', en: 'Economics', ta: 'பொருளியல்', words: ['economics', 'economic', 'eco', 'economy', 'econ', 'iconomics', 'பொருளியல்', 'பொருளியல', 'பொருளாதாரம்', 'பொருளாதார', 'poruliyal', 'porulathaaram'] },
+  { id: 'Physics', icon: 'bolt', pi: 'atom', en: 'Physics', ta: '\u0B87\u0BAF\u0BB1\u0BCD\u0BAA\u0BBF\u0BAF\u0BB2\u0BCD', words: ['physics', 'physic', 'phisics', 'fizics', 'physical science', '\u0B87\u0BAF\u0BB1\u0BCD\u0BAA\u0BBF\u0BAF\u0BB2\u0BCD', '\u0B87\u0BAF\u0BB1\u0BCD\u0BAA\u0BBF\u0BAF\u0BB2', 'iyarpiyal'] },
+  { id: 'Chemistry', icon: 'flask', pi: 'flask', en: 'Chemistry', ta: '\u0BB5\u0BC7\u0BA4\u0BBF\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD', words: ['chemistry', 'chemestry', 'chem', 'kemistry', 'chemical', '\u0BB5\u0BC7\u0BA4\u0BBF\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD', '\u0BB5\u0BC7\u0BA4\u0BBF\u0BAF\u0BBF\u0BAF\u0BB2', 'vethiyiyal', 'vedhiyiyal'] },
+  { id: 'Biology', icon: 'leaf', pi: 'leaf', en: 'Biology', ta: '\u0B89\u0BAF\u0BBF\u0BB0\u0BBF\u0BAF\u0BB2\u0BCD', words: ['biology', 'bio', 'biologi', 'life science', '\u0B89\u0BAF\u0BBF\u0BB0\u0BBF\u0BAF\u0BB2\u0BCD', '\u0B89\u0BAF\u0BBF\u0BB0\u0BBF\u0BAF\u0BB2', 'uyiriyal'] },
+  { id: 'Prose', icon: 'book', pi: 'prose', en: 'Prose', ta: '\u0B89\u0BB0\u0BC8\u0BA8\u0B9F\u0BC8', words: ['prose', 'prowse', '\u0B89\u0BB0\u0BC8\u0BA8\u0B9F\u0BC8', 'uraineadai', 'uraiNadai'] },
+  { id: 'Poem', icon: 'book', pi: 'feather', en: 'Poem', ta: '\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BC1\u0BB3\u0BCD', words: ['poem', 'poems', 'poetry', 'poam', '\u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BC1\u0BB3\u0BCD', '\u0B95\u0BB5\u0BBF\u0BA4\u0BC8', 'seyyul', 'kavithai'] },
+  { id: 'Grammar', icon: 'book', pi: 'spell', en: 'Grammar', ta: '\u0B87\u0BB2\u0B95\u0BCD\u0B95\u0BA3\u0BAE\u0BCD', words: ['grammar', 'gramar', 'grammer', '\u0B87\u0BB2\u0B95\u0BCD\u0B95\u0BA3\u0BAE\u0BCD', '\u0B87\u0BB2\u0B95\u0BCD\u0B95\u0BA3', 'ilakkanam'] }
 ];
+var SUBJ_GROUPS = { Physics: 'Science', Chemistry: 'Science', Biology: 'Science', Prose: 'English', Poem: 'English', Grammar: 'English', History: 'Social Science', Geography: 'Social Science', Civics: 'Social Science', Economics: 'Social Science' };
 var SUBJ_TXT = {
-  en: { all: 'Subjects', switch: 'Switch subject', ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say History, Geography, Civics or Economics.', again: 'Sorry, I did not catch that. You can say History, Geography, Civics or Economics, or tap a card.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
-  ta: { all: 'பாடங்கள்', switch: 'பாடத்தை மாற்று', ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. வரலாறு, புவியியல், குடிமையியல் அல்லது பொருளியல் என்று சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
+  en: { all: 'Subjects', switch: 'Switch subject', ask: 'Which subject do you want to study?', sub: 'Say a subject, or tap a card.', listening: 'Listening… say a subject, like History or Physics.', again: 'Sorry, I did not catch that. Say a subject, like Geography or Biology, or tap a card.', hidden: 'I do not have that subject yet. You can say History, Geography, Civics, Economics, Physics, Chemistry, Biology, Prose, Poem or Grammar.', hiddenClass: 'I only have Class 9 for now. Say a subject, like History or Physics.', which: 'Did you mean {a} or {b}? Say one, or tap it.', idle: 'Tap the mic to say a subject, or tap a card.', calm: 'Tap a subject, or the mic to talk.', typing: 'Typing mode: tap a subject. The mic is off here.', type: 'Type instead', heard: 'Opening {x}…', soon: 'Coming soon', lessons: '{n} lessons', lesson1: '1 lesson', done: '{a} of {b} practised', none: 'Not started yet', mic: 'Say a subject', other: 'Other classes', noVoice: 'Voice is not available here. Tap a card.' },
+  ta: { all: 'பாடங்கள்', switch: 'பாடத்தை மாற்று', ask: 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?', sub: 'ஒரு பாடத்தின் பெயரைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', listening: 'கேட்கிறேன்… வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', again: 'மன்னிக்கவும், சரியாகக் கேட்கவில்லை. புவியியல் அல்லது உயிரியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', hidden: 'அந்தப் பாடம் இன்னும் என்னிடம் இல்லை. வரலாறு, புவியியல், குடிமையியல், பொருளியல், இயற்பியல், வேதியியல், உயிரியல், உரைநடை, செய்யுள் அல்லது இலக்கணம் என்று சொல்லுங்கள்.', hiddenClass: 'இப்போது என்னிடம் வகுப்பு 9 மட்டுமே உள்ளது. வரலாறு அல்லது இயற்பியல் போன்ற ஒரு பாடத்தைச் சொல்லுங்கள்.', which: '{a} அல்லது {b}? ஒன்றைச் சொல்லுங்கள், அல்லது தட்டுங்கள்.', idle: 'பாடத்தைச் சொல்ல மைக்கைத் தட்டுங்கள், அல்லது அட்டையைத் தட்டுங்கள்.', calm: 'ஒரு பாடத்தைத் தட்டுங்கள், அல்லது பேச மைக்கைத் தட்டுங்கள்.', typing: 'தட்டச்சு முறை: ஒரு பாடத்தைத் தட்டுங்கள். இங்கே மைக் இல்லை.', type: 'தட்டச்சு செய்ய', heard: '{x} திறக்கிறது…', soon: 'விரைவில் வரும்', lessons: '{n} பாடங்கள்', lesson1: '1 பாடம்', done: '{b}-இல் {a} பயிற்சி செய்தவை', none: 'இன்னும் தொடங்கவில்லை', mic: 'பாடத்தைச் சொல்லுங்கள்', other: 'பிற வகுப்புகள்', noVoice: 'இங்கே குரல் வசதி இல்லை. அட்டையைத் தட்டுங்கள்.' }
 };
 function subjTxt(key) { return SUBJ_TXT[state.lang === 'en' ? 'en' : 'ta'][key]; }
 function subjName(s) { return state.lang === 'en' ? s.en : s.ta; }
@@ -5564,7 +5600,7 @@ function subjectLessons(part) {
   var out = [];
   (cls.subjects || []).forEach(function (sub) {
     (sub.lessons || []).forEach(function (lesson) {
-      if (lesson.part === part && (lesson.questions || []).length) out.push(lesson);
+      if (lesson.part === part && lessonVisible(lesson)) out.push(lesson);
     });
   });
   return out;
@@ -5602,19 +5638,31 @@ function matchSubjects(text, allowed) {
       if (/[^\x00-\x7f]/.test(w)) return raw.indexOf(w) >= 0;
       return toks.some(function (tk) {
         if (tk === w) return true;
-        if (w.length <= 4) return tk.length > w.length && tk.indexOf(w) === 0 && w.length >= 3;
+        if (w.length <= 4) return tk.length > w.length && tk.length <= w.length + 4 && tk.indexOf(w) === 0 && w.length >= 3; /* build aa: a stem like "bio" never swallows a lesson word like "biosphere" */
         return tk.length >= 5 && subjEdit1(tk, w);
       });
     });
     if (hit) hits.push(s.id);
   });
+  /* the bare words "science", "social science" and "english" name a group of parts: offer its parts so the caller can ask which */
+  var groupOf = function (g) { if (hits.some(function (h) { return SUBJ_GROUPS[h] === g; })) return; SUBJECTS.forEach(function (s) { if (SUBJ_GROUPS[s.id] === g && hits.indexOf(s.id) < 0 && (!allowed || allowed.indexOf(s.id) >= 0)) hits.push(s.id); }); };
+  if (/\bsocial\b|\u0B9A\u0BAE\u0BC2\u0B95/.test(raw)) groupOf('Social Science');
+  else if (/\bscience\b|\u0B85\u0BB1\u0BBF\u0BB5\u0BBF\u0BAF\u0BB2\u0BCD/.test(raw)) groupOf('Science');
+  if (/\benglish\b|\u0B86\u0B99\u0BCD\u0B95\u0BBF\u0BB2\u0BAE\u0BCD/.test(raw)) groupOf('English');
   return hits;
+}
+/* subjects and classes this app does not carry: a calm spoken reply instead of a silent miss */
+var SUBJ_HIDDEN_RE = /\b(maths?|mathematics|arithmetic|algebra|geometry|hindi|computer|computers|evs|environmental studies|tamil subject|class\s*(1|2|3|4|5|6|7|8|10|one|two|three|four|five|six|seven|eight|ten)|grade\s*(1|2|3|4|5|6|7|8|10)|standard\s*(1|2|3|4|5|6|7|8|10))\b|\u0B95\u0BA3\u0BBF\u0BA4\u0BAE\u0BCD|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF/;
+function subjHiddenAsk(text) {
+  var raw = String(text || '').toLowerCase();
+  if (!SUBJ_HIDDEN_RE.test(raw)) return '';
+  return /\b(class|grade|standard)\b/.test(raw) ? subjTxt('hiddenClass') : subjTxt('hidden');
 }
 
 function subjectsHtml() {
-  var cards = SUBJECTS.map(function (s) {
+  var cards = SUBJECTS.filter(function (s) { return subjectLessons(s.id).length > 0; }).map(function (s) {
     var list = subjectLessons(s.id);
-    var open = list.length > 0;
+    var open = true; /* build x: a part with no real lessons is not shown at all */
     var p = subjectProgress(s.id);
     var pct = p.total ? Math.round(100 * p.done / p.total) : 0;
     var count = list.length === 1 ? subjTxt('lesson1') : subjTxt('lessons').replace('{n}', String(list.length));
@@ -5637,10 +5685,18 @@ function subjectsHtml() {
     '<div class="ux-main">' +
     '<div class="subj-grid">' + cards + '</div>' +
     progressEntryHtml('main') + continueHtml() +
-    '<div class="subj-links"><button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' +
+    '<div class="subj-links">' + (showAllClasses() ? '<button type="button" class="subj-other" data-action="subj-other">' + icon('book') + '<span>' + esc(subjTxt('other')) + '</span></button>' : '') +
     '<button type="button" class="subj-other subj-type" data-action="subj-type">' + icon('keyboard') + '<span>' + esc(subjTxt('type')) + '</span></button>' + talkButtonHtml() + '</div>' +
-    '<p class="subj-credits">' + esc(state.lang === 'en' ? 'Icons: ' : '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> \u00B7 <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p>' +
+    creditsHtml() +
     '</div></div></section>';
+}
+
+/* build ab: every credit lives in one small footer note, never on the main screen */
+function creditsHtml() {
+  var ta = state.lang === 'ta';
+  return '<details class="subj-credits"><summary>' + esc(ta ? '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ' : 'About & credits') + '</summary><p>' +
+    esc(ta ? '\u0BAA\u0B9F\u0B99\u0BCD\u0B95\u0BB3\u0BCD: ' : 'Icons: ') + '<a href="LICENSES/phosphor-MIT.txt" target="_blank" rel="noopener">Phosphor Icons (MIT)</a> \u00B7 <a href="LICENSES/lucide-ISC.txt" target="_blank" rel="noopener">Lucide (ISC)</a></p><p>' +
+    'Look inspired by the <a href="https://www.figma.com/community/file/827876058453173134/marvie-ios-ui-kit-dark-theme" target="_blank" rel="noopener">Marvie iOS UI Kit</a> by Toma Li for blacklead (CC BY 4.0) and the <a href="https://www.figma.com/community/file/1553387914458677624/e-learning-free-language-learning-mobile-app-ui-kit" target="_blank" rel="noopener">Learn-Up V2 e-learning UI kit</a> (inspired by; all drawing is our own).</p></details>';
 }
 
 function setSubjSay(text, mode) {
@@ -5944,6 +6000,8 @@ function subjListen(tries) {
     if (!final) return;
     done = true;
     state.subjRec = null;
+    var hid = hits.length ? '' : subjHiddenAsk(texts[0] || '');
+    if (hid) { retry(hid); return; }
     if (hits.length > 1) {
       var a = SUBJECTS.filter(function (x) { return x.id === hits[0]; })[0];
       var b = SUBJECTS.filter(function (x) { return x.id === hits[1]; })[0];
@@ -5972,7 +6030,8 @@ function chooseSubject(part) {
   TVTSpeech.prime();
   state.part = part;
   state.classId = 'c9';
-  state.subjectId = 'ss';
+  var owner = locateLesson(list[0].id);
+  state.subjectId = owner && owner.sub ? owner.sub.id : 'ss';
   if (!list.some(function (l) { return l.id === state.lessonId; })) state.lessonId = unitsSorted(list)[0].id;
   state.emptyClass = '';
   rememberSelection();
@@ -6021,6 +6080,7 @@ function homeHtml() {
     (loc.cls.subjects || []).forEach(function (sub) {
       (sub.lessons || []).forEach(function (lesson) {
         if (homePart() && lesson.part !== homePart()) return;
+        if (homePart() && !lessonVisible(lesson)) return;
         all.push({ lesson: lesson, sub: sub });
       });
     });
@@ -8989,9 +9049,10 @@ function wakeGesture() {
   wakeLivePaint();
 }
 /* the small always-visible listening indicator (and the calm "tap once" hint before the first tap) */
+function wakeLiveMode() { return wake.denied ? 'off' : (wake.needTap ? 'tap' : wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap'))); }
 function wakeLivePaint() {
   var el = document.getElementById('wake-live');
-  var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate';
+  var show = wake.on && wakeSupported() && !!state.content && !state.loadError && state.view !== 'gate' && (!document.querySelector('.ux-voice') || wakeLiveMode() === 'tap'); /* build ab: the big mic stage already says it; the pill only shows where there is none, except the one-tap call to action */
   if (!show) { if (el) el.remove(); return; }
   if (!el) {
     el = document.createElement('div');
@@ -9000,7 +9061,7 @@ function wakeLivePaint() {
     el.setAttribute('role', 'status');
     document.body.appendChild(el);
   }
-  var mode = wake.denied ? 'off' : (wake.needTap ? 'tap' : wake.armed ? 'armed' : (wakeMicReady() && wake.rec ? 'on' : (wakeMicReady() ? 'idle' : 'tap')));
+  var mode = wakeLiveMode();
   var en = { on: 'Hands-free on', armed: 'Listening\u2026', idle: 'Hands-free on', tap: 'Tap once to let Guru listen', off: 'Hands-free paused' };
   var ta = { on: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', armed: '\u0B95\u0BC7\u0B9F\u0BCD\u0B95\u0BBF\u0BB1\u0BA4\u0BC1\u2026', idle: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0', tap: '\u0B95\u0BC1\u0BB0\u0BC1 \u0B95\u0BC7\u0B9F\u0BCD\u0B95 \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0BB1\u0BC8 \u0BA4\u0B9F\u0BCD\u0B9F\u0BB5\u0BC1\u0BAE\u0BCD', off: '\u0BB9\u0BC7\u0BA3\u0BCD\u0B9F\u0BCD\u0BB8\u0BCD-\u0B83\u0BAA\u0BCD\u0BB0\u0BC0 \u0B87\u0B9F\u0BC8\u0BA8\u0BBF\u0BB1\u0BC1\u0BA4\u0BCD\u0BA4\u0BAE\u0BCD' };
   el.dataset.mode = mode;
@@ -9361,7 +9422,10 @@ function wakeCmdParse(text) {
   if (has(/\b(stop|be quiet|quiet|silence|shut up|pause speaking)\b|நிறுத்து|அமைதி|போதும்|niruthu|niruttu|amaidhi|podhum/)) return { kind: 'stop' };
   if (has(/\b(slower|slow down|slowly|slow)\b|மெதுவாக|மெதுவா|medhuva|medhuvaa|medhaga/)) return { kind: 'slower' };
   if (has(/\b(read again|repeat|say again|say it again|read it again|once more|again please)\b|மீண்டும் படி|மறுபடி|மீண்டும் சொல்|திரும்ப|marubadi|meendum|thirumba/)) return { kind: 'repeat' };
-  if (has(/\b(english|inglish)\b|ஆங்கிலம்|ஆங்கிலத்தில்/) && !has(/\b(tamil|thamizh|tamizh)\b|தமிழ்/)) return { kind: 'lang', lang: 'en' };
+  var hid = subjHiddenAsk(t);
+  if (hid && !/\b(unit|lesson|chapter)\b/.test(t)) return { kind: 'hidden', say: hid };
+  var partWord = /\b(prose|poem|poems|poetry|grammar)\b|உரைநடை|செய்யுள்|இலக்கணம்/.test(t);
+  if (!partWord && has(/\b(english|inglish)\b|ஆங்கிலம்|ஆங்கிலத்தில்/) && !has(/\b(tamil|thamizh|tamizh)\b|தமிழ்/)) return { kind: 'lang', lang: 'en' };
   if (has(/\b(tamil|thamizh|tamizh)\b|தமிழ்|தமிழில்|tamill?il/)) return { kind: 'lang', lang: 'ta' };
   if (matchProgress(t) || has(/முன்னேற்றம்|என் முன்னேற்றம்/)) return { kind: 'progress' };
   if (has(/\b(home|subjects|subject list|main menu|go home)\b|முகப்பு|பாடங்கள்|வீடு|mugappu|paadangal/)) return { kind: 'subjects' };
@@ -9619,6 +9683,10 @@ function wakeNavExec(cmd) {
     case 'lang':
       if (state.lang === cmd.lang) return true;
       setLang(cmd.lang);
+      return true;
+    case 'hidden':
+      /* a subject or class this app does not carry: a short spoken reply with a caption, nothing opens */
+      wakeSpeakLine(cmd.say, cmd.say);
       return true;
     case 'progress':
       return wakeJump(showProgress);

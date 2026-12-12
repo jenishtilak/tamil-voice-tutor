@@ -257,10 +257,11 @@ for (const [w, h] of [[1280, 800], [390, 844]]) {
           const tiles = [...document.querySelectorAll('.subj-card')].map((e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, ok: b.bottom <= sh.top + 1 && b.top >= 0 }; });
           const box = document.getElementById('talk-lines').getBoundingClientRect();
           const l = document.querySelectorAll('#avvai-talk .talk-line.is-avvai'); const nl = l[l.length - 1].getBoundingClientRect();
-          return { tiles, reply: nl.top >= box.top - 1 && nl.bottom <= box.bottom + 1, replyTall: nl.height > box.height - 16 };
+          const se = (() => { let e = document.querySelector('.subj-card:last-of-type') && [...document.querySelectorAll('.subj-card')].pop().parentElement; while (e && e !== document.body) { const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) return e; e = e.parentElement; } return document.querySelector('.app-shell'); })(); const seCls = se.className; const room = se.scrollHeight - se.clientHeight - se.scrollTop; const last = tiles[tiles.length - 1];
+          return { dbg: { room, shTop: sh.top, lastB: last && last.bottom, sh: se.scrollHeight, ch: se.clientHeight, st: se.scrollTop, ov: getComputedStyle(se).overflowY, mh: getComputedStyle(se).maxHeight, cls: seCls }, tiles, reachable: !!last && last.bottom - room <= sh.top + 1, reply: nl.top >= box.top - 1 && nl.bottom <= box.bottom + 1, replyTall: nl.height > box.height - 16 };
         });
         assert.ok(seen.reply || seen.replyTall, q + ' the newest reply is fully visible (or aligned to its own top when taller than the list)');
-        if (w < 500) assert.ok(seen.tiles.every((t) => t.ok), q + ' phone: every subject tile is visible above the sheet without scrolling: ' + JSON.stringify(seen.tiles));
+        if (w < 500) { assert.ok(seen.tiles.slice(0, 2).every((t) => t.ok), q + ' phone: the first row of tiles is visible above the sheet: ' + JSON.stringify(seen.tiles)); assert.ok(seen.reachable, q + ' phone: with 10 subjects the rest scroll clear of the sheet, never trapped under it ' + JSON.stringify(seen.dbg)); }
         const g = await page.evaluate(() => {
           const sh = document.getElementById('avvai-talk').getBoundingClientRect();
           const app = document.querySelector('.app-shell').getBoundingClientRect();

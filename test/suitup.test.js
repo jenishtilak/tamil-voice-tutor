@@ -202,8 +202,8 @@ test('wiring: Start taps play the intro, the intro never gates the lesson, scrip
   const fn = app.match(/function playSuitUp\(\) \{[\s\S]*?\n\}\n/)[0];
   assert.doesNotMatch(fn, /\.then\(|await |startLesson|setTimeout/);
   assert.match(fn, /catch \(err\)/);
-  assert.match(html, /js\/suitup\.js\?v=vivamain-20261212z/);
-  assert.match(html, /js\/miclevel\.js\?v=vivamain-20261212z/);
+  assert.match(html, /js\/suitup\.js\?v=vivamain-20261212aa/);
+  assert.match(html, /js\/miclevel\.js\?v=vivamain-20261212aa/);
   assert.ok(html.indexOf('suitup.js') < html.indexOf('js/app.js'));
 });
 
@@ -303,7 +303,8 @@ test('tap-to-answer: after one retry or no speech the lesson offers three choice
     cls.subjects.forEach(function (sub) {
       sub.lessons.forEach(function (lesson) {
         lesson.questions.forEach(function (q) {
-          const others = lesson.questions.filter(function (o) { return o.id !== q.id; });
+          const bank = lesson.questions.length < 3 && lesson.part ? sub.lessons.filter(function (l) { return l.part === lesson.part; }).flatMap(function (l) { return l.questions; }) : lesson.questions; /* build aa: a very short lesson borrows from its part */
+          const others = bank.filter(function (o) { return o.id !== q.id; });
           const wrong = others.filter(function (o) { return (grade.gradeAnswer(q, o.answer.en, {}).stars || 0) < 2; });
           const right = grade.gradeAnswer(q, q.answer.en, {});
           assert.ok(right.stars >= 2, q.id + ' right answer must pass');

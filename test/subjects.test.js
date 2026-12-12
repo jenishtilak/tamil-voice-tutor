@@ -22,7 +22,7 @@ test('every part has real lessons; imported ones name their StudyBuddy source', 
 });
 
 for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
-  test('Subjects (' + lang + ', ' + w + 'x' + h + '): 4 cards, spoken once, fuzzy voice, tap, re-prompt, Back chain', { skip, timeout: 400000 }, async () => {
+  test('Subjects (' + lang + ', ' + w + 'x' + h + '): every card, spoken once, fuzzy voice, tap, re-prompt, Back chain', { skip, timeout: 400000 }, async () => {
     const s = await launch(w, h);
     try {
       const { page } = s;
@@ -34,11 +34,11 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
         title: document.getElementById('subj-title').textContent,
         scroll: document.scrollingElement.scrollHeight - innerHeight
       }));
-      assert.deepEqual(info.cards.map((c) => c.part), ['History', 'Geography', 'Civics', 'Economics']);
+      assert.deepEqual(info.cards.map((c) => c.part), ['History', 'Geography', 'Civics', 'Economics', 'Physics', 'Chemistry', 'Biology', 'Prose', 'Poem', 'Grammar']);
       assert.ok(info.cards.every((c) => !c.dis && c.svg));
       assert.equal(info.title, lang === 'en' ? 'Which subject do you want to study?' : 'எந்தப் பாடத்தைப் படிக்க விரும்புகிறீர்கள்?');
       const rows = new Set(info.cards.map((c) => c.top)).size;
-      assert.equal(rows, 2, 'layout rows ' + JSON.stringify(info.cards));
+      assert.ok(rows >= 2 && rows <= 5, 'layout rows ' + JSON.stringify(info.cards));
       /* no Start gate: silent until the first tap, with a calm hint */
       assert.equal(await page.evaluate(() => !!document.getElementById('gate-start')), false, 'no Start button');
       assert.equal((await page.evaluate(() => (window.__said || []).length)), 0, 'nothing spoken before a tap');
@@ -90,23 +90,19 @@ for (const [w, h, lang] of [[390, 844, 'en'], [1280, 800, 'ta']]) {
   });
 }
 
-test('a part with no lessons shows a disabled Coming soon card and is not offered by voice', { skip, timeout: 300000 }, async () => {
+test('a part with no real lessons is not shown at all and is not offered by voice', { skip, timeout: 300000 }, async () => {
   const s = await launch(390, 844);
   try {
     const { page } = s;
     await s.gate();
     await s.click('#subj-mic');
     await page.evaluate(() => { state.lang = 'en'; const ss = state.content.classes.find((c) => c.id === 'c9').subjects[0]; ss.lessons = ss.lessons.filter((l) => l.part !== 'Economics'); render(); });
-    const card = await page.evaluate(() => { const c = document.querySelector('.subj-card[data-part="Economics"]'); return { dis: c.disabled, text: c.textContent }; });
-    assert.equal(card.dis, true);
-    assert.match(card.text, /Coming soon/);
+    assert.equal(await page.evaluate(() => !!document.querySelector('.subj-card[data-part="Economics"]')), false, 'no card for a part with no lessons');
     await page.evaluate(() => subjVoiceStart(false));
     assert.ok(await s.waitFor(() => !!state.subjRec, 4000));
     await s.say('economics');
     await sleep(600);
     assert.equal(await page.evaluate(() => state.view), 'subjects');
-    await s.click('.subj-card[data-part="Economics"]');
-    assert.equal(await page.evaluate(() => state.view), 'subjects', 'disabled card does nothing');
     assert.deepEqual(s.errors, []);
   } finally { await s.close(); }
 });

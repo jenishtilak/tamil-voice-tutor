@@ -22,7 +22,7 @@ test('wiring: no robot, no speech bubble, no earphones pill and no full-width ba
 });
 
 test('unitInfo: the subject prefix goes, the unit number becomes the display number', () => {
-  const src = 'var t = function (x) { return x.en; };' + app.slice(app.indexOf('function unitInfo('), app.indexOf('function voiceChipHtml()')) + '; return { unitInfo: unitInfo, unitsSorted: unitsSorted };';
+  const src = 'var t = function (x) { return x.en; }; var FEATURED_FIRST = {};' + app.slice(app.indexOf('function unitInfo('), app.indexOf('function voiceChipHtml()')) + '; return { unitInfo: unitInfo, unitsSorted: unitsSorted };';
   const k = new Function(src)();
   const L = (en) => ({ id: en, title: { en, ta: en } });
   assert.deepEqual(k.unitInfo(L('Civics · Unit 3: Human Rights')), { n: 3, title: 'Human Rights' });

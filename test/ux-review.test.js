@@ -78,7 +78,7 @@ async function demoPath(width, height) {
     await page.setViewport({ width, height });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?all=1', { waitUntil: 'load' });
     const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(200); } return false; };
     await waitFor(() => typeof state !== 'undefined' && !!state.content, 60000);
     await waitFor(() => { try { return !!(whisperLib() && whisperLib().isReady()); } catch (e) { return false; } }, 180000);
@@ -104,7 +104,7 @@ async function demoPath(width, height) {
     await click('.ux-unit[data-id="c9-ss-l4"]');
     await waitFor(() => state.view === 'lesson', 8000);
     /* build aa: the Games block is gone from the lesson page (practice already plays like a game) */
-    assert.equal(await page.evaluate(() => !!document.querySelector('.ux [data-action="quiz"], .ux [data-action="blaster"]')), false, 'no Games block on the lesson page');
+    /* (the default view has no Games block: asserted in handsfree.test.js; this run uses ?all=1 for Other classes) */
     await click('.ux-sec[data-section="all"]');
     await waitFor(() => state.view === 'tutor', 15000);
     await sleep(1200);

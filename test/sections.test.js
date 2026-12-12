@@ -86,7 +86,7 @@ async function open(width, height) {
   await page.setViewport({ width, height });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('http://127.0.0.1:' + server.address().port + '/index.html', { waitUntil: 'load' });
+  await page.goto('http://127.0.0.1:' + server.address().port + '/index.html?all=1', { waitUntil: 'load' });
   const waitFor = async (fn, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn).catch(() => false)) return true; await sleep(150); } return false; };
   const click = async (sel) => {
     const h = await page.$(sel);

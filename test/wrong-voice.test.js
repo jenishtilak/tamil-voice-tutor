@@ -80,10 +80,9 @@ async function session() {
   /* build j: Subjects is the first screen; Other classes opens the full class and lesson list */
   await waitFor(() => ![...document.querySelectorAll('.su-root')].some((e) => e.getBoundingClientRect().width > 0), 20000);
   await sleep(800);
-  await click('.subj-other');
+  await page.evaluate(() => chooseSubject('History')); /* build aa: Class 9 only, so History opens straight from Subjects */
   await waitFor(() => state.view === 'home', 8000);
   await sleep(1000);
-  await click('.hud-round[data-id="c9"]');
   await click('.ux-unit[data-id="c9-ss-l4"]');
   /* this lesson has several question types: its Lesson page opens; All questions starts the whole lesson */
   await waitFor(() => state.view === 'lesson', 8000);
