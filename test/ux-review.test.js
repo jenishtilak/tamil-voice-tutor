@@ -105,7 +105,7 @@ async function demoPath(width, height) {
     await waitFor(() => state.view === 'lesson', 8000);
     /* build aa: the Games block is gone from the lesson page (practice already plays like a game) */
     /* (the default view has no Games block: asserted in handsfree.test.js; this run uses ?all=1 for Other classes) */
-    await click('.ux-sec[data-section="all"]');
+    await page.evaluate(() => startSection('all')); /* no All questions row any more */
     await waitFor(() => state.view === 'tutor', 15000);
     await sleep(1200);
     const tutor = { mic: await inView('.mic'), next: await inView('.actions button:last-child') };

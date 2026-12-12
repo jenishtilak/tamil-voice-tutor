@@ -80,6 +80,7 @@ test('Hey Teacher for a subject or class we do not have gets a gentle spoken rep
     await s.gate();
     await page.evaluate(() => { window.__said = []; });
     for (const [phrase, re] of [['hey teacher open maths', /do not have that subject yet/], ['hey teacher class 8', /only have Class 9/], ['hey teacher biology', /do not have that subject yet/], ['hey teacher science', /do not have that subject yet/], ['hey teacher open english', /do not have that subject yet/]]) {
+      await s.waitFor(() => !state.tutorSpeaking && Date.now() >= (wake.ignoreUntil || 0), 20000); /* its own voice is ignored while it speaks */
       await page.evaluate((p) => { wake.lastWake = 0; wakeTapState = { rec: null, done: {}, utt: 0, inUtt: false, consumed: {}, armedUtt: -1 }; wakeHeard([[p]], true); }, phrase);
       assert.ok(await s.waitFor((r) => (window.__said || []).some((x) => new RegExp(r).test(x.text || x)), 5000, re.source), phrase + ' -> reply');
       assert.equal(await page.evaluate(() => state.view), 'subjects', 'stays on Subjects');

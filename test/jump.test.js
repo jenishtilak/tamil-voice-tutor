@@ -18,7 +18,6 @@ const SCREENS = {
   blaster: () => { chooseSubject('History'); chooseLesson('c9-ss-l4'); startBlaster('c9-ss-l4'); },
   spell: () => { chooseSubject('History'); chooseLesson('c9-ss-l4'); startSpell(); },
   progress: () => { showProgress(); },
-  chat: () => { chooseSubject('Civics'); talkOpen(); },
 };
 const READY = {
   subjects: () => state.view === 'subjects',
@@ -31,7 +30,7 @@ const READY = {
   blaster: () => state.view === 'blaster' && !!state.blaster,
   spell: () => state.view === 'spell' && !!state.spell,
   progress: () => state.view === 'progress',
-  chat: () => !!talk.open,
+  chat: () => false, /* build ac3: no chat panel any more */
 };
 async function enter(page, s, name) {
   await page.evaluate(SCREENS[name]);

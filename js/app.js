@@ -1350,7 +1350,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212ac2';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ac3';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -2787,6 +2787,7 @@ function startRecognizer(opts) {
        echo filter must not swallow them. Rows heard while the tutor talks are still skipped in shooterHearRows. */
     if (shooterLive()) live = live || rows.map(function (row) { return (row.alternatives && row.alternatives[0]) || ''; }).join(' ').trim();
     if (live) orbWords(live);
+    if (live && !shooterLive()) { var vmv = lessonVoiceMove(live); if (vmv && lessonVoiceMoveDo(vmv)) return; }
     if (!live) {
       /* only the tutor's own voice so far: stay quiet and keep listening */
       if (heardNow.dropped) {
@@ -4595,7 +4596,8 @@ function lessonPageHtml() {
   var lesson = loc.lesson;
   var total = (lesson.questions || []).length;
   var last = state.section || 'all';
-  var rows = [{ type: 'all', count: total }].concat(lessonSections(lesson)).map(function (x) {
+  /* build ac3: no "All questions" row; students pick a specific section */
+  var rows = lessonSections(lesson).map(function (x) {
     var name = x.type === 'all' ? (lang === 'en' ? SECTION_ALL.en : SECTION_ALL.ta) : sectionLabel(x.type, lang);
     var qn = (lang === 'en' ? (x.count === 1 ? 'question' : 'questions') : '\u0BB5\u0BBF\u0BA9\u0BBE\u0B95\u0BCD\u0B95\u0BB3\u0BCD');
     return '<li><button type="button" class="ux-sec ux-sec-' + esc(x.type) + (x.type === last ? ' is-last' : '') + '" data-action="start-section" data-section="' + esc(x.type) + '">' +
@@ -5523,27 +5525,35 @@ function stopVoicePick() {
   state.pickRec = null;
 }
 
-function parseUnitVoice(text, lessons) {
-  var raw = String(text || '').toLowerCase().replace(/[.,!?"'\u201C\u201D]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!raw || !lessons || !lessons.length) return '';
-  var num = 0;
-  var m = raw.match(/(?:unit|lesson|chapter|number|no|\u0B85\u0BB2\u0B95\u0BC1|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD)\s*(\d{1,2}|[a-z\u0B80-\u0BFF]+)/);
-  if (m) num = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : (NUM_WORDS[m[1]] || 0);
-  if (!num) { var d = raw.match(/^\D*(\d{1,2})\D*$/); if (d) num = parseInt(d[1], 10); }
-  if (!num) raw.split(' ').some(function (w) { if (NUM_WORDS[w]) { num = NUM_WORDS[w]; return true; } return false; });
-  if (num) {
-    var hit = lessons.filter(function (l) { return unitInfo(l).n === num; })[0];
-    if (hit) return hit.id;
-  }
-  var best = '';
-  var bestScore = 0;
-  lessons.forEach(function (l) {
-    var words = unitInfo(l).title.toLowerCase().split(/[^a-z0-9\u0B80-\u0BFF]+/).filter(function (w) { return w.length >= 4; });
-    var score = 0;
-    words.forEach(function (w) { if (raw.indexOf(w) >= 0) score += 1; });
-    if (score > bestScore) { bestScore = score; best = l.id; }
+/* build ad1: lesson headings on the visible list, matched by the ONE shared matcher (js/match.js) */
+function lessonOptions(lessons) {
+  return (lessons || []).map(function (l) {
+    var labels = [];
+    ['en', 'ta'].forEach(function (lg) { var raw = l.title && l.title[lg]; if (raw) labels.push(unitInfo({ title: { en: raw, ta: raw } }).title); });
+    return { id: l.id, n: unitInfo(l).n, labels: labels };
   });
-  return bestScore >= 1 ? best : '';
+}
+function parseUnitVoiceEx(texts, lessons) {
+  if (!lessons || !lessons.length || !window.TVTMatch) return { kind: 'none', ids: [] };
+  return TVTMatch.pick([].concat(texts || []), lessonOptions(lessons));
+}
+function parseUnitVoice(text, lessons) {
+  var r = parseUnitVoiceEx([text], lessons);
+  return r.kind === 'match' ? r.id : '';
+}
+/* a gentle reprompt that names two or three of the visible headings */
+function unitReprompt(lessons) {
+  var names = unitsSorted(lessons || []).slice(0, 3).map(function (l) { return unitInfo(l).title.replace(/\s*[\u2013-]\s*.*$/, '').trim() || unitInfo(l).title; });
+  if (state.lang === 'en') return 'I did not catch that. You can say ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : names[0] || 'a unit number') + '.';
+  return uxTxt('noUnit');
+}
+/* what to do with a heading result on the lesson list; returns true when something was done */
+function unitVoiceAct(res, lessons, say) {
+  if (res.kind === 'match') { chooseLesson(res.id); return true; }
+  if (res.kind === 'ambiguous') { wakeAskHeading(res.ids.slice(0, 2)); return true; }
+  var msg = unitReprompt(lessons);
+  if (say) { wakeSpeakLine(msg, uxTxt('noUnit')); } else setPickSay(msg, 'soft');
+  return true;
 }
 
 function voicePick() {
@@ -5577,13 +5587,10 @@ function voicePick() {
     done = true;
     state.pickRec = null;
     if (part) {
-      var unitId = '';
       var lessons = subjectLessons(part);
-      for (i = 0; i < texts.length && !unitId; i++) unitId = parseUnitVoice(texts[i], lessons);
-      if (!unitId) { setPickSay(homeTxt('heard', heard) + ' ' + uxTxt('noUnit'), 'soft'); return; }
-      var info = unitInfo(locateLesson(unitId).lesson);
-      setPickSay(uxTxt('heardUnit', (info.n ? 'Unit ' + info.n + ': ' : '') + info.title), 'ok');
-      chooseLesson(unitId);
+      var ures = parseUnitVoiceEx(texts, lessons);
+      if (ures.kind === 'match') { var info = unitInfo(locateLesson(ures.id).lesson); setPickSay(uxTxt('heardUnit', (info.n ? 'Unit ' + info.n + ': ' : '') + info.title), 'ok'); }
+      unitVoiceAct(ures, lessons, false);
       return;
     }
     var pick = null;
@@ -7425,10 +7432,35 @@ function fcRecordMemory(session, question) {
 
 var FC_FLIP_WORDS = /\b(flip|ready|flips|flipped|turn|turn over|turnover|show answer|show the answer|show answer|show the answer)\b|^\s*(the )?answer\s*$|திருப்பு|திருப்புங்கள்|பதில்|ரெடி|தயார்|ஃபிளிப்/i;
 /* build w: card moves said to the card's own mic. "back" only counts on its own, so an answer is never taken for it. */
+/* build ac3: "next", "previous" and "repeat" said on their own (a whole short utterance, never inside an answer) move the
+   lesson instead of being graded. "next" inside a longer sentence is just part of the answer. */
+function lessonVoiceMove(text) {
+  var t = String(text || '').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!t || t.split(' ').length > 3) return '';
+  if (/^(please )?(next|next question|next one|next card|skip|skip it|skip this|go next|go to next|next please|next question please|\u0B85\u0B9F\u0BC1\u0BA4\u0BCD\u0BA4\u0BA4\u0BC1|\u0B85\u0B9F\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1|\u0B85\u0B9F\u0BC1\u0BA4\u0BCD\u0BA4 \u0B95\u0BC7\u0BB3\u0BCD\u0BB5\u0BBF|adutha|aduthathu|aduthu|adutha kelvi|adutha question)$/.test(t)) return 'next';
+  if (/^(previous|previous question|previous one|previous card|go back|back|go previous|\u0BAE\u0BC1\u0BA8\u0BCD\u0BA4\u0BC8\u0BAF|\u0BAE\u0BC1\u0BA8\u0BCD\u0BA4\u0BC8\u0BAF \u0B95\u0BC7\u0BB3\u0BCD\u0BB5\u0BBF|\u0BAA\u0BBF\u0BA9\u0BCD\u0BA9\u0BBE\u0BB2\u0BCD|mundhaiya|munthaiya|pinnadi)$/.test(t)) return 'prev';
+  if (/^(repeat|repeat it|repeat question|repeat the question|again|say again|say it again|read again|read it again|\u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD|\u0BAE\u0BB1\u0BC1\u0BAA\u0B9F\u0BBF|meendum|marubadi|marupadi)$/.test(t)) return 'repeat';
+  return '';
+}
+function lessonVoiceMoveDo(mv) {
+  var session = state.tutor;
+  if (!session) return false;
+  if (Date.now() - (state.voiceMoveAt || 0) < 1500) return true; /* one move per utterance */
+  state.voiceMoveAt = Date.now();
+  state.draftAnswer = ''; state.finals = []; state.alternatives = []; state.interimOnly = ''; state.accumulated = '';
+  var lesson = tutorLesson(session, locateLesson(session.lessonId).lesson);
+  if (mv === 'next') {
+    var last = session.index >= lesson.questions.length - 1;
+    if (last) { try { state.tutorSpeaking = false; TVTSpeech.speak({ en: 'That was the last question. Here are your results.', ta: ui('recap'), lang: state.lang }); } catch (err) { /* text only */ } }
+    onNext();
+  } else if (mv === 'prev') { fcStep(-1); }
+  else if (mv === 'repeat') { var q = activeQuestion(); if (q) speakQuestion(q); }
+  return true;
+}
 function fcHeardMove(text) {
   var t = String(text || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
   if (!t || t.split(' ').length > 4) return 0;
-  if (/\b(next|next card)\b|அடுத்து|அடுத்தது|அடுத்த/.test(t)) return 1;
+  if (lessonVoiceMove(t) === 'next' || /\b(next|next card)\b|அடுத்து|அடுத்தது|அடுத்த/.test(t)) return 1;
   if (/\b(previous|prev|previous card)\b|முந்தைய|முந்தையது|முன்னைய|முந்தின/.test(t)) return -1;
   if (/^(go )?back$|^பின்னால்$/.test(t)) return -1;
   return 0;
@@ -9094,7 +9126,7 @@ function viewHtml() {
    screen's own tap-to-talk recogniser is not running. It never opens a microphone stream of its own.
    ========================================================================== */
 var WAKE_VIEWS = { subjects: 1, home: 1, lesson: 1, tutor: 1, quiz: 1, quizend: 1, blaster: 1, blasterend: 1, recap: 1, spell: 1, progress: 1 };
-var wake = { on: false, rec: null, gen: 0, timer: 0, backoff: 400, armed: false, awaiting: false, awaitTimer: 0, lastWake: 0, paused: false };
+var wake = { on: false, rec: null, gen: 0, timer: 0, backoff: 400, armed: false, awaiting: false, awaitTimer: 0, lastWake: 0, paused: false, greeting: false, ignoreUntil: 0 };
 var WAKE_GREET = /^(hey|hi|hay|he|hello|ey|aye|ok|okay|ஹே|ஹாய்|ஹெ|ஏய்|வணக்கம்|vanakkam|vanakam|vanakam|vanakkam|wanakkam)$/i;
 var WAKE_NAME_AFTER_GREETING = /^(avvai|avai|avvaiyar|avaiyar|ovvai|owai|awai|avvay|a\s?why|a\s?way|ஔவை|ஔவையார்|அவ்வை|அவ்வையார்|அவை|guru|guro|gooroo|gurú|group|groo|குரு|tutor|tuter|tooter|டியூட்டர்|ட்யூட்டர்|டூட்டர்|teacher|teachers|techer|teecher|teach|டீச்சர்|டீசர்)$/i;
 /* build ac: the wake phrase is "Hey Teacher" (Chrome hears "Guru" as "group"); "teacher" alone wakes only as the FIRST word */
@@ -9389,6 +9421,39 @@ function wakeCueShort() {
     o.start(t); o.stop(t + 0.2);
   } catch (err) { /* no audio */ }
 }
+/* a greeting that follows the clock (Good morning / afternoon / evening, \u0B95\u0BBE\u0BB2\u0BC8 / \u0BAE\u0BA4\u0BBF\u0BAF / \u0BAE\u0BBE\u0BB2\u0BC8 \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD) */
+function greetingText() {
+  var h = new Date().getHours();
+  var k = h < 12 ? 0 : (h < 17 ? 1 : 2);
+  if (state.lang === 'en') return ['Good morning', 'Good afternoon', 'Good evening'][k];
+  return ['\u0B95\u0BBE\u0BB2\u0BC8 \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD', '\u0BAE\u0BA4\u0BBF\u0BAF \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD', '\u0BAE\u0BBE\u0BB2\u0BC8 \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD'][k];
+}
+/* build ad1: "Hey Teacher" greets by the clock, asks the question that fits THIS screen, then listens right away.
+   Its own voice is never taken as an answer: results are ignored while it speaks and for 300 ms after. */
+function wakePromptLine() {
+  var en = state.lang === 'en';
+  var v = state.view;
+  if (v === 'subjects') return en ? 'Which subject?' : subjTxt('ask');
+  if (v === 'home') return en ? 'Which lesson?' : uxTxt('pickUnit');
+  if (v === 'lesson') return en ? 'What would you like to do?' : '';
+  return en ? 'How can I help?' : '';
+}
+function wakeGreetLine() {
+  var g = greetingText(), q = wakePromptLine();
+  return g + (state.lang === 'en' ? '! ' : '. ') + q;
+}
+function wakeGreetThenArm() {
+  if (wake.greeting) return;
+  wake.greeting = true;
+  var line = wakeGreetLine();
+  wake.armed = true; wake.armAt = Date.now(); wake.auto = false;
+  wakeHintPaint(); wakeArmPaint();
+  wakeSpeakLine(line, line, function () {
+    wake.ignoreUntil = Date.now() + 300;
+    wake.greeting = false;
+    wakeArm(); /* listen right away */
+  });
+}
 function wakeArmPaint() {
   document.body.classList.toggle('wake-listening', !!wake.armed);
   var h = document.getElementById('wake-hint');
@@ -9446,6 +9511,7 @@ function wakeArmedHeard(rows, final) {
 }
 function wakeHeard(rows, final) {
   var first = rows.length ? rows[0][0] : '';
+  if (wake.greeting || state.tutorSpeaking || Date.now() < (wake.ignoreUntil || 0)) return; /* its own voice is never an answer */
   /* build w: hands-free holds the mic on screens without their own recogniser, so the orb still reacts to words */
   if (first && String(first).trim()) { try { orbWords(first); } catch (e) {} }
   if (wake.armed) {
@@ -9486,8 +9552,8 @@ function wakeHeard(rows, final) {
     wakeRunCommand(rows.map(function (r) { var p = wakeParse(r[0]); return p === null ? r[0] : p; }));
     return;
   }
-  /* bare wake phrase: armed at once, interim or final */
-  wakeArm();
+  /* bare wake phrase: a time-aware greeting and the screen's question, then listening */
+  wakeGreetThenArm();
 }
 function wakeStripLead(text) {
   var p = wakeParse(text);
@@ -9506,6 +9572,7 @@ function wakeRunCommand(texts, quiet) {
   for (c = 0; c < texts.length && !cmd; c++) cmd = wakeCmdParse(texts[c]);
   var done = false;
   if (cmd) {
+    cmd.alts = texts.filter(function (x) { return x !== texts[c - 1]; });
     try { done = wakeNavExec(cmd); } catch (err) { done = false; }
   }
   if (!done && (state.view === 'subjects' || state.view === 'home')) {
@@ -9516,10 +9583,17 @@ function wakeRunCommand(texts, quiet) {
       var hits = [];
       for (var i = 0; i < texts.length && hits.length !== 1; i++) hits = matchSubjects(texts[i], allowed);
       if (hits.length === 1) { chooseSubject(hits[0]); done = true; }
+      if (!done && window.TVTMatch) {
+        var sopts = allowed.map(function (id) { var sb = SUBJECTS.filter(function (x) { return x.id === id; })[0]; return { id: id, labels: [sb.en, sb.ta].concat(sb.words || []) }; });
+        var sres = TVTMatch.pick(texts, sopts);
+        var nm = function (id) { return subjName(SUBJECTS.filter(function (x) { return x.id === id; })[0]); };
+        if (sres.kind === 'match') { chooseSubject(sres.id); done = true; }
+        else if (sres.kind === 'ambiguous') { var two = sres.ids.slice(0, 2); wakeHeadChoice = { ids: null, at: 0 }; wakeSpeakLine('Did you mean ' + nm(two[0]) + ' or ' + nm(two[1]) + '?', subjTxt('which').replace('{a}', nm(two[0])).replace('{b}', nm(two[1])), function () { wakeArm(); }); done = true; }
+      }
     } else if (homePart()) {
-      var lessons = subjectLessons(homePart()), unitId = '';
-      for (var u = 0; u < texts.length && !unitId; u++) unitId = parseUnitVoice(texts[u], lessons);
-      if (unitId) { chooseLesson(unitId); done = true; }
+      var lessons = subjectLessons(homePart());
+      var ures = parseUnitVoiceEx(texts, lessons);
+      if (ures.kind === 'match' || ures.kind === 'ambiguous') { unitVoiceAct(ures, lessons, true); done = true; }
     }
   }
   wake.lastCmd = texts[0];
@@ -9630,50 +9704,33 @@ function headNumberOf(text) {
 var HEAD_GENERIC = /^(india|indian|tamil|nadu|world|state|states|early|age|ages|modern|ancient|forms?|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF\u0BBE|\u0B87\u0BA8\u0BCD\u0BA4\u0BBF\u0BAF|\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD|\u0BA8\u0BBE\u0B9F\u0BC1|\u0B89\u0BB2\u0B95\u0BAE\u0BCD|\u0BAA\u0BBE\u0B9F\u0BAE\u0BCD|\u0B85\u0BB2\u0B95\u0BC1)$/;
 var HEAD_QUESTION = /^(what|whats|why|how|who|when|where|which|tell|explain|define|describe|is|are|do|does|can|could|would|should)\b|\?$/;
 /* -> { ids: [best, ...close seconds], many: bool (more than three fit), part } ; ids is empty when nothing fits */
-function wakeFindHeading(text, subj) {
-  var parts = subj ? [subj] : subjOpenIds();
+function wakeFindHeading(text, subj, alts) {
+  /* build ad1: only what is visible. On a subject's lesson list that is that subject's lessons; elsewhere every open subject */
+  var part = subj || (state.view === 'home' && !wakeFindHeading.deep ? homePart() : '');
+  var parts = part ? [part] : subjOpenIds();
   var pool = [];
   parts.forEach(function (pt) { subjectLessons(pt).forEach(function (l) { if (pool.indexOf(l) < 0) pool.push(l); }); });
   var num = headNumberOf(text);
-  if (num && subj) {
+  if (num && part) {
     var sorted = unitsSorted(pool);
     var byNum = sorted.filter(function (l) { return unitInfo(l).n === num; })[0] || (sorted.some(function (l) { return unitInfo(l).n; }) ? null : sorted[num - 1]);
     if (byNum) return { ids: [byNum.id], num: true };
   }
   var lowered = String(text || '').toLowerCase().trim();
-  if (!subj && HEAD_QUESTION.test(lowered) && !/\b(unit|lesson|chapter)\b/.test(lowered)) return { ids: [] };
-  var q = headToks(text).filter(function (tk) {
-    if (HEAD_STOP.test(tk) || /^\d+$/.test(tk)) return false;
-    if (NUM_WORDS[tk]) return false;
-    if (tk.length < 3) return false;
-    return !SUBJECTS.some(function (s) { return s.words.some(function (w) { return w === tk; }); });
-  });
-  var distinct = q.filter(function (tk) { return !HEAD_GENERIC.test(tk); });
-  if (distinct.length) q = distinct;
-  if (!q.length) return { ids: [] };
-  var scored = [];
-  pool.forEach(function (l) {
-    var best = null;
-    [l.title && l.title.en, l.title && l.title.ta].forEach(function (raw) {
-      if (!raw) return;
-      var u = unitInfo({ title: { en: raw, ta: raw } });
-      var tt = headToks(u.title).filter(function (w) { return w.length >= 3 && !HEAD_STOP.test(w) && !/^\d+$/.test(w); });
-      if (!tt.length) return;
-      var m = 0, tcov = 0;
-      q.forEach(function (qt) { var b = 0; tt.forEach(function (w) { b = Math.max(b, headTokScore(qt, w)); }); if (b >= 0.8 && (qt.length >= 4 || /[^\x00-\x7f]/.test(qt))) m += b; });
-      tt.forEach(function (w) { var b = 0; q.forEach(function (qt) { b = Math.max(b, headTokScore(qt, w)); }); tcov += b >= 0.8 ? b : 0; });
-      if (!m) return;
-      var sc = (m / q.length) * 0.7 + (tcov / tt.length) * 0.3;
-      if (!best || sc > best) best = sc;
-    });
-    if (best) scored.push({ id: l.id, sc: best, part: l.part });
-  });
-  if (!scored.length) return { ids: [] };
-  scored.sort(function (a, b) { return b.sc - a.sc; });
-  var top = scored[0].sc;
-  var near = scored.filter(function (x) { return x.sc >= top - 0.1; });
-  if (near.length > 3) return { ids: near.map(function (x) { return x.id; }), many: true, part: near[0].part, word: q[0] };
-  return { ids: near.map(function (x) { return x.id; }) };
+  if (!part && HEAD_QUESTION.test(lowered) && !/\b(unit|lesson|chapter)\b/.test(lowered)) return { ids: [] };
+  var opts = lessonOptions(pool);
+  if (!part) opts.forEach(function (o) { o.n = 0; }); /* unit numbers collide between subjects */
+  var texts = [text].concat(alts || []);
+  /* a subject word in the sentence ("Geography Lithosphere") is not part of the heading */
+  var res = window.TVTMatch ? TVTMatch.pick(texts, opts) : { kind: 'none', ids: [] };
+  if (res.kind === 'match') return { ids: [res.id], num: !!part && TVTMatch.tokens(text).n.length > 0 };
+  if (res.kind === 'ambiguous') {
+    if (res.many) { var pl = locateLesson(res.ids[0]); return { ids: res.ranked.filter(function (r) { return r.score >= res.ranked[0].score - 0.12; }).map(function (r) { return r.id; }), many: true, part: pl && pl.lesson.part, word: TVTMatch.tokens(text).w[0] || '' }; }
+    return { ids: res.ids };
+  }
+  /* nothing fits on this list: a heading from any other open subject still jumps there (visible options always win first) */
+  if (part && !wakeFindHeading.deep) { wakeFindHeading.deep = true; try { return wakeFindHeading(text, '', alts); } finally { wakeFindHeading.deep = false; } }
+  return { ids: [] };
 }
 function wakeHeadName(id) {
   var loc = locateLesson(id);
@@ -9745,13 +9802,14 @@ function wakeClick(sel) {
   return true;
 }
 function wakeSpeakLine(en, ta, after) {
+  wake.ignoreUntil = Date.now() + 60000; /* cleared 300 ms after the line ends */
   wakeReply.text = state.lang === 'en' ? en : ta;
   wakeReplyPaint();
   clearTimeout(wakeReply.timer);
   wakeReply.timer = setTimeout(function () { wakeReply.text = ''; wakeReplyPaint(); }, 6000);
   wakeStopRec();
   state.tutorSpeaking = true;
-  var done = function () { state.tutorSpeaking = false; wakeSchedule(400); if (after) { try { after(); } catch (err) { /* none */ } } };
+  var done = function () { state.tutorSpeaking = false; wake.ignoreUntil = Date.now() + 300; wakeSchedule(400); if (after) { try { after(); } catch (err) { /* none */ } } };
   var p;
   try { p = TVTSpeech.speak({ ta: ta, en: en, lang: state.lang, rate: state.lang === 'ta' ? 0.9 : 0.95 }); } catch (err) { p = null; }
   if (p && p.then) p.then(done, done); else done();
@@ -9779,6 +9837,7 @@ function wakeReplyPaint() {
 }
 /* build w: answer a question after a wake, aloud, with a caption. Never opens or adds to the chat panel. */
 function wakeAnswerAloud(text) {
+  try { talkStartBrain(); } catch (err) { /* the brain is optional */ }
   var lang = /[\u0B80-\u0BFF]/.test(text) ? 'ta' : 'en';
   var gen = (wake.ansGen = (wake.ansGen || 0) + 1);
   var finished = false;
@@ -9786,7 +9845,8 @@ function wakeAnswerAloud(text) {
     if (finished || gen !== wake.ansGen) return;
     finished = true;
     var r = reply || {};
-    wakeSpeakLine(r.en || 'Sorry, say it again.', r.ta || r.en || '');
+    /* the reply is spoken and shown as a short caption, no transcript; then it listens again (its own voice is ignored for 300 ms) */
+    wakeSpeakLine(r.en || 'Sorry, say it again.', r.ta || r.en || '', function () { if (wake.on) wakeArm(); });
   };
   var timer = setTimeout(function () {
     var r = AvvaiBrain.replyFor('later', lang);
@@ -9804,7 +9864,13 @@ function wakeAnswerAloud(text) {
 }
 
 function wakeUnknown() {
-  wakeSpeakLine('Sorry, say it again \u2014 like \u201Copen Civics\u201D.', '\u0BAE\u0BA9\u0BCD\u0BA9\u0BBF\u0B95\u0BCD\u0B95\u0BB5\u0BC1\u0BAE\u0BCD, \u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u2014 \u0B89\u0BA4\u0BBE\u0BB0\u0BA3\u0BAE\u0BBE\u0B95 \u201C\u0B95\u0BC1\u0B9F\u0BBF\u0BAE\u0BC8\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD \u0BA4\u0BBF\u0BB1\u201D.');
+  /* gentle: name two or three options that are on this screen */
+  var names = [], en;
+  if (state.view === 'subjects') names = subjOpenIds().slice(0, 3).map(function (id) { return subjName(SUBJECTS.filter(function (x) { return x.id === id; })[0]); });
+  else if (state.view === 'home' && homePart()) names = unitsSorted(subjectLessons(homePart())).slice(0, 3).map(function (l) { return unitInfo(l).title.replace(/\s*[\u2013-]\s*.*$/, '').trim(); });
+  var ex = names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : (names[0] || 'Civics');
+  en = names.length ? 'Sorry, say it again. You can say ' + ex + '.' : 'Sorry, say it again \u2014 like \u201Copen Civics\u201D.';
+  wakeSpeakLine(en, '\u0BAE\u0BA9\u0BCD\u0BA9\u0BBF\u0B95\u0BCD\u0B95\u0BB5\u0BC1\u0BAE\u0BCD, \u0BAE\u0BC0\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u2014 \u0B89\u0BA4\u0BBE\u0BB0\u0BA3\u0BAE\u0BBE\u0B95 \u201C\u0B95\u0BC1\u0B9F\u0BBF\u0BAE\u0BC8\u0BAF\u0BBF\u0BAF\u0BB2\u0BCD \u0BA4\u0BBF\u0BB1\u201D.');
 }
 function wakeNavExec(cmd) {
   var v = state.view, ok = false, part, lessons, id;
@@ -9837,7 +9903,7 @@ function wakeNavExec(cmd) {
       return wakeJump(function () { chooseSubject(cmd.id); });
     case 'unit':
       /* build y: a heading by title, in any open subject, from any screen; two close ones get a gentle question */
-      var hf = wakeFindHeading(cmd.text, cmd.subject);
+      var hf = wakeFindHeading(cmd.text, cmd.subject, cmd.alts);
       if (hf.ids.length === 1) return wakeJump(function () { wakeOpenLesson(hf.ids[0]); });
       if (hf.many) {
         /* more than three fit: the subject's lesson list, with the matching lessons highlighted */
@@ -9885,8 +9951,8 @@ function wakeNavExec(cmd) {
       if (v === 'lesson') {
         var loc = locateLesson(state.lessonId);
         if (!loc) return false;
-        var secs = ['all'].concat(lessonSections(loc.lesson).map(function (x) { return x.type; }));
-        var i = secs.indexOf(state.section || 'all');
+        var secs = lessonSections(loc.lesson).map(function (x) { return x.type; });
+        var i = secs.indexOf(state.section || 'all'); /* 'all' (nothing picked) is -1: next goes to the first section */
         var j = i + d;
         if (j < 0 || j >= secs.length) return false;
         state.section = secs[j]; render(); return true;
@@ -10033,6 +10099,8 @@ function talkTxt(k) {
 }
 function talkLangTxt(k, lang) { var was = state.lang; state.lang = lang; try { return talkTxt(k); } finally { state.lang = was; } }
 function talkButtonHtml() {
+  /* build ac3: no separate "Talk to" button or chat panel any more: the teacher is reached by "Hey Teacher" on any screen */
+  return '';
   if (!window.AvvaiBrain) return '';
   return '<button type="button" class="subj-other talk-btn" id="talk-btn" data-action="talk-avvai">' + icon('message-square-text') + '<span>' + esc(talkTxt('btn')) + '</span></button>';
 }
@@ -10142,6 +10210,9 @@ function talkStartBrain() {
   }).then(function () { B.level1.readyMs = Date.now() - t0; if (talk.open) talkPaint(); }, function (e) { B.level1.state = 'failed'; B.level1.error = String(e); });
 }
 function talkOpen(firstText) {
+  /* build ac3: there is no chat panel. The brain still loads in the background for "Hey Teacher" answers. */
+  talkStartBrain();
+  return;
   talk.open = true;
   talk.busy = false;
   if (!talk.lines.length) talk.lines.push({ who: 'avvai', text: talkTxt('hello'), lang: state.lang });
@@ -10428,7 +10499,7 @@ function onClick(event) {
   if (action === 'wake-toggle') { wakeSet(!wake.on); return; }
   if (action === 'subj-mic') { if (state.subjRec) { subjStopVoice(); setSubjSay(subjTxt('idle'), ''); } else subjVoiceStart(false); return; }
   if (action === 'subj-type') { subjType(); return; }
-  if (action === 'talk-avvai') { talkOpen(); return; }
+  if (action === 'talk-avvai') { return; }
   if (action === 'open-progress') { showProgress(); return; }
   if (action === 'subj-other') { subjStopVoice(); state.part = null; showLessons(); return; }
   if (action === 'to-subjects') { stopVoicePick(); navBack(); return; }

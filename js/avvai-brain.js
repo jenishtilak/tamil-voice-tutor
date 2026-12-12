@@ -12,6 +12,11 @@
 
   /* ---------- Level 0: intents ---------- */
   var INTENTS = [
+    /* build ad1: small talk. These sit first so "good morning" is a greeting, never a subject or a lesson. */
+    { id: 'timegreet', re: /\b(good (morning|afternoon|evening)|gud (morning|afternoon|evening)|good day)\b|காலை வணக்கம்|மதிய வணக்கம்|மாலை வணக்கம்|மத்தியான வணக்கம்|காலை வணக்கம்|kaalai vanakkam|kalai vanakkam|madhiya vanakkam|mathiya vanakkam|maalai vanakkam/ },
+    { id: 'how_are_you', re: /\b(how are you|how r u|how are u|how re you|how do you do|how you doing|how s it going|hows it going)\b|எப்படி இருக்கீங்க|எப்படி இருக்கிறீர்கள்|எப்படி இருக்க|எப்படி இருக்கீங்க|eppadi irukka|eppadi irukeenga|eppadi irukkinga|eppadi irukkeenga|eppadi irukeega|eppadi irukinga/ },
+    { id: 'im_fine', re: /^(i m fine|i am fine|i m good|i am good|i m okay|i am okay|fine|im fine|fine thanks|i m doing well|all good)\b|நல்லா இருக்கேன்|நன்றாக இருக்கிறேன்|நல்லா இருக்கேன்|நலம்|nalla irukken|nalla irukken|nalla irukkaen|nalla iruken|nalla irukkane/ },
+    { id: 'whats_up', re: /\b(what s up|whats up|wassup|sup|what is up|what s happening)\b|என்ன விசேஷம்|என்ன புது|என்ன செய்தி|enna visesham|enna vishesham|enna puthusu|enna newsu/ },
     { id: 'who', re: /\b(who are you|what are you|what is your name|what s your name|your name|introduce yourself)\b|யார் நீ|நீ யார்|நீங்க யார்|உன் பெயர்|உங்கள் பெயர்|yaar nee|nee yaar|un per|unga per/ },
     { id: 'greet', re: /^(hi|hello|hey|hai|vanakkam|vanakam)\b|வணக்கம்|ஹலோ|ஹாய்|ஹாய்/ },
     { id: 'bored', re: /\b(bored|boring|tired|sleepy|exhausted|lazy)\b|சோர்வ|சலிப்பா|சலிப்பு|அலுப்பா|அலுப்பு|தூக்கம்|bore adik|sova|sorva|aluppa|salippa/ },
@@ -46,8 +51,12 @@
 
   /* replies: warm, at most 2 sentences, each ending with a follow-up question */
   var R = {
-    greet: { en: 'Hello, I am Avvai, your study friend! What would you like to learn today?', ta: 'வணக்கம், நான் ஒளவை, உங்கள் படிப்புத் தோழி! இன்று எதைப் படிக்க விரும்புகிறீர்கள்?' },
-    who: { en: 'I am Avvai, named after the poet Avvaiyar who wrote the Aathichudi. Shall we study a subject together?', ta: 'நான் ஒளவை; ஆத்திசூடி எழுதிய ஒளவையாரின் பெயரால் அழைக்கப்படுகிறேன். நாம் சேர்ந்து ஒரு பாடத்தைப் படிக்கலாமா?' },
+    greet: { en: 'Hello, I am your teacher! What would you like to learn today?', ta: 'வணக்கம், நான் உங்கள் ஆசிரியர்! இன்று எதைப் படிக்க விரும்புகிறீர்கள்?' },
+    how_are_you: { en: 'I am doing great, thank you for asking! Shall we learn something?', ta: 'நான் நன்றாக இருக்கிறேன், கேட்டதற்கு நன்றி! ஏதாவது கற்றுக்கொள்ளலாமா?' },
+    im_fine: { en: 'Glad to hear that! Shall we start with a subject?', ta: 'கேட்க மகிழ்ச்சி! ஒரு பாடத்துடன் தொடங்கலாமா?' },
+    whats_up: { en: 'All good here, ready to study with you! Which subject shall we open?', ta: 'இங்கே எல்லாம் நன்றாக இருக்கிறது, உங்களுடன் படிக்கத் தயார்! எந்தப் பாடத்தைத் திறக்கலாம்?' },
+    timegreet: { en: '{g}! Shall we learn something?', ta: '{g}! ஏதாவது கற்றுக்கொள்ளலாமா?' },
+    who: { en: 'I am your teacher, here to help you study. Shall we study a subject together?', ta: 'நான் உங்கள் ஆசிரியர், நீங்கள் படிக்க உதவுகிறேன். நாம் சேர்ந்து ஒரு பாடத்தைப் படிக்கலாமா?' },
     bored: { en: 'That is okay, everyone feels bored sometimes. Shall we play a quick quiz or hear a fun fact?', ta: 'பரவாயில்லை, சில நேரம் சலிப்பாக இருக்கும். ஒரு சிறிய வினாடி வினா விளையாடலாமா, அல்லது ஒரு சுவாரஸ்ய தகவல் கேட்கலாமா?' },
     confused: { en: 'No problem, we can go slowly, one idea at a time. Shall I open the lesson so we can look at it together?', ta: 'பரவாயில்லை, மெதுவாக, ஒவ்வொன்றாகப் பார்க்கலாம். பாடத்தைத் திறந்து சேர்ந்து பார்க்கலாமா?' },
     quiz: { en: 'Sure, let us have a quiz! Which subject should I pick the questions from?', ta: 'சரி, வினாடி வினா வைக்கலாம்! எந்தப் பாடத்திலிருந்து கேள்விகள் கேட்கட்டும்?' },
@@ -67,8 +76,12 @@
     var L = lang === 'ta' ? 'ta' : 'en';
     var r = R[intent] || R.unsure;
     var s = extra && extra.subject ? (L === 'ta' ? SUBJ_TA[extra.subject] || extra.subject : extra.subject) : '';
-    return { en: r.en.replace('{s}', extra && extra.subject || '').replace('{a}', extra && extra.answer || ''),
-      ta: r.ta.replace('{s}', s).replace('{a}', extra && (extra.answerTa || extra.answer) || ''), lang: L };
+    var hr = (extra && typeof extra.hour === 'number') ? extra.hour : new Date().getHours();
+    var gi = hr < 12 ? 0 : (hr < 17 ? 1 : 2);
+    var gEn = ['Good morning', 'Good afternoon', 'Good evening'][gi];
+    var gTa = ['\u0B95\u0BBE\u0BB2\u0BC8 \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD', '\u0BAE\u0BA4\u0BBF\u0BAF \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD', '\u0BAE\u0BBE\u0BB2\u0BC8 \u0BB5\u0BA3\u0B95\u0BCD\u0B95\u0BAE\u0BCD'][gi];
+    return { en: r.en.replace('{g}', gEn).replace('{s}', extra && extra.subject || '').replace('{a}', extra && extra.answer || ''),
+      ta: r.ta.replace('{g}', gTa).replace('{s}', s).replace('{a}', extra && (extra.answerTa || extra.answer) || ''), lang: L };
   }
 
   /* ---------- facts: taken from the lesson answers themselves (never invented) ---------- */

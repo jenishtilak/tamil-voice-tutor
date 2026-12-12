@@ -108,7 +108,7 @@ async function open(width, height) {
   return { page, click, waitFor, errors, close: async () => { await browser.close(); server.close(); } };
 }
 
-const ROWS = ['all', 'mcq', 'fill', 'match', 'tf', 'brief'];
+const ROWS = ['mcq', 'fill', 'match', 'tf', 'brief'];
 
 for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
   test('real click: pick History Unit 1, the Lesson page opens, Match starts the match section, Back returns to the lessons at ' + w + 'x' + h + ' ' + lang, { skip, timeout: 400000 }, async () => {
@@ -132,7 +132,7 @@ for (const [w, h, lang] of [[1280, 800, 'en'], [390, 844, 'ta']]) {
         };
       });
       assert.deepEqual(info.rows.map((r) => r.s), ROWS);
-      assert.deepEqual(info.rows.map((r) => r.n), ['25', '8', '3', '5', '6', '3']);
+      assert.deepEqual(info.rows.map((r) => r.n), ['8', '3', '5', '6', '3']);
       assert.ok(info.rows.every((r) => r.h >= 44 && r.icon), 'big rows with icons');
       assert.ok(info.back);
       assert.equal(info.focus, 'lp-title', 'focus goes to the page title');
@@ -185,7 +185,7 @@ test('Back button, browser back and Escape leave the Lesson page for the lessons
   } finally { await s.close(); }
 });
 
-test('every section row starts its own section; All questions runs the whole lesson', { skip, timeout: 400000 }, async () => {
+test('every section row starts its own section; there is no "All questions" row', { skip, timeout: 400000 }, async () => {
   const s = await open(1280, 800);
   try {
     const { page, click } = s;
@@ -194,6 +194,7 @@ test('every section row starts its own section; All questions runs the whole les
     for (const sec of ROWS) {
       await click('.ux-unit[data-id="c9-ss-l4"]');
       assert.ok(await s.waitFor(() => state.view === 'lesson', 8000));
+      assert.equal(await page.evaluate(() => !!document.querySelector('.ux-sec[data-section="all"]')), false, 'no All questions row');
       await click('.ux-sec[data-section="' + sec + '"]');
       assert.ok(await s.waitFor(() => state.view === 'tutor', 15000), sec);
       const r = await page.evaluate(() => ({ type: activeQuestion().type, n: state.tutor.questions.length, section: state.tutor.section, fc: !!document.getElementById('fc') }));

@@ -159,7 +159,8 @@ test('waking with the phrase alone, then the next utterance is the command (Tami
     await s.gate(); await sleep(1500);
     await mark(page); assert.ok(await armed(s));
     await emit(page, 'ஹே அவ்வை', true);
-    await sleep(300);
+    assert.ok(await s.waitFor(() => wake.armed && !state.tutorSpeaking && Date.now() >= (wake.ignoreUntil || 0), 20000), 'the greeting finishes, then it listens');
+    await mark(page); /* the recogniser restarts after the greeting */
     assert.equal(await page.evaluate(() => state.view), 'subjects', 'still on Subjects, waiting for the command');
     assert.match(await page.evaluate(() => document.getElementById('subj-say').textContent), /Listening|கேட்கிறது/);
     await emit(page, 'geography', true);
@@ -270,45 +271,6 @@ test('build w: the wake phrase on an INTERIM result arms command-listening in un
   } finally { await s.close(); }
 });
 
-test('build w: a wake never opens or touches the chat panel; a question gets a spoken answer and a caption; the panel opens only from its button', { skip, timeout: 120000 }, async () => {
-  const s = await bootW();
-  try {
-    const { page } = s;
-    await emit(page, 'hey guru', false); await sleep(100);
-    await emit(page, 'hey guru', true); await sleep(300);
-    await emit(page, 'who are you', true);
-    await sleep(1500);
-    assert.equal(await panelOpen(page), false, 'question after a wake does not open the panel');
-    const cap = await page.evaluate(() => (document.getElementById('avvai-reply') || {}).textContent || (document.getElementById('subj-say') || {}).textContent || '');
-    assert.match(cap, /Avvai/, 'caption shows the short answer: ' + cap);
-    assert.ok(await page.evaluate(() => (window.__said || []).some((t) => /Avvai/.test(t))), 'answer spoken');
-    await sleep(3500); await mark(page);
-    /* same breath: wake + question */
-    await page.evaluate(() => { wake.lastWake = 0; });
-    await emit(page, 'hey avvai tell me a fact', true); await sleep(1500);
-    assert.equal(await panelOpen(page), false, 'one-breath question does not open the panel');
-    await sleep(3500); await mark(page);
-    /* commands just act */
-    await page.evaluate(() => { wake.lastWake = 0; });
-    await emit(page, 'hey guru open civics', true);
-    assert.ok(await s.waitFor(() => state.view === 'home' && /civics/i.test(state.part || ''), 6000), 'command acted');
-    assert.equal(await panelOpen(page), false);
-    /* the panel opens only from the Talk button */
-    await page.evaluate(() => { showSubjects(); }); await sleep(800);
-    await page.evaluate(() => document.getElementById('talk-btn').click()); await sleep(600);
-    assert.equal(await panelOpen(page), true, 'button opens the panel');
-    const lines0 = await page.evaluate(() => talk.lines.length);
-    await mark(page);
-    await page.evaluate(() => { const r = (window.__srs || []).filter((x) => x.running).pop(); window.__wakeRec = r; });
-    await emit(page, 'hey guru', false); await sleep(200);
-    await emit(page, 'hey guru', true); await sleep(300);
-    assert.equal(await page.evaluate(() => talk.lines.length), lines0, 'a wake adds no messages to the open panel');
-    await emit(page, 'open geography', true); await sleep(1500);
-    assert.equal(await page.evaluate(() => talk.lines.length), lines0, 'the command after the wake adds none either');
-    assert.ok(await page.evaluate(() => /geography/i.test(state.part || '')), 'command acted with the panel open');
-    assert.deepEqual(s.errors, []);
-  } finally { await s.close(); }
-});
 
 test('build w: no command within about 6 s drops back to wake-listening with a gentle hint, never stuck', { skip, timeout: 120000 }, async () => {
   const s = await bootW();

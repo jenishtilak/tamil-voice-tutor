@@ -59,9 +59,10 @@ test('voice navigation: subjects, units, sections, practice, cards, back chain, 
     w = await wakeSay(page, 'hey avvai open unit 3');
     assert.equal(w.v + ' ' + w.lesson, 'lesson c9-ss-sb-c3');
     w = await wakeSay(page, 'hey teacher next');
-    assert.equal(w.v, 'lesson'); assert.notEqual(w.sec, 'all', 'next moves to the next section');
+    assert.equal(w.v, 'lesson'); assert.notEqual(w.sec, 'all', 'next moves to a section');
+    w = await wakeSay(page, 'hey teacher next');
     w = await wakeSay(page, 'hey avvai முந்தையது');
-    assert.equal(w.sec, 'all', 'previous section (Tamil)');
+    assert.notEqual(w.sec, 'all', 'previous section (Tamil) stays on a real section');
     w = await wakeSay(page, 'hey teacher start practice');
     assert.equal(w.v, 'tutor');
     w = await wakeSay(page, 'hey avvai next');
@@ -119,6 +120,8 @@ test('voice navigation: quiz and game from the lesson page, bare wake then comma
     // bare wake, then the command as the next utterance
     await page.evaluate(() => { window.__wakeRec = (window.__srs || []).filter((r) => r.running && r.continuous).pop(); window.__wakeRec.emit([{ t: 'hey avvai', f: true }]); });
     await sleep(800);
+    assert.ok(await s.waitFor(() => wake.armed && !state.tutorSpeaking && Date.now() >= (wake.ignoreUntil || 0), 20000), 'the greeting finishes, then it listens');
+    await page.evaluate(() => { window.__wakeRec = (window.__srs || []).filter((r) => r.running && r.continuous).pop() || window.__wakeRec; });
     await page.evaluate(() => { window.__wakeRec.emit([{ t: 'subjects', f: true }]); });
     await sleep(2600);
     w = await where(page);
