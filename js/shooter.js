@@ -150,11 +150,19 @@
      Fires at each next word that was said, in order. Words that are not the next target are ignored
      (never a miss). The last word of a still-growing line may be half said, so it is left for the next call
      unless `final` is true. Returns how many words are used up, how many hits, and the new position. */
-  function listen(heardText, from, bite, pos, point, final) {
+  /* build ac1 (read-along, strict): the last word of a still-growing line may be half said. It counts only when it is
+     final, or STABLE (the same last word in two interim updates), and never when it is just the beginning of the
+     target word ("photosynth" is not "photosynthesis"). A word followed by a later word is complete, so it counts. */
+  function isPartOf(h, t) { h = clean(h); t = clean(t); return !!h && h.length < t.length && t.indexOf(h) === 0; }
+  function tailWord(text) { var w = String(text || '').split(/\s+/).filter(function (x) { return clean(x); }); return w.length ? clean(w[w.length - 1]) : ''; }
+  function listen(heardText, from, bite, pos, point, final, strict, stable) {
     var words = String(heardText || '').split(/\s+/).filter(function (w) { return clean(w); });
     var i = from, hits = 0, p = pos;
     if (words.length < i) i = words.length;
     while (i < words.length && p < bite.length) {
+      if (strict && !final && i === words.length - 1) {
+        if (!stable || isPartOf(words[i], bite[p].w)) break;
+      }
       if (heardTarget(words[i], bite[p].w, point)) { hits++; p++; i++; continue; }
       var k = skipOver(words[i], bite, p, point);
       if (k > 0) { hits += k + 1; p += k + 1; i++; continue; }
@@ -167,6 +175,6 @@
   return {
     LANES: LANES, DECOYS: DECOYS, OUT_REVEAL: OUT_REVEAL,
     tokens: tokens, clean: clean, lives: lives, speed: speed, mult: mult, points: points, sameWord: sameWord,
-    heardTarget: heardTarget, decoys: decoys, listen: listen
+    heardTarget: heardTarget, decoys: decoys, listen: listen, tailWord: tailWord, isPartOf: isPartOf
   };
 });

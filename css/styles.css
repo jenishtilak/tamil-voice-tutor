@@ -4623,3 +4623,8 @@ html:not([data-theme="dark"]) body[data-mic="speaking"] .mic-strip-t { color: #7
 html[data-theme="dark"] body[data-mic="speaking"] .mic-strip-t { color: var(--mic-speak); }
 @media (prefers-reduced-motion: no-preference) { body[data-mic="listen"] .mic-strip-btn { animation: micStripPulse 1.6s ease-in-out infinite; } }
 @keyframes micStripPulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(24, 122, 77, .25); } 50% { box-shadow: 0 0 0 8px rgba(24, 122, 77, .12); } }
+
+/* build ac2: the earphone pill carries its own Lucide headphones icon, 24px, vertically centred, 8px gap */
+html body .gate .earphone-note { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; }
+html body .gate .earphone-note svg { width: 24px; height: 24px; flex: none; display: block; }
+html body .gate .earphone-note span { line-height: 24px; }

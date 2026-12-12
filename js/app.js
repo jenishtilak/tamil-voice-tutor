@@ -1350,7 +1350,7 @@ function loadWhisperScript() {
   if (state.whisperLoad) return state.whisperLoad;
   state.whisperLoad = new Promise(function (resolve, reject) {
     var tag = document.createElement('script');
-    tag.src = 'js/whisper.js?v=vivamain-20261212ac1';
+    tag.src = 'js/whisper.js?v=vivamain-20261212ac2';
     tag.async = true;
     tag.onload = function () {
       if (window.TVTWhisper) {
@@ -7064,11 +7064,18 @@ function fcReadFeed(text, key, isFinal, alts) {
   var pos = r.pos || 0;
   var from = r.cur[key] || 0;
   var best = null;
+  /* build ac1: the last heard word counts once it is final, followed by a later word, or unchanged across 2 interim updates */
+  var tail = TVTShooter.tailWord(text);
+  r.tail = r.tail || {};
+  var prevTail = r.tail[key];
+  var stable = !!(prevTail && prevTail.w === tail && tail);
+  r.tail[key] = { w: tail };
+  if (isFinal) delete r.tail[key];
   var tries = [text].concat(alts || []);
   tries.forEach(function (tx) {
     /* small lookahead: a skipped or misheard word is caught up when the next words are read */
     for (var look = 0; look <= 2 && pos + look < words.length; look++) {
-      var res = TVTShooter.listen(tx, from, words, pos + look, toks[pos + look].point, isFinal);
+      var res = TVTShooter.listen(tx, from, words, pos + look, toks[pos + look].point, isFinal, true, stable);
       if (res.hits > 0) {
         var gained = res.pos - pos;
         if (!best || gained > best.gained) best = { res: res, gained: gained, from: pos + look };
@@ -8948,7 +8955,7 @@ function gateHtml() {
     stageTag('prep', stageName('prep'), bars.prep) +
     stageTag('ready', stageName('ready'), bars.open) +
     '</div>' +
-    '<p class="earphone-note">' + esc(ui('earphones')) + '</p>' +
+    '<p class="earphone-note">' + icon('headphones') + '<span>' + esc(ui('earphones')) + '</span></p>' +
     '<div class="gate-actions">' +
     '<button type="button" class="type-link" id="gate-type" data-action="gate-type"' + (state.allowTypingStart || state.gateRetry ? '' : ' hidden') + '>' + esc(ui('startTyping')) + '</button>' +
     '</div>' + builtWithHtml() + '</section>';
@@ -9751,7 +9758,8 @@ function wakeSpeakLine(en, ta, after) {
 }
 function wakeReplyPaint() {
   var el = document.getElementById('avvai-reply');
-  if (!wake.on || !wakeSupported() || !state.content) { if (el) el.remove(); return; }
+  /* build ac2: never on the splash / loading screen: a loose headphones button there looked clipped and sat on the title */
+  if (!wake.on || !wakeSupported() || !state.content || state.view === 'gate' || !!document.getElementById('gate')) { if (el) el.remove(); return; }
   if (!el) {
     el = document.createElement('div');
     el.id = 'avvai-reply';
